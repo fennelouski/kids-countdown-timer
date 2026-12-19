@@ -1,0 +1,69 @@
+import Foundation
+import XCTest
+@testable import KidsCountdown
+
+final class TimerModelTests: XCTestCase {
+    let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    func test13MinutesUsesDeadlineAndDoesNotRoundEarly() {
+        let timer = Countdown.duration(title: "Shoes", minutes: 13, theme: .launch, now: now)
+        XCTAssertEqual(timer.sample(at: now).clock, "13:00")
+        XCTAssertEqual(timer.sample(at: now.addingTimeInterval(779.1)).clock, "0:01")
+        XCTAssertFalse(timer.sample(at: now.addingTimeInterval(779.9)).done)
+        XCTAssertTrue(timer.sample(at: now.addingTimeInterval(780)).done)
+        XCTAssertEqual(timer.sample(at: now.addingTimeInterval(5000)).elapsed, 1)
+    }
+
+    func testPauseSurvivesRelaunchAndResumePreservesElapsed() throws {
+        let first = Countdown.duration(title: "Cleanup", minutes: 13, theme: .blocks, now: now)
+        let paused = first.toggledPause(at: now.addingTimeInterval(20))
+        let storage = try JSONEncoder().encode(paused)
+        let restored = try JSONDecoder().decode(Countdown.self, from: storage)
+        XCTAssertEqual(restored.sample(at: now.addingTimeInterval(400)).clock, "12:40")
+        let resumed = restored.toggledPause(at: now.addingTimeInterval(400))
+        XCTAssertEqual(resumed.id, first.id)
+        XCTAssertFalse(resumed.isPaused)
+        XCTAssertEqual(resumed.sample(at: now.addingTimeInterval(401)).clock, "12:39")
+        XCTAssertEqual(resumed.sample(at: now.addingTimeInterval(401)).elapsed, 21.0 / 780.0, accuracy: 1e-9)
+        XCTAssertEqual(resumed.restarted(at: now.addingTimeInterval(999)).sample(at: now.addingTimeInterval(999)).clock, "13:00")
+    }
+
+    func testDateTargetPreservesLocalMidnightAndAbsoluteDeadline() throws {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Amsterdam"))
+        let autumn = try XCTUnwrap(c.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 11)))
+        let event = EventPreset.halloween.date(after: autumn, calendar: c)
+        XCTAssertEqual(c.component(.day, from: event), 31)
+        XCTAssertEqual(c.component(.hour, from: event), 0)
+        let timer = Countdown(title: "Halloween", theme: .pumpkin, kind: .date, minutes: 1,
+                              beganAt: autumn, dueAt: event, targetTimeZone: c.timeZone.identifier)
+        let roundtripped = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+        XCTAssertEqual(roundtripped.dueAt, event)
+        XCTAssertEqual(roundtripped.targetTimeZone, "Europe/Amsterdam")
+        XCTAssertFalse(roundtripped.toggledPause(at: autumn).isPaused)
+    }
+
+    func testLocalSuggestions() {
+        XCTAssertEqual(Theme.suggest(for: "Time to put SHOES on!", kind: .duration), .launch)
+        XCTAssertEqual(Theme.suggest(for: "Bedtime", kind: .duration), .dusk)
+        XCTAssertEqual(Theme.suggest(for: "Halloween night", kind: .date), .pumpkin)
+        XCTAssertEqual(Theme.suggest(for: "March thing", kind: .date), .confetti)
+        XCTAssertEqual(Theme.suggest(for: "BREAD", kind: .duration), .beams)
+    }
+
+    func testLibraryRoundTripsAndUpdatesWithoutDuplicates() throws {
+        let key = "CountTest-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let lib = Library(defaults: defaults)
+        let item = Countdown.duration(title: "Cleanup", minutes: 13, theme: .coaster, now: now)
+        lib.save(item)
+        lib.save(item.toggledPause(at: now.addingTimeInterval(12)))
+        let restored = Library(defaults: defaults)
+        XCTAssertEqual(restored.timers.count, 1)
+        XCTAssertTrue(restored.timers.first?.isPaused == true)
+        XCTAssertEqual(restored.timers.first?.theme, .coaster)
+        restored.remove(item.id)
+        XCTAssertTrue(Library(defaults: defaults).timers.isEmpty)
+    }
+}

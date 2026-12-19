@@ -1,0 +1,385 @@
+import SwiftUI
+
+struct EditorScreen: View {
+    let dismiss: () -> Void
+    let save: (Countdown) -> Void
+    let editing: Countdown?
+
+    init(editing: Countdown? = nil, dismiss: @escaping () -> Void, save: @escaping (Countdown) -> Void) {
+        self.editing = editing
+        self.dismiss = dismiss
+        self.save = save
+        if let editing {
+            _kind = State(initialValue: editing.kind)
+            _title = State(initialValue: editing.title)
+            _minutes = State(initialValue: editing.minutes)
+            _target = State(initialValue: editing.dueAt)
+            _chosenTheme = State(initialValue: editing.theme)
+        }
+    }
+
+    @State private var kind: Kind = .duration
+    @State private var title = ""
+    @State private var minutes = 10
+    @State private var event = EventPreset.custom
+    @State private var target = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
+    @State private var chosenTheme: Theme?
+    @State private var showingLooks = false
+    @FocusState private var nameFocused: Bool
+
+    private var cleanTitle: String {
+        let custom = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(70))
+        return custom.isEmpty ? (kind == .duration ? "Quick countdown" : (event == .custom ? "My big day" : event.rawValue)) : custom
+    }
+    private var eventCalendar: Calendar {
+        var calendar = Calendar.current
+        if let identifier = editing?.targetTimeZone, let zone = TimeZone(identifier: identifier) {
+            calendar.timeZone = zone
+        }
+        return calendar
+    }
+    private var eventTime: String {
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        formatter.timeZone = eventCalendar.timeZone
+        return formatter.string(from: target)
+    }
+    private var eventDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEE, MMM d, yyyy"
+        formatter.timeZone = eventCalendar.timeZone
+        return formatter.string(from: target)
+    }
+    private var suggested: Theme { Theme.suggest(for: cleanTitle, kind: kind) }
+    private var theme: Theme { chosenTheme ?? suggested }
+    private var valid: Bool { !cleanTitle.isEmpty && (kind == .duration || target > .now) }
+
+    var body: some View {
+        ZStack {
+            Atmosphere(theme: theme, ambient: false, elapsed: 0.23, complete: false)
+            HStack(alignment: .top, spacing: 56) {
+                VStack(alignment: .leading, spacing: 14) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            Text(editing == nil ? "Create a countdown" : "Edit countdown")
+                                .font(.system(size: 55, weight: .black, design: .rounded))
+                            HStack {
+                                ForEach(Kind.allCases) { option in
+                                    Button { kind = option } label: {
+                                        Label(option.title, systemImage: option == .duration ? "timer" : "calendar")
+                                    }
+                                    .buttonStyle(SoftButtonStyle(active: kind == option))
+                                    .accessibilityAddTraits(kind == option ? [.isSelected] : [])
+                                    .accessibilityIdentifier("kind-\(option.rawValue)")
+                                }
+                            }.focusSection()
+                            TextField(kind == .date ? "What are we counting down to?" : "Name the timer", text: $title)
+                                .accessibilityIdentifier("timer-name").focused($nameFocused)
+                            if kind == .duration { durationControls } else { dateControls }
+                            Button {
+                                showingLooks = true
+                            } label: {
+                                Label("Choose a look", systemImage: "paintpalette")
+                            }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-theme")
+                        }.padding(10)
+                    }
+                    HStack(spacing: 20) {
+                        Button("Back", action: dismiss).buttonStyle(SoftButtonStyle())
+                            .accessibilityIdentifier("timer-editor-back")
+                        Button(action: finish) {
+                            Text(editing == nil ? "Save and start" : "Save changes")
+                                .frame(maxWidth: .infinity)
+                        }.buttonStyle(SoftButtonStyle(active: true))
+                            .accessibilityIdentifier("timer-save").disabled(!valid)
+                    }.padding(.horizontal, 10).focusSection()
+                }
+                VStack(alignment: .leading, spacing: 17) {
+                    Text("THE BACKGROUND").font(.system(size: 18, weight: .heavy)).tracking(4).foregroundStyle(.mint)
+                    ZStack {
+                        Atmosphere(theme: theme, ambient: false, elapsed: 0.23, complete: false, fullBleed: false)
+                        Image(systemName: theme.icon).font(.system(size: 61, weight: .semibold))
+                            .foregroundStyle(theme.colors.1)
+                            .shadow(radius: 12)
+                    }
+                    .frame(height: 192).clipShape(.rect(cornerRadius: 26))
+                    Text(theme.title).font(.system(size: 35, weight: .heavy, design: .rounded))
+                    Text(chosenTheme == nil ? "Suggested from the timer name. Change it anytime before saving." : "You picked this look.")
+                        .font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: 414, alignment: .leading)
+                .padding(29)
+                .background(Color.black.opacity(0.57), in: RoundedRectangle(cornerRadius: 35))
+                .overlay { RoundedRectangle(cornerRadius: 35).strokeBorder(.white.opacity(0.16)) }
+            }
+            .padding(.horizontal, 65).padding(.vertical, 46)
+            .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89))
+        }
+        .confirmationDialog("Choose a look", isPresented: $showingLooks, titleVisibility: .visible) {
+            Button("Use suggestion") { chosenTheme = nil }
+            ForEach(Theme.allCases) { item in Button(item.title) { chosenTheme = item } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .onExitCommand(perform: dismiss)
+    }
+
+    private var durationControls: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("\(minutes) minutes").font(.system(size: 48, weight: .black, design: .rounded))
+                .monospacedDigit().accessibilityIdentifier("duration-value")
+            HStack(spacing: 14) {
+                ForEach([1, 5, 10, 15, 20, 30], id: \.self) { amount in
+                    Button("\(amount)") { minutes = amount }
+                        .buttonStyle(SoftButtonStyle(active: minutes == amount))
+                        .accessibilityLabel("\(amount) minutes")
+                        .accessibilityIdentifier("minutes-\(amount)")
+                }
+            }.focusSection()
+            HStack(spacing: 14) {
+                adjust("−1 min", label: "Subtract one minute", id: "minus-one", disabled: minutes <= 1) { minutes = max(1, minutes - 1) }
+                adjust("+1 min", label: "Add one minute", id: "plus-one", disabled: minutes >= 1_440) { minutes = min(1_440, minutes + 1) }
+                adjust("+10 min", label: "Add ten minutes", id: "plus-ten", disabled: minutes >= 1_440) { minutes = min(1_440, minutes + 10) }
+            }.focusSection()
+        }
+    }
+
+    private var dateControls: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Menu {
+                ForEach(EventPreset.allCases) { value in Button(value.rawValue) { choose(value) } }
+            } label: { Label(event.rawValue, systemImage: "calendar") }
+                .accessibilityIdentifier("timer-event")
+            Text(eventDate)
+                .font(.system(size: 36, weight: .black, design: .rounded)).accessibilityIdentifier("event-date")
+            HStack(spacing: 13) {
+                Menu("Earlier") {
+                    Button("−1 day") { changeDate(.day, -1) }
+                    Button("−1 week") { changeDate(.day, -7) }
+                    Button("−1 month") { changeDate(.month, -1) }
+                    Button("−1 year") { changeDate(.year, -1) }
+                }.accessibilityIdentifier("date-earlier")
+                adjust("+1 day", label: "Add one day", id: "date-day", disabled: false) { changeDate(.day, 1) }
+                adjust("+1 week", label: "Add one week", id: "date-week", disabled: false) { changeDate(.day, 7) }
+                Menu("Later") {
+                    Button("+1 month") { changeDate(.month, 1) }
+                    Button("+1 year") { changeDate(.year, 1) }
+                }.accessibilityIdentifier("date-later")
+            }.focusSection()
+            HStack(spacing: 15) {
+                Menu {
+                    ForEach(0..<24, id: \.self) { hour in
+                        Button(String(format: "%02d", hour)) { setHour(hour) }
+                    }
+                } label: { Label(eventTime, systemImage: "clock") }
+                    .accessibilityIdentifier("date-hour")
+                adjust("−1 min", label: "Earlier by one minute", id: "date-minute-minus", disabled: false) { changeDate(.minute, -1) }
+                adjust("+1 min", label: "Later by one minute", id: "date-minute-plus", disabled: false) { changeDate(.minute, 1) }
+                adjust("+15 min", label: "Later by fifteen minutes", id: "date-minute-fifteen", disabled: false) { changeDate(.minute, 15) }
+            }.focusSection()
+            Text(eventCalendar.timeZone.identifier.replacingOccurrences(of: "_", with: " "))
+                .font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.72))
+        }
+    }
+
+    private func adjust(_ title: String, label: String, id: String, disabled: Bool,
+                        action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(SoftButtonStyle())
+            .accessibilityLabel(label).accessibilityIdentifier(id).disabled(disabled)
+    }
+
+    private func choose(_ preset: EventPreset) {
+        event = preset
+        target = preset.date(after: .now, calendar: eventCalendar)
+        target = eventCalendar.startOfDay(for: target)
+        if preset != .custom { title = preset.rawValue }
+    }
+
+    private func changeDate(_ component: Calendar.Component, _ offset: Int) {
+        guard let next = eventCalendar.date(byAdding: component, value: offset, to: target), next > .now else { return }
+        target = next
+    }
+
+    private func setHour(_ hour: Int) {
+        let minute = eventCalendar.component(.minute, from: target)
+        guard let next = eventCalendar.date(bySettingHour: hour, minute: minute, second: 0, of: target),
+              eventCalendar.isDate(next, inSameDayAs: target), next > .now else { return }
+        target = next
+    }
+
+    private func finish() {
+        guard valid else { return }
+        let now = Date.now
+        if kind == .duration {
+            if var copy = editing, copy.kind == kind, copy.minutes == minutes {
+                copy.title = cleanTitle
+                copy.theme = theme
+                save(copy)
+            } else {
+                save(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: kind,
+                           minutes: minutes, beganAt: now, dueAt: now.addingTimeInterval(Double(minutes) * 60)))
+            }
+        } else {
+            save(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: .date,
+                       minutes: 1, beganAt: editing?.beganAt ?? now, dueAt: target,
+                       targetTimeZone: eventCalendar.timeZone.identifier))
+        }
+    }
+}
+
+struct SoftButtonStyle: ButtonStyle {
+    var active = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        SoftButtonSurface(content: configuration.label, active: active, enabled: enabled, pressed: configuration.isPressed)
+            .focusEffectDisabled()
+    }
+}
+
+private struct SoftButtonSurface<Content: View>: View {
+    @Environment(\.isFocused) private var focused
+    var content: Content
+    var active: Bool
+    var enabled: Bool
+    var pressed: Bool
+
+    var body: some View {
+        content.font(.system(size: 26, weight: .bold, design: .rounded))
+            .lineLimit(1)
+            .foregroundStyle((focused || active) ? Color(red: 0.02, green: 0.13, blue: 0.14) : .white)
+            .padding(.horizontal, 22).frame(minHeight: 61)
+            .background(focused || active ? Color.mint : .white.opacity(0.12), in: Capsule())
+            .overlay { Capsule().strokeBorder(focused ? .white : .white.opacity(0.16), lineWidth: focused ? 3 : 1) }
+            .opacity(enabled ? (pressed ? 0.72 : 1) : 0.41)
+    }
+}
+
+struct FullTimer: View {
+    let timer: Countdown
+    let close: () -> Void
+    let restart: () -> Void
+    let togglePause: () -> Void
+    let remove: () -> Void
+    let edit: () -> Void
+    @State private var confirmRemove = false
+    @State private var isComplete = false
+    @FocusState private var playerFocus: PlayerFocus?
+    private enum PlayerFocus: Hashable { case library, pause, restart, edit, remove }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            TimelineView(.periodic(from: .now, by: 0.2)) { clock in
+                face(at: clock.date)
+            }
+            HStack {
+                Button("Library", systemImage: "chevron.left", action: close)
+                    .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-library")
+                    .focused($playerFocus, equals: .library)
+                if timer.kind == .duration {
+                    Button(timer.isPaused ? "Resume" : "Pause",
+                           systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: togglePause)
+                        .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-pause-resume")
+                        .focused($playerFocus, equals: .pause).disabled(isComplete)
+                    Button("Restart \(timer.minutes) min", systemImage: "arrow.counterclockwise", action: restart)
+                        .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-restart")
+                        .focused($playerFocus, equals: .restart)
+                }
+                Spacer(minLength: 20)
+                Button("Edit timer", systemImage: "pencil", action: edit)
+                    .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-edit")
+                    .focused($playerFocus, equals: .edit)
+                Button("Remove timer", systemImage: "trash") { confirmRemove = true }
+                    .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle())
+                    .focused($playerFocus, equals: .remove)
+            }
+            .padding(.horizontal, 64).padding(.top, 37)
+            .focusSection()
+        }
+        .task(id: timerEditToken) {
+            isComplete = timer.sample(at: .now).done
+            guard !isComplete, !timer.isPaused else { return }
+            let remaining = max(0, timer.dueAt.timeIntervalSinceNow)
+            // Return periodically for very distant events rather than schedule an enormous delay.
+            if remaining <= 86_400 {
+                try? await Task.sleep(for: .seconds(remaining))
+                guard !Task.isCancelled else { return }
+                isComplete = timer.sample(at: .now).done
+            }
+        }
+        .defaultFocus($playerFocus, .library)
+        .task(id: timer.id) {
+            // Transfer focus after the old library/editor surface leaves the focus system.
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled, playerFocus == nil else { return }
+            playerFocus = timer.kind == .duration && !timer.sample(at: .now).done ? .pause : .library
+        }
+        .confirmationDialog("Remove \(timer.title)?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove timer", role: .destructive, action: remove)
+            Button("Keep timer", role: .cancel) {}
+        }
+        .onExitCommand(perform: close)
+    }
+
+    private var timerEditToken: [TimeInterval] {
+        [timer.dueAt.timeIntervalSinceReferenceDate, timer.pausedAt?.timeIntervalSinceReferenceDate ?? 0]
+    }
+
+    private func face(at now: Date) -> some View {
+        let sample = timer.sample(at: now)
+        return ZStack {
+            Atmosphere(theme: timer.theme, ambient: !reduceMotion && !timer.isPaused, elapsed: sample.elapsed,
+                       complete: sample.done, celebrationAge: sample.done ? now.timeIntervalSince(timer.dueAt) : nil)
+            VStack(spacing: 22) {
+                Spacer(minLength: 70)
+                VStack(spacing: 17) {
+                    HStack(spacing: 12) {
+                        Image(systemName: timer.theme.icon).accessibilityHidden(true)
+                        Text(sample.done ? (timer.kind == .date ? "IT’S HERE!" : "TIME’S UP!") :
+                                timer.isPaused ? "PAUSED" : timer.kind == .date ? "THE BIG DAY" : "TIME LEFT")
+                    }.font(.system(size: 26, weight: .black)).tracking(5).foregroundStyle(timer.theme.colors.1)
+                    Text(timer.title).font(.system(size: 62, weight: .heavy, design: .rounded))
+                        .lineLimit(2).minimumScaleFactor(0.55).multilineTextAlignment(.center)
+                        .accessibilityIdentifier("timer-running-title")
+                    if sample.done {
+                        Label(timer.kind == .date ? "Today is the day" : "You did it!", systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 94, weight: .black, design: .rounded))
+                            .accessibilityIdentifier("timer-completed")
+                    } else if timer.kind == .date {
+                        HStack(spacing: 31) {
+                            DatePart(value: sample.day, label: "DAYS")
+                            DatePart(value: sample.hour, label: "HOURS")
+                            DatePart(value: sample.minute, label: "MINUTES")
+                            DatePart(value: sample.second, label: "SECONDS")
+                        }.accessibilityIdentifier("timer-countdown-date")
+                    } else {
+                        Text(sample.clock).font(.system(size: 174, weight: .black, design: .rounded))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                            .accessibilityIdentifier("timer-countdown-value")
+                    }
+                    ProgressView(value: sample.elapsed)
+                        .tint(timer.theme.colors.1).frame(maxWidth: 470)
+                        .accessibilityLabel("Time passed")
+                }
+                .padding(.horizontal, 54).padding(.vertical, 31).frame(maxWidth: 1070)
+                .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 47))
+                .overlay { RoundedRectangle(cornerRadius: 47).strokeBorder(.white.opacity(0.15), lineWidth: 2) }
+                if timer.kind == .date {
+                    Text("\(timer.targetLabel()) · \(timer.targetClock())")
+                        .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.82))
+                }
+                Spacer(minLength: 40)
+            }.padding(.vertical, 48).padding(.horizontal, 64)
+        }.allowsHitTesting(false)
+    }
+}
+
+private struct DatePart: View {
+    var value: Int
+    var label: String
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(value.formatted()).font(.system(size: 74, weight: .black, design: .rounded)).monospacedDigit().lineLimit(1)
+            Text(label).font(.system(size: 16, weight: .heavy)).tracking(2).foregroundStyle(.white.opacity(0.7))
+        }.accessibilityElement(children: .combine)
+    }
+}
