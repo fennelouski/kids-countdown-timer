@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+if [[ $# -ne 2 ]]; then
+    echo "usage: $0 result.xcresult output-directory" >&2
+    exit 2
+fi
+mkdir -p "$2"
+xcrun xcresulttool export attachments --path "$1" --output-path "$2"
+python3 - "$2" <<'PY'
+import json, pathlib, shutil, sys
+root = pathlib.Path(sys.argv[1])
+manifest = json.loads((root / "manifest.json").read_text())
+def visit(value):
+    if isinstance(value, list):
+        for item in value:
+            visit(item)
+    if not isinstance(value, dict):
+        return
+    suggested = value.get("suggestedHumanReadableName", "")
+    exported = value.get("exportedFileName", "")
+    if suggested and exported:
+        for prefix, name in {
+            "01 editor": "editor", "02 named timer": "suggested-look",
+            "03 full-screen quick timer": "duration-playback",
+            "04 saved tile": "saved-library", "04b paused": "paused-after-relaunch",
+            "05 date and exact local time": "date-editor", "06 full-screen date": "date-playback",
+            "07 edit saved date": "date-edit"
+        }.items():
+            if suggested.startswith(prefix) and (root / exported).suffix == ".png":
+                shutil.copyfile(root / exported, root / (name + ".png"))
+        return
+    for item in value.values():
+        visit(item)
+visit(manifest)
+PY
