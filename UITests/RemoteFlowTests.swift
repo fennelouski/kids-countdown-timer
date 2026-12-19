@@ -7,6 +7,7 @@ final class RemoteFlowTests: XCTestCase {
 
     func testCreateThirteenMinuteTimerPauseAndReturnToLibrary() {
         let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
         app.launch()
         activate(app.buttons["timer-add"], in: app)
         capture("01 editor", app: app)
@@ -43,6 +44,7 @@ final class RemoteFlowTests: XCTestCase {
 
     func testDateCountdownWithExactTime() {
         let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
         app.launch()
         activate(app.buttons["timer-add"], in: app)
         activate(app.buttons["kind-date"], in: app)

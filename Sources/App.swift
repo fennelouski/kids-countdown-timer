@@ -8,7 +8,17 @@ import SwiftUI
 
 struct LibraryScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var library = Library()
+    @State private var library = Library(defaults: Self.launchDefaults)
+
+    private static var launchDefaults: UserDefaults {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["KIDS_COUNTDOWN_QA_SUITE"],
+           let suite = UUID(uuidString: raw), let defaults = UserDefaults(suiteName: "KidsCountdownUITest-\(suite.uuidString)") {
+            return defaults
+        }
+        #endif
+        return .standard
+    }
     @State private var showingEditor = false
     @State private var selected: Countdown?
     @State private var editing: Countdown?
