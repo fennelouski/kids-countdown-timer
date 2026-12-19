@@ -2,7 +2,19 @@ import SwiftUI
 
 @main struct KidsCountdownApp: App {
     var body: some Scene {
-        WindowGroup { LibraryScreen().preferredColorScheme(.dark) }
+        WindowGroup {
+            Group {
+                #if DEBUG
+                if let demo = MetalPreviewFixture.fromEnvironment {
+                    FullTimer(timer: demo, close: {}, restart: {}, togglePause: {}, remove: {}, edit: {}, startsUncluttered: true)
+                } else {
+                    LibraryScreen()
+                }
+                #else
+                LibraryScreen()
+                #endif
+            }.preferredColorScheme(.dark)
+        }
     }
 }
 
@@ -157,3 +169,20 @@ private struct LibraryCard: View {
 
     private var swatches: (Color, Color) { (theme ?? .ocean).colors }
 }
+
+
+#if DEBUG
+/// The preview only supplies a short, synthetic timer. Every visible frame uses
+/// the same native timer/player, Metal shaders and progression as the live app.
+private enum MetalPreviewFixture {
+    static let fromEnvironment: Countdown? = {
+        let env = ProcessInfo.processInfo.environment
+        guard let mode = env["KIDS_METAL_PREVIEW"] else { return nil }
+        let coaster = mode == "coaster"
+        let now = Date.now
+        let seconds = min(180, max(12, Double(env["KIDS_METAL_PREVIEW_SECONDS"] ?? "23") ?? 23))
+        return Countdown(title: coaster ? "Canyon Run" : "Moon Garden", theme: coaster ? .coaster : .dusk,
+                         kind: .duration, minutes: 1, beganAt: now, dueAt: now.addingTimeInterval(seconds))
+    }()
+}
+#endif

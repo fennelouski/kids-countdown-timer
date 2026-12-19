@@ -25,3 +25,9 @@ xcodebuild -project KidsCountdown.xcodeproj -scheme KidsCountdown \
 ```
 
 Use a new simulator for clean library data. The UI tests press the native remote instead of invoking view actions or pre-seeding the library.
+
+## Metal visual revision
+
+Full-screen playback uses a bundled, native Metal render pipeline: indexed world geometry, hardware depth testing, a perspective camera, shaded steel and rock, layered distant fog, moving light, and spatial finish particles. The first original worlds are **Canyon Run** (a ride through a sunset canyon and finish checkpoint) and **Moon Garden** (a mirrored lake, glass archway, and a spark that approaches a central lantern). The other look presets use the garden scene and vary its color direction in this first pass, not nine authored 3D worlds. The full-screen digits are composed separately for readability, without a central card. The Remote restores controls when hidden. Pause freezes both time and ambient phase; Reduce Motion uses a fixed camera and no moving particle burst.
+
+For a private, isolated-simulator capture, the Debug app accepts `SIMCTL_CHILD_KIDS_METAL_PREVIEW=coaster` or `garden` as a launch environment variable. `SIMCTL_CHILD_KIDS_METAL_PREVIEW_SECONDS=22` makes a short real-time demo countdown; it does not speed up the clock. Both conditions use the actual production playback and renderer; Release has no demo entry.

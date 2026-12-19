@@ -10,10 +10,13 @@
 		0E1A53A5FE0BC3C46459BCDE /* Atmosphere.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A5638D63F06AEE11670C876 /* Atmosphere.swift */; };
 		12BDF66431DC24D0F1CDC024 /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 248AE4F0CA2E08FA75606FFB /* Editor.swift */; };
 		1972891C039CB328B22924ED /* RemoteFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DC043C5E8677E3AA95E9D3 /* RemoteFlowTests.swift */; };
+		2F56BB90A76D4A9E976B335E /* CountdownWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */; };
 		6523184E8652394A3B86EBAC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */; };
+		8394E888C20E791B2EA31084 /* WorldScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E837C33670EEDA196026DE3 /* WorldScene.swift */; };
 		8557DB7FBA5238552BB261BA /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4572721AFF48D033ECECDD64 /* App.swift */; };
 		87A6F91683688F6004155996 /* TimerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B03021C24EAE70DC67B2F8D /* TimerModelTests.swift */; };
 		8FD404B35E4C4CFAA509B8D1 /* TimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C1D6002C806309744893A4 /* TimerModel.swift */; };
+		ED5E5A76F90E79ACBF902CD6 /* MetalWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FE903AF92592944F3580C8 /* MetalWorld.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,10 +41,13 @@
 		248AE4F0CA2E08FA75606FFB /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
 		3A5638D63F06AEE11670C876 /* Atmosphere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Atmosphere.swift; sourceTree = "<group>"; };
 		4572721AFF48D033ECECDD64 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		5E837C33670EEDA196026DE3 /* WorldScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldScene.swift; sourceTree = "<group>"; };
 		8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9B03021C24EAE70DC67B2F8D /* TimerModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModelTests.swift; sourceTree = "<group>"; };
 		B2C1D6002C806309744893A4 /* TimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModel.swift; sourceTree = "<group>"; };
+		D1FE903AF92592944F3580C8 /* MetalWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalWorld.swift; sourceTree = "<group>"; };
 		D3615861E2D10B68773BA47B /* KidsCountdown.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KidsCountdown.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = CountdownWorld.metal; sourceTree = "<group>"; };
 		F36BB11982D5FBA484951ACC /* KidsCountdownTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		FB8B8E802667535737FC476D /* KidsCountdownUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -78,9 +84,12 @@
 			children = (
 				4572721AFF48D033ECECDD64 /* App.swift */,
 				3A5638D63F06AEE11670C876 /* Atmosphere.swift */,
+				DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */,
 				248AE4F0CA2E08FA75606FFB /* Editor.swift */,
+				D1FE903AF92592944F3580C8 /* MetalWorld.swift */,
 				8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */,
 				B2C1D6002C806309744893A4 /* TimerModel.swift */,
+				5E837C33670EEDA196026DE3 /* WorldScene.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -213,8 +222,11 @@
 			files = (
 				8557DB7FBA5238552BB261BA /* App.swift in Sources */,
 				0E1A53A5FE0BC3C46459BCDE /* Atmosphere.swift in Sources */,
+				2F56BB90A76D4A9E976B335E /* CountdownWorld.metal in Sources */,
 				12BDF66431DC24D0F1CDC024 /* Editor.swift in Sources */,
+				ED5E5A76F90E79ACBF902CD6 /* MetalWorld.swift in Sources */,
 				8FD404B35E4C4CFAA509B8D1 /* TimerModel.swift in Sources */,
+				8394E888C20E791B2EA31084 /* WorldScene.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

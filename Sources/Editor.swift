@@ -260,17 +260,22 @@ struct FullTimer: View {
     let togglePause: () -> Void
     let remove: () -> Void
     let edit: () -> Void
+    var startsUncluttered = false
+    @State private var controlsVisible = true
+    @State private var voiceOverRunning = UIAccessibility.isVoiceOverRunning
     @State private var confirmRemove = false
     @State private var isComplete = false
     @FocusState private var playerFocus: PlayerFocus?
-    private enum PlayerFocus: Hashable { case library, pause, restart, edit, remove }
+    private enum PlayerFocus: Hashable { case library, pause, restart, edit, remove, hide, reveal }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var playerScenePhase
 
     var body: some View {
         ZStack(alignment: .top) {
             TimelineView(.periodic(from: .now, by: 0.2)) { clock in
                 face(at: clock.date)
             }
+            if controlsVisible {
             HStack {
                 Button("Library", systemImage: "chevron.left", action: close)
                     .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-library")
@@ -285,6 +290,11 @@ struct FullTimer: View {
                         .focused($playerFocus, equals: .restart)
                 }
                 Spacer(minLength: 20)
+                Button("Hide controls", systemImage: "arrow.up.left.and.arrow.down.right") {
+                    hidePlayerControls()
+                }
+                .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-hide-controls")
+                .focused($playerFocus, equals: .hide)
                 Button("Edit timer", systemImage: "pencil", action: edit)
                     .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-edit")
                     .focused($playerFocus, equals: .edit)
@@ -294,6 +304,40 @@ struct FullTimer: View {
             }
             .padding(.horizontal, 64).padding(.top, 37)
             .focusSection()
+            } else if !startsUncluttered {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        Button(action: showPlayerControls) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 26, weight: .medium))
+                                .frame(width: 70, height: 66)
+                        }
+                        .buttonStyle(CinemaRevealStyle()).accessibilityIdentifier("timer-show-controls")
+                        .accessibilityLabel("Show controls")
+                        .focused($playerFocus, equals: .reveal)
+                        .onMoveCommand { _ in showPlayerControls() }
+                    }
+                }.padding(.horizontal, 64).padding(.bottom, 32)
+            }
+        }
+        .onAppear { if startsUncluttered { controlsVisible = false } }
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
+            voiceOverRunning = UIAccessibility.isVoiceOverRunning
+            if voiceOverRunning && !startsUncluttered { showPlayerControls() }
+        }
+        .task(id: autoHideKey) {
+            guard canAutoHide else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            hidePlayerControls()
+        }
+        .onChange(of: isComplete) { _, complete in
+            if complete && !startsUncluttered { showPlayerControls() }
+        }
+        .onChange(of: timer.isPaused) { _, paused in
+            if paused && !startsUncluttered { showPlayerControls() }
         }
         .task(id: timerEditToken) {
             isComplete = timer.sample(at: .now).done
@@ -317,7 +361,30 @@ struct FullTimer: View {
             Button("Remove timer", role: .destructive, action: remove)
             Button("Keep timer", role: .cancel) {}
         }
+        .onPlayPauseCommand {
+            if !controlsVisible { showPlayerControls() }
+            else if timer.kind == .duration && !isComplete { togglePause() }
+        }
         .onExitCommand(perform: close)
+    }
+
+    private var canAutoHide: Bool {
+        controlsVisible && !startsUncluttered && !timer.isPaused && !isComplete
+            && !voiceOverRunning && !reduceMotion && !confirmRemove
+    }
+
+    private var autoHideKey: String {
+        "\(canAutoHide)-\(playerFocus.map { String(describing: $0) } ?? "none")"
+    }
+
+    private func hidePlayerControls() {
+        controlsVisible = false
+        playerFocus = .reveal
+    }
+
+    private func showPlayerControls() {
+        controlsVisible = true
+        playerFocus = .library
     }
 
     private var timerEditToken: [TimeInterval] {
@@ -327,8 +394,20 @@ struct FullTimer: View {
     private func face(at now: Date) -> some View {
         let sample = timer.sample(at: now)
         return ZStack {
-            Atmosphere(theme: timer.theme, ambient: !reduceMotion && !timer.isPaused, elapsed: sample.elapsed,
-                       complete: sample.done, celebrationAge: sample.done ? now.timeIntervalSince(timer.dueAt) : nil)
+            let finishAge = sample.done ? now.timeIntervalSince(timer.dueAt) : nil
+            MetalWorld(theme: timer.theme, progress: sample.elapsed,
+                       animate: playerScenePhase == .active && !timer.isPaused && (!sample.done || (finishAge ?? 9) < 3.4),
+                       completeAge: finishAge, calm: reduceMotion, span: timer.dueAt.timeIntervalSince(timer.beganAt))
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .black.opacity(0.11), location: 0.29),
+                .init(color: .black.opacity(0.32), location: 0.67),
+                .init(color: .black.opacity(0.17), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
             VStack(spacing: 22) {
                 Spacer(minLength: 70)
                 VStack(spacing: 17) {
@@ -360,9 +439,9 @@ struct FullTimer: View {
                         .tint(timer.theme.colors.1).frame(maxWidth: 470)
                         .accessibilityLabel("Time passed")
                 }
-                .padding(.horizontal, 54).padding(.vertical, 31).frame(maxWidth: 1070)
-                .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 47))
-                .overlay { RoundedRectangle(cornerRadius: 47).strokeBorder(.white.opacity(0.15), lineWidth: 2) }
+                .padding(.horizontal, 54).padding(.vertical, 31).frame(maxWidth: 1170)
+                .shadow(color: .black.opacity(0.95), radius: 15, x: 0, y: 4)
+                .shadow(color: .black.opacity(0.72), radius: 3, x: 0, y: 2)
                 if timer.kind == .date {
                     Text("\(timer.targetLabel()) · \(timer.targetClock())")
                         .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white.opacity(0.82))
@@ -370,6 +449,16 @@ struct FullTimer: View {
                 Spacer(minLength: 40)
             }.padding(.vertical, 48).padding(.horizontal, 64)
         }.allowsHitTesting(false)
+    }
+}
+
+private struct CinemaRevealStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white.opacity(0.64))
+            .background(Color.black.opacity(0.45), in: Circle())
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .focusEffectDisabled()
     }
 }
 

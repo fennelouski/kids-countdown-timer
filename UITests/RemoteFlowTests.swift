@@ -26,6 +26,12 @@ final class RemoteFlowTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["timer-running-title"].label, label)
         XCTAssertTrue(app.staticTexts["timer-countdown-value"].exists)
         capture("03 full-screen quick timer", app: app)
+        let reveal = app.buttons["timer-show-controls"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 8), "Cinema should hide controls during a running timer")
+        XCTAssertFalse(app.buttons["timer-pause-resume"].exists)
+        capture("03b Metal world with hidden controls", app: app)
+        remote.press(.playPause)
+        XCTAssertTrue(app.buttons["timer-pause-resume"].waitForExistence(timeout: 4))
         activate(app.buttons["timer-pause-resume"], in: app)
         let value = app.staticTexts["timer-countdown-value"].label
         XCTAssertTrue(app.staticTexts["PAUSED"].exists)

@@ -38,6 +38,8 @@ Honor system Reduce Motion and add a per-timer calm option where practical. Redu
 
 ## 5. Backgrounds: selection and art
 
+**Visual revision:** [Full-bleed Metal worlds](Kids-Countdown-Visual-Direction.md) supersedes the initial backdrop treatment below.
+
 **Suggest fast, always let the parent override.** Start by matching the name, kind, and chosen date locally against tagged scenes: “put shoes on” can get a travel theme, “cleanup” an energetic one, “bedtime” a quiet one, and a December holiday an appropriate seasonal scene. Unrecognized titles default to a neutral look; the timer must never wait on a suggestion. Store the selected scene, not the suggestion score, and don’t silently replace a manual choice when editing the title. An on-device small classifier is a later improvement if real examples show keyword matching misses too often. No external inference is needed for the first build.
 
 | Family | Direction |

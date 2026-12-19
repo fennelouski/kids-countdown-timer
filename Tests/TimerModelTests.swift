@@ -67,3 +67,24 @@ final class TimerModelTests: XCTestCase {
         XCTAssertTrue(Library(defaults: defaults).timers.isEmpty)
     }
 }
+
+extension TimerModelTests {
+    func testMetalWorldMeshesHaveValidDepthCoverage() {
+        for world in [WorldScene.coaster, .garden] {
+            let scene = world.geometry()
+            XCTAssertGreaterThan(scene.vertices.count, 5_000)
+            XCTAssertGreaterThan(scene.indices.count, scene.vertices.count / 2)
+            XCTAssertTrue(scene.indices.allSatisfy { Int($0) < scene.vertices.count })
+            XCTAssertGreaterThan(scene.bounds.1.z-scene.bounds.0.z, 60)
+            XCTAssertGreaterThan(scene.bounds.1.y-scene.bounds.0.y, 10)
+        }
+    }
+
+    func testMetalCoasterCameraTravelsForwardWithProgress() {
+        let first = WorldScene.coaster.camera(progress: 0.1, seconds: 0, reduced: false)
+        let later = WorldScene.coaster.camera(progress: 0.9, seconds: 5, reduced: false)
+        XCTAssertGreaterThan(later.eye.z - first.eye.z, 550)
+        XCTAssertGreaterThan(first.target.z, first.eye.z)
+        XCTAssertGreaterThan(later.target.z, later.eye.z)
+    }
+}
