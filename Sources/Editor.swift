@@ -27,6 +27,7 @@ struct EditorScreen: View {
     @State private var chosenTheme: Theme?
     @State private var showingLooks = false
     @State private var showingRideChoices = false
+    @FocusState private var saveFocused: Bool
     @State private var ride = RideAppearance(seed: UInt64.random(in: .min ... .max))
     @FocusState private var nameFocused: Bool
 
@@ -94,7 +95,7 @@ struct EditorScreen: View {
                             Text(editing == nil ? "Save and start" : "Save changes")
                                 .frame(maxWidth: .infinity)
                         }.buttonStyle(SoftButtonStyle(active: true))
-                            .accessibilityIdentifier("timer-save").disabled(!valid)
+                            .accessibilityIdentifier("timer-save").disabled(!valid).focused($saveFocused)
                     }.padding(.horizontal, 10).focusSection()
                 }
                 VStack(alignment: .leading, spacing: 17) {
@@ -120,7 +121,7 @@ struct EditorScreen: View {
             .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89))
             .disabled(showingRideChoices).accessibilityHidden(showingRideChoices)
             if showingRideChoices {
-                RideOptionsScreen(ride: $ride) { showingRideChoices = false }.zIndex(2)
+                RideOptionsScreen(ride: $ride, close: closeRideOptions).zIndex(2)
             }
         }
         .confirmationDialog("Choose a look", isPresented: $showingLooks, titleVisibility: .visible) {
@@ -128,7 +129,13 @@ struct EditorScreen: View {
             ForEach(Theme.allCases) { item in Button(item.title) { chosenTheme = item } }
             Button("Cancel", role: .cancel) {}
         }
-        .onExitCommand { if showingRideChoices { showingRideChoices = false } else { dismiss() } }
+        .onExitCommand { if showingRideChoices { closeRideOptions() } else { dismiss() } }
+    }
+
+    private func closeRideOptions() {
+        showingRideChoices = false
+        // Re-enter the native focus system after the editor has been enabled again.
+        DispatchQueue.main.async { saveFocused = valid }
     }
 
     private var rideControls: some View {
