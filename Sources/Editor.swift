@@ -119,23 +119,19 @@ struct EditorScreen: View {
             }
             .padding(.horizontal, 65).padding(.vertical, 46)
             .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89))
-            .disabled(showingRideChoices).accessibilityHidden(showingRideChoices)
-            if showingRideChoices {
-                RideOptionsScreen(ride: $ride, close: closeRideOptions).zIndex(2)
-            }
+        }
+        .fullScreenCover(isPresented: $showingRideChoices, onDismiss: {
+            saveFocused = valid
+        }) {
+            RideOptionsScreen(ride: $ride) { showingRideChoices = false }
+                .onExitCommand { showingRideChoices = false }
         }
         .confirmationDialog("Choose a look", isPresented: $showingLooks, titleVisibility: .visible) {
             Button("Use suggestion") { chosenTheme = nil }
             ForEach(Theme.allCases) { item in Button(item.title) { chosenTheme = item } }
             Button("Cancel", role: .cancel) {}
         }
-        .onExitCommand { if showingRideChoices { closeRideOptions() } else { dismiss() } }
-    }
-
-    private func closeRideOptions() {
-        showingRideChoices = false
-        // Re-enter the native focus system after the editor has been enabled again.
-        DispatchQueue.main.async { saveFocused = valid }
+        .onExitCommand(perform: dismiss)
     }
 
     private var rideControls: some View {
