@@ -181,8 +181,13 @@ private enum MetalPreviewFixture {
         let coaster = mode == "coaster"
         let now = Date.now
         let seconds = min(180, max(12, Double(env["KIDS_METAL_PREVIEW_SECONDS"] ?? "23") ?? 23))
-        return Countdown(title: coaster ? "Canyon Run" : "Moon Garden", theme: coaster ? .coaster : .dusk,
-                         kind: .duration, minutes: 1, beganAt: now, dueAt: now.addingTimeInterval(seconds))
+        let look = RideAppearance(layout: env["KIDS_METAL_RIDE_LAYOUT"].flatMap(RideLayout.init(rawValue:)) ?? .canyonBend,
+                                  scenery: env["KIDS_METAL_RIDE_SCENERY"].flatMap(RideScenery.init(rawValue:)) ?? .sandstone,
+                                  paint: env["KIDS_METAL_RIDE_PAINT"].flatMap(RidePaint.init(rawValue:)) ?? .automatic,
+                                  seed: env["KIDS_METAL_RIDE_SEED"].flatMap(UInt64.init) ?? 819545)
+        return Countdown(title: coaster ? look.layout.title : "Moon Garden", theme: coaster ? .coaster : .dusk,
+                         kind: .duration, minutes: 1, beganAt: now, dueAt: now.addingTimeInterval(seconds),
+                         ride: coaster ? look : nil)
     }()
 }
 #endif

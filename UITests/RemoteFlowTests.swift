@@ -69,6 +69,36 @@ final class RemoteFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["timer-running-title"].waitForExistence(timeout: 8))
     }
 
+    func testCoasterLayoutSceneryAndPaintAreIndependentAndPersist() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        activate(app.buttons["timer-add"], in: app)
+        let field=app.textFields["timer-name"].firstMatch
+        activate(field, in: app)
+        field.typeText("Roller coaster")
+        remote.press(.menu)
+        Thread.sleep(forTimeInterval: 0.65)
+        activate(app.buttons["ride-settings"], in: app)
+        activate(app.buttons["ride-layout-option-cloudFigureEight"], in: app)
+        activate(app.buttons["ride-scenery-option-alpine"], in: app)
+        activate(app.buttons["ride-paint-option-mint"], in: app)
+        activate(app.buttons["ride-settings-done"], in: app)
+        let summary = app.staticTexts["ride-settings-summary"]
+        XCTAssertEqual(summary.label, "Cloud Figure Eight · Alpine Morning · Mint")
+        capture("coaster editor with independent layout scene and paint",app:app)
+        activate(app.buttons["timer-save"],in:app)
+        XCTAssertTrue(app.staticTexts["timer-running-title"].waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts["timer-running-title"].label,"Roller coaster")
+        let edit=app.buttons["timer-edit"]
+        if !edit.exists {
+            remote.press(.playPause)
+        }
+        activate(edit,in:app)
+        XCTAssertTrue(summary.waitForExistence(timeout: 6))
+        XCTAssertEqual(summary.label, "Cloud Figure Eight · Alpine Morning · Mint")
+    }
+
     private func activate(_ element: XCUIElement, in app: XCUIApplication,
                           file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 8), "Missing \(element.identifier)", file: file, line: line)

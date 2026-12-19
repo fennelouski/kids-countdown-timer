@@ -11,6 +11,7 @@ private struct WorldUniforms {
     var upCelebration: V4
     var tintScene: V4
     var options = V4.zero
+    var scenery = V4.zero
 }
 
 /// These worlds are forward-rendered from an actual camera. An indexed vertex
@@ -22,6 +23,10 @@ struct MetalWorld: UIViewRepresentable {
     var completeAge: Double?
     var calm: Bool
     var span: Double? = nil
+    var ride: RideAppearance? = nil
+    var rideDeadline: Date? = nil
+    var ridePausedAt: Date? = nil
+    var rideSkipOutro = false
 
     func makeCoordinator() -> WorldRenderer { WorldRenderer() }
 
@@ -44,7 +49,9 @@ struct MetalWorld: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
-        context.coordinator.update(theme: theme, progress: progress, animate: animate, completeAge: completeAge, calm: calm, span: span)
+        context.coordinator.update(theme: theme, progress: progress, animate: animate, completeAge: completeAge,
+                                   calm: calm, span: span, ride: ride, deadline: rideDeadline, pausedAt: ridePausedAt,
+                                   skipOutro: rideSkipOutro)
         let motion = animate && !calm
         view.enableSetNeedsDisplay = !motion
         view.isPaused = !motion
@@ -62,6 +69,11 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     private var zOff: MTLDepthStencilState?
     private var zRead: MTLDepthStencilState?
     private var scene = WorldScene.garden
+    private var rideCache: RideCache?
+    private var rideDeadline: Date?
+    private var ridePausedAt: Date?
+    private var rideSkipOutro = false
+    private var rideClock = RideClockAnchor(wall: .now, monotonic: CACurrentMediaTime())
     private var theme = Theme.dusk
     private var buffers: [WorldScene: RenderBuffers] = [:]
     private var motionStarted = CACurrentMediaTime()
@@ -77,6 +89,12 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         let vertices: MTLBuffer
         let indices: MTLBuffer
         let count: Int
+    }
+
+    private struct RideCache {
+        let look: RideAppearance
+        let track: CoasterTrack
+        let buffers: RenderBuffers
     }
 
     override init() {
@@ -122,7 +140,8 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         zOff = depth(.always,false)
     }
 
-    func update(theme: Theme, progress: Double, animate: Bool, completeAge: Double?, calm: Bool, span: Double?) {
+    func update(theme: Theme, progress: Double, animate: Bool, completeAge: Double?, calm: Bool, span: Double?,
+                ride: RideAppearance?, deadline: Date?, pausedAt: Date?, skipOutro: Bool) {
         self.theme = theme
         self.scene = WorldScene.scene(for: theme)
         self.progress = Float(min(1, max(0, progress)))
@@ -135,36 +154,60 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         if !wasMoving && wantsMotion { motionStarted = CACurrentMediaTime() }
         self.animate = wantsMotion
         self.finishAge = completeAge.map(Float.init)
-        if buffers[scene] == nil, let device {
-            let mesh = scene.geometry()
-            let verts = mesh.vertices
-            let indices = mesh.indices
-            if let v = verts.withUnsafeBytes({ bytes in bytes.baseAddress.flatMap {
-                device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
-            }}), let i = indices.withUnsafeBytes({ bytes in bytes.baseAddress.flatMap {
-                device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
-            }}) {
-                v.label = "Countdown terrain vertices"
-                i.label = "Countdown terrain indices"
-                buffers[scene] = RenderBuffers(vertices: v, indices: i, count: indices.count)
+        self.rideDeadline = theme == .coaster ? deadline : nil
+        self.ridePausedAt = pausedAt
+        self.rideSkipOutro = skipOutro
+        rideClock.reconcile(wall: .now, monotonic: CACurrentMediaTime())
+        if theme == .coaster, let ride, rideCache?.look != ride {
+            let terrain = CoasterWorld(look: ride)
+            if let gpu = renderBuffers(terrain.mesh) {
+                rideCache = RideCache(look: ride, track: terrain.track, buffers: gpu)
             }
         }
+        if (theme != .coaster || ride == nil) && buffers[scene] == nil {
+            buffers[scene] = renderBuffers(scene.geometry())
+        }
+    }
+
+    private func renderBuffers(_ mesh: WorldMesh) -> RenderBuffers? {
+        guard let device else { return nil }
+        let verts = mesh.vertices
+        let indices = mesh.indices
+        guard let v = verts.withUnsafeBytes({ bytes in bytes.baseAddress.flatMap {
+            device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
+        }}), let i = indices.withUnsafeBytes({ bytes in bytes.baseAddress.flatMap {
+            device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
+        }}) else { return nil }
+        v.label = "Countdown terrain vertices"
+        i.label = "Countdown terrain indices"
+        return RenderBuffers(vertices: v, indices: i, count: indices.count)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
+        let activeRide = theme == .coaster && rideDeadline != nil ? rideCache : nil
         guard let frame = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let commands, let cmd = commands.makeCommandBuffer(),
               let encoder = cmd.makeRenderCommandEncoder(descriptor: frame),
-              let skyPipeline, let geometryPipeline, let triangles = buffers[scene],
+              let skyPipeline, let geometryPipeline, let triangles = activeRide?.buffers ?? buffers[scene],
               view.drawableSize.width > 1 && view.drawableSize.height > 1 else { return }
         let now = CACurrentMediaTime()
         let elapsed: Float = calm ? 0 : heldTime + (animate ? Float(now-motionStarted) : 0)
         let sinceSample = animate ? min(0.55, max(0, now-sampleTime)) : 0
-        let age: Float = calm ? -1 : finishAge.map { $0+Float(sinceSample) } ?? -1
         let renderProgress = min(1, progress + (span.map { Float(sinceSample / max(1,$0)) } ?? 0))
-        let camera = scene.camera(progress: calm ? 0.21 : renderProgress, seconds: elapsed, reduced: calm)
+        let timing = activeRide.flatMap { _ in
+            rideDeadline.map { deadline in
+                RideTiming(signedSecondsRemaining: rideClock.remaining(deadline: deadline, pausedAt: ridePausedAt,
+                                                                       tick: now, skipOutro: rideSkipOutro))
+            }
+        }
+        let age: Float
+        if calm || rideSkipOutro { age = -1 }
+        else if let ride = timing, ride.signedSecondsRemaining <= 0 { age = Float(-ride.signedSecondsRemaining) }
+        else { age = finishAge.map { $0+Float(sinceSample) } ?? -1 }
+        let camera = activeRide.flatMap { course in timing.map { course.track.camera(timing: $0, reduced: calm) } }
+            ?? scene.camera(progress: calm ? 0.21 : renderProgress, seconds: elapsed, reduced: calm)
         let aspect = Float(view.drawableSize.width/view.drawableSize.height)
         let forward = simd_normalize(camera.target-camera.eye)
         let right0 = simd_normalize(simd_cross(V3(0,1,0), forward))
@@ -188,6 +231,11 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
                              eyeTime: V4(camera.eye,elapsed), forwardAspect: V4(forward,aspect),
                              rightProgress: V4(right,renderProgress), upCelebration: V4(up,age),
                              tintScene: V4(theme.worldTint,scene == .garden ? 1 : 0))
+        if let activeRide, let timing {
+            let p=activeRide.track.point(at: 1.3)+V3(0,7.2,0)
+            u.options = V4(p,1)
+            u.scenery = V4(timing.showsBanner ? 1 : 0,activeRide.look.scenery.skyMode+1,0,0)
+        }
         encoder.label = "Full-bleed countdown: sky, depth-tested geometry, completion particles"
         encoder.setCullMode(.none)
         encoder.setDepthStencilState(zOff)

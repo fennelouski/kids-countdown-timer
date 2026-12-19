@@ -15,6 +15,7 @@ struct EditorScreen: View {
             _minutes = State(initialValue: editing.minutes)
             _target = State(initialValue: editing.dueAt)
             _chosenTheme = State(initialValue: editing.theme)
+            _ride = State(initialValue: editing.rideLook)
         }
     }
 
@@ -25,6 +26,8 @@ struct EditorScreen: View {
     @State private var target = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
     @State private var chosenTheme: Theme?
     @State private var showingLooks = false
+    @State private var showingRideChoices = false
+    @State private var ride = RideAppearance(seed: UInt64.random(in: .min ... .max))
     @FocusState private var nameFocused: Bool
 
     private var cleanTitle: String {
@@ -81,6 +84,7 @@ struct EditorScreen: View {
                             } label: {
                                 Label("Choose a look", systemImage: "paintpalette")
                             }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-theme")
+                            if theme == .coaster { rideControls }
                         }.padding(10)
                     }
                     HStack(spacing: 20) {
@@ -102,8 +106,8 @@ struct EditorScreen: View {
                             .shadow(radius: 12)
                     }
                     .frame(height: 192).clipShape(.rect(cornerRadius: 26))
-                    Text(theme.title).font(.system(size: 35, weight: .heavy, design: .rounded))
-                    Text(chosenTheme == nil ? "Suggested from the timer name. Change it anytime before saving." : "You picked this look.")
+                    Text(theme == .coaster ? ride.layout.title : theme.title).font(.system(size: 35, weight: .heavy, design: .rounded))
+                    Text(theme == .coaster ? "\(ride.scenery.title) · \(ride.paint.title)" : chosenTheme == nil ? "Suggested from the timer name. Change it anytime before saving." : "You picked this look.")
                         .font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -114,13 +118,28 @@ struct EditorScreen: View {
             }
             .padding(.horizontal, 65).padding(.vertical, 46)
             .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89))
+            .disabled(showingRideChoices).accessibilityHidden(showingRideChoices)
+            if showingRideChoices {
+                RideOptionsScreen(ride: $ride) { showingRideChoices = false }.zIndex(2)
+            }
         }
         .confirmationDialog("Choose a look", isPresented: $showingLooks, titleVisibility: .visible) {
             Button("Use suggestion") { chosenTheme = nil }
             ForEach(Theme.allCases) { item in Button(item.title) { chosenTheme = item } }
             Button("Cancel", role: .cancel) {}
         }
-        .onExitCommand(perform: dismiss)
+        .onExitCommand { if showingRideChoices { showingRideChoices = false } else { dismiss() } }
+    }
+
+    private var rideControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button("Track, setting & paint", systemImage: "paintpalette") { showingRideChoices = true }
+                .buttonStyle(SoftButtonStyle())
+                .accessibilityIdentifier("ride-settings")
+            Text("\(ride.layout.title) · \(ride.scenery.title) · \(ride.paint.title)")
+                .font(.system(size: 22)).foregroundStyle(.white.opacity(0.75))
+                .accessibilityIdentifier("ride-settings-summary")
+        }
     }
 
     private var durationControls: some View {
@@ -213,16 +232,63 @@ struct EditorScreen: View {
             if var copy = editing, copy.kind == kind, copy.minutes == minutes {
                 copy.title = cleanTitle
                 copy.theme = theme
+                if theme == .coaster { copy.ride = ride }
                 save(copy)
             } else {
                 save(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: kind,
-                           minutes: minutes, beganAt: now, dueAt: now.addingTimeInterval(Double(minutes) * 60)))
+                           minutes: minutes, beganAt: now, dueAt: now.addingTimeInterval(Double(minutes) * 60),
+                           ride: theme == .coaster ? ride : editing?.ride))
             }
         } else {
             save(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: .date,
                        minutes: 1, beganAt: editing?.beganAt ?? now, dueAt: target,
-                       targetTimeZone: eventCalendar.timeZone.identifier))
+                       targetTimeZone: eventCalendar.timeZone.identifier, ride: theme == .coaster ? ride : editing?.ride))
         }
+    }
+}
+
+private struct RideOptionsScreen: View {
+    @Binding var ride: RideAppearance
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            Text("Make it your ride").font(.system(size: 58, weight: .black, design: .rounded))
+            Text("Pick a course, a world, and a rail color. New runs remix the scenery details.")
+                .font(.title3).foregroundStyle(.white.opacity(0.77))
+            HStack(alignment: .top, spacing: 35) {
+                column("Track", key: "layout", options: RideLayout.allCases, title: \.title, selection: $ride.layout)
+                column("Scenery", key: "scenery", options: RideScenery.allCases, title: \.title, selection: $ride.scenery)
+                column("Rail paint", key: "paint", options: RidePaint.allCases, title: \.title, selection: $ride.paint)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 26) {
+                Button("Remix scenery", systemImage: "shuffle") { ride = ride.rerolled() }
+                    .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("ride-remix")
+                Button(action: close) { Text("Done").frame(maxWidth: .infinity) }
+                    .buttonStyle(SoftButtonStyle(active: true)).accessibilityIdentifier("ride-settings-done")
+            }.focusSection()
+        }
+        .padding(.horizontal, 84).padding(.vertical, 58)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(red: 0.03, green: 0.09, blue: 0.15).ignoresSafeArea())
+    }
+
+    private func column<Choice: RawRepresentable & Hashable>(
+        _ heading: String, key: String, options: [Choice], title: KeyPath<Choice, String>,
+        selection: Binding<Choice>
+    ) -> some View where Choice.RawValue == String {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(heading).font(.system(size: 25, weight: .heavy)).foregroundStyle(.mint)
+            ForEach(options, id: \.self) { option in
+                Button { selection.wrappedValue = option } label: {
+                    Text(option[keyPath: title]).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(SoftButtonStyle(active: selection.wrappedValue == option))
+                .accessibilityAddTraits(selection.wrappedValue == option ? .isSelected : [])
+                .accessibilityIdentifier("ride-\(key)-option-\(option.rawValue)")
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).focusSection()
     }
 }
 
@@ -265,6 +331,7 @@ struct FullTimer: View {
     @State private var voiceOverRunning = UIAccessibility.isVoiceOverRunning
     @State private var confirmRemove = false
     @State private var isComplete = false
+    @State private var openedAfterFinish = false
     @FocusState private var playerFocus: PlayerFocus?
     private enum PlayerFocus: Hashable { case library, pause, restart, edit, remove, hide, reveal }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -272,7 +339,7 @@ struct FullTimer: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            TimelineView(.periodic(from: .now, by: 0.2)) { clock in
+            TimelineView(.periodic(from: .now, by: timer.theme == .coaster && !reduceMotion ? 1.0 / 30.0 : 0.2)) { clock in
                 face(at: clock.date)
             }
             if controlsVisible {
@@ -322,7 +389,16 @@ struct FullTimer: View {
                 }.padding(.horizontal, 64).padding(.bottom, 32)
             }
         }
-        .onAppear { if startsUncluttered { controlsVisible = false } }
+        .onAppear {
+            openedAfterFinish = timer.sample(at: .now).done
+            if startsUncluttered { controlsVisible = false }
+        }
+        .onChange(of: timer.beganAt) { _, _ in
+            openedAfterFinish = timer.sample(at: .now).done
+        }
+        .onChange(of: playerScenePhase) { _, phase in
+            if phase == .active && timer.sample(at: .now).done { openedAfterFinish = true }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
             voiceOverRunning = UIAccessibility.isVoiceOverRunning
             if voiceOverRunning && !startsUncluttered { showPlayerControls() }
@@ -395,9 +471,15 @@ struct FullTimer: View {
         let sample = timer.sample(at: now)
         return ZStack {
             let finishAge = sample.done ? now.timeIntervalSince(timer.dueAt) : nil
+            let outro = timer.theme == .coaster ? RideTiming.brakeSeconds + 0.15 : 3.4
             MetalWorld(theme: timer.theme, progress: sample.elapsed,
-                       animate: playerScenePhase == .active && !timer.isPaused && (!sample.done || (finishAge ?? 9) < 3.4),
-                       completeAge: finishAge, calm: reduceMotion, span: timer.dueAt.timeIntervalSince(timer.beganAt))
+                       animate: playerScenePhase == .active && !timer.isPaused && !openedAfterFinish
+                           && (!sample.done || (finishAge ?? 9) < outro),
+                       completeAge: openedAfterFinish ? nil : finishAge,
+                       calm: reduceMotion, span: timer.dueAt.timeIntervalSince(timer.beganAt),
+                       ride: timer.theme == .coaster ? timer.rideLook : nil,
+                       rideDeadline: timer.dueAt, ridePausedAt: timer.pausedAt,
+                       rideSkipOutro: openedAfterFinish)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             LinearGradient(stops: [

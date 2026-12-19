@@ -66,9 +66,10 @@ struct Countdown: Codable, Identifiable, Equatable {
     var dueAt: Date
     var pausedAt: Date?
     var targetTimeZone: String?
+    var ride: RideAppearance?
 
     init(id: UUID = UUID(), title: String, theme: Theme, kind: Kind,
-         minutes: Int, beganAt: Date, dueAt: Date, targetTimeZone: String? = nil) {
+         minutes: Int, beganAt: Date, dueAt: Date, targetTimeZone: String? = nil, ride: RideAppearance? = nil) {
         self.id = id
         self.title = title
         self.theme = theme
@@ -77,6 +78,7 @@ struct Countdown: Codable, Identifiable, Equatable {
         self.beganAt = beganAt
         self.dueAt = dueAt
         self.targetTimeZone = targetTimeZone
+        self.ride = ride
     }
 
     static func duration(title: String, minutes: Int, theme: Theme, now: Date) -> Self {
@@ -88,8 +90,11 @@ struct Countdown: Codable, Identifiable, Equatable {
     func restarted(at now: Date) -> Self {
         guard kind == .duration else { return self }
         return .init(id: id, title: title, theme: theme, kind: .duration, minutes: minutes,
-                     beganAt: now, dueAt: now.addingTimeInterval(TimeInterval(minutes) * 60))
+                     beganAt: now, dueAt: now.addingTimeInterval(TimeInterval(minutes) * 60),
+                     ride: theme == .coaster ? rideLook.rerolled() : ride)
     }
+
+    var rideLook: RideAppearance { ride ?? .legacy(id: id) }
 
     var isPaused: Bool { pausedAt != nil }
 
