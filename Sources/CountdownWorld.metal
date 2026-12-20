@@ -57,10 +57,18 @@ fragment half4 countdown_sky_fragment(SkyOut in [[stage_in]], constant Uniforms&
     else if(mode==3) { high=float3(0.027,0.072,0.23); low=float3(0.17,0.27,0.34); }
     else if(mode==4) { high=float3(0.20,0.08,0.39); low=float3(0.74,0.21,0.39); haze=float3(0.18,0.10,0.28); }
     else if(mode==5) { high=float3(0.020,0.045,0.17); low=float3(0.13,0.07,0.29); haze=float3(0.13,0.13,0.35); }
-    float3 color=mix(low,high,zenith)+haze*horizon;
+    // A fixed warmth and cloud phase per ride. Other scenes supply zeroes.
+    float3 skyTint = 1.0 + u.scenery.z * float3(0.36, 0.06, -0.35);
+    float3 color=(mix(low,high,zenith)+haze*horizon)*skyTint;
     const float theta=atan2(cameraRay.x,cameraRay.z), alt=asin(cameraRay.y);
-    float2 cloudUV=float2(theta*5.8+t*0.034,alt*15.9+t*0.002);
-    float cloud=smoothstep(0.51,0.68,clouds(cloudUV))*smoothstep(0.015,0.18,cameraRay.y);
+    float2 cloudUV=float2(theta*5.8+t*0.034+u.scenery.w*24.0,alt*15.9+t*0.002);
+    // Fade between equivalent longitudes across the atan2 wrap.
+    float density = clouds(cloudUV);
+    if (theta > 2.55) {
+        float wrapped = clouds(cloudUV - float2(2.0 * M_PI_F * 5.8, 0.0));
+        density = mix(density, wrapped, smoothstep(2.55, M_PI_F, theta));
+    }
+    float cloud=smoothstep(0.51,0.68,density)*smoothstep(0.015,0.18,cameraRay.y);
     float horizonLight=pow(raySun,18.0);
     if (night) {
         float3 moon=float3(0.76,0.89,0.94);
@@ -84,9 +92,10 @@ fragment half4 countdown_sky_fragment(SkyOut in [[stage_in]], constant Uniforms&
 }
 
 vertex GeometryOut countdown_mesh_vertex(uint id [[vertex_id]], const device Vertex* vertices [[buffer(0)]],
-                                           constant Uniforms& u [[buffer(1)]]) {
+                                           constant Uniforms& u [[buffer(1)]],
+                                           constant float& worldDrop [[buffer(2)]]) {
     Vertex v=vertices[id];
-    float3 world=v.position.xyz;
+    float3 world=v.position.xyz+float3(0,worldDrop,0);
     if(v.surface.w>4.5 && v.surface.w<5.5) {
         float t=u.eyeTime.w, phase=world.z*0.63+world.x*1.91;
         world += float3(sin(t*0.82+phase)*0.71,cos(t*0.64+phase)*0.40,sin(t*0.42+phase)*0.41);
@@ -131,6 +140,9 @@ fragment half4 countdown_mesh_fragment(GeometryOut in [[stage_in]],constant Unif
     const float style=in.surface.w;
     const float seconds=u.eyeTime.w;
     float finalBurst=max(0.0,u.upCelebration.w);
+    // Keep the existing first four seconds, then restore the normal lighting
+    // for the parked hold and collapse rather than accumulating white exposure.
+    if(u.options.w>0.5) finalBurst*=1.0-smoothstep(4.0,6.0,finalBurst);
     if(style>5.5) {
         if(u.scenery.x < 0.5) discard_fragment();
         return half4(half3(tonemap(finish_material(in.surface.xy,pigment))),1);
@@ -173,6 +185,7 @@ fragment half4 countdown_mesh_fragment(GeometryOut in [[stage_in]],constant Unif
     float distance=length(u.eyeTime.xyz-in.world);
     float fog=1.0-exp(-distance*(garden ? 0.019 : 0.011));
     float3 mist=night ? float3(0.074,0.14,0.19) : mode==2 ? float3(0.31,0.41,0.40) : mode==4 ? float3(0.32,0.108,0.22) : float3(0.43,0.175,0.14);
+    mist *= 1.0 + u.scenery.z * float3(0.36, 0.06, -0.35);
     shade=mix(shade,mist,fog*0.83);
     return half4(half3(tonemap(shade)),1);
 }

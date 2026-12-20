@@ -27,6 +27,7 @@ struct MetalWorld: UIViewRepresentable {
     var rideDeadline: Date? = nil
     var ridePausedAt: Date? = nil
     var rideSkipOutro = false
+    var onRideCollapseFinished: (() -> Void)? = nil
 
     func makeCoordinator() -> WorldRenderer { WorldRenderer() }
 
@@ -51,7 +52,7 @@ struct MetalWorld: UIViewRepresentable {
     func updateUIView(_ view: MTKView, context: Context) {
         context.coordinator.update(theme: theme, progress: progress, animate: animate, completeAge: completeAge,
                                    calm: calm, span: span, ride: ride, deadline: rideDeadline, pausedAt: ridePausedAt,
-                                   skipOutro: rideSkipOutro)
+                                   skipOutro: rideSkipOutro, onRideCollapseFinished: onRideCollapseFinished)
         let motion = animate && !calm
         view.enableSetNeedsDisplay = !motion
         view.isPaused = !motion
@@ -73,6 +74,9 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     private var rideDeadline: Date?
     private var ridePausedAt: Date?
     private var rideSkipOutro = false
+    private var collapsePlan: CoasterCollapsePlan?
+    private var collapseDelivery = CoasterCollapseDelivery()
+    private var onRideCollapseFinished: (() -> Void)?
     private var rideClock = RideClockAnchor(wall: .now, monotonic: CACurrentMediaTime())
     private var theme = Theme.dusk
     private var buffers: [WorldScene: RenderBuffers] = [:]
@@ -95,6 +99,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         let look: RideAppearance
         let track: CoasterTrack
         let buffers: RenderBuffers
+        let collapseItems: [CoasterCollapseItem]
     }
 
     override init() {
@@ -141,7 +146,8 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     }
 
     func update(theme: Theme, progress: Double, animate: Bool, completeAge: Double?, calm: Bool, span: Double?,
-                ride: RideAppearance?, deadline: Date?, pausedAt: Date?, skipOutro: Bool) {
+                ride: RideAppearance?, deadline: Date?, pausedAt: Date?, skipOutro: Bool,
+                onRideCollapseFinished: (() -> Void)?) {
         self.theme = theme
         self.scene = WorldScene.scene(for: theme)
         self.progress = Float(min(1, max(0, progress)))
@@ -154,14 +160,20 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         if !wasMoving && wantsMotion { motionStarted = CACurrentMediaTime() }
         self.animate = wantsMotion
         self.finishAge = completeAge.map(Float.init)
-        self.rideDeadline = theme == .coaster ? deadline : nil
+        let nextDeadline = theme == .coaster ? deadline : nil
+        if self.rideDeadline != nextDeadline { collapsePlan = nil }
+        collapseDelivery.update(deadline: nextDeadline)
+        self.rideDeadline = nextDeadline
+        self.onRideCollapseFinished = onRideCollapseFinished
         self.ridePausedAt = pausedAt
         self.rideSkipOutro = skipOutro
         rideClock.reconcile(wall: .now, monotonic: CACurrentMediaTime())
         if theme == .coaster, let ride, rideCache?.look != ride {
             let terrain = CoasterWorld(look: ride)
             if let gpu = renderBuffers(terrain.mesh) {
-                rideCache = RideCache(look: ride, track: terrain.track, buffers: gpu)
+                rideCache = RideCache(look: ride, track: terrain.track, buffers: gpu,
+                                      collapseItems: terrain.collapseItems)
+                collapsePlan = nil
             }
         }
         if (theme != .coaster || ride == nil) && buffers[scene] == nil {
@@ -234,7 +246,9 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         if let activeRide, let timing {
             let p=activeRide.track.point(at: 1.3)+V3(0,7.2,0)
             u.options = V4(p,1)
-            u.scenery = V4(timing.showsBanner ? 1 : 0,activeRide.look.scenery.skyMode+1,0,0)
+            let seed = activeRide.look.seed
+            u.scenery = V4(timing.showsBanner ? 1 : 0, activeRide.look.scenery.skyMode + 1,
+                           RideRandom.unit(seed, 0, 781) * 2 - 1, RideRandom.unit(seed, 0, 782))
         }
         encoder.label = "Full-bleed countdown: sky, depth-tested geometry, completion particles"
         encoder.setCullMode(.none)
@@ -247,8 +261,31 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         encoder.setVertexBuffer(triangles.vertices,offset: 0,index: 0)
         encoder.setVertexBytes(&u,length: MemoryLayout<WorldUniforms>.stride,index: 1)
         encoder.setFragmentBytes(&u,length: MemoryLayout<WorldUniforms>.stride,index: 1)
-        encoder.drawIndexedPrimitives(type: .triangle,indexCount: triangles.count,indexType: .uint32,
-                                      indexBuffer: triangles.indices,indexBufferOffset: 0)
+        var collapseHasFinished = false
+        if let activeRide, let timing, !rideSkipOutro {
+            let collapseAge = -timing.signedSecondsRemaining
+            if collapseAge >= CoasterCollapsePlan.startsAfterZero {
+                if calm {
+                    // Leave a still finish view and let the overlay cut to black.
+                    collapseHasFinished = true
+                    encode(triangles, range: 0..<triangles.count, encoder: encoder)
+                } else {
+                    if collapsePlan == nil {
+                        collapsePlan = CoasterCollapsePlan(items: activeRide.collapseItems,
+                                                          camera: u.viewProjection, seed: activeRide.look.seed,
+                                                          scenery: activeRide.look.scenery)
+                    }
+                    if let plan = collapsePlan {
+                        encodeCollapse(triangles, plan: plan, age: collapseAge, encoder: encoder)
+                        collapseHasFinished = collapseAge >= plan.completesAt
+                    }
+                }
+            } else {
+                encode(triangles, range: 0..<triangles.count, encoder: encoder)
+            }
+        } else {
+            encode(triangles, range: 0..<triangles.count, encoder: encoder)
+        }
         if let particlesPipeline, age >= 0 && age < 3.4 {
             encoder.setRenderPipelineState(particlesPipeline)
             encoder.setDepthStencilState(zRead)
@@ -258,6 +295,37 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         encoder.endEncoding()
         cmd.present(drawable)
         cmd.commit()
+        if collapseHasFinished, onRideCollapseFinished != nil,
+           let token = collapseDelivery.finish(paused: ridePausedAt != nil, skipOutro: rideSkipOutro) {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.collapseDelivery.isCurrent(token), !self.rideSkipOutro else { return }
+                self.onRideCollapseFinished?()
+            }
+        }
+    }
+
+    private func encode(_ buffers: RenderBuffers, range: Range<Int>, drop: Float = 0, encoder: MTLRenderCommandEncoder) {
+        guard !range.isEmpty else { return }
+        var offset = drop
+        encoder.setVertexBytes(&offset, length: MemoryLayout<Float>.stride, index: 2)
+        encoder.drawIndexedPrimitives(type: .triangle, indexCount: range.count, indexType: .uint32,
+                                      indexBuffer: buffers.indices, indexBufferOffset: range.lowerBound * MemoryLayout<UInt32>.stride)
+    }
+
+    private func encodeCollapse(_ buffers: RenderBuffers, plan: CoasterCollapsePlan, age: Double,
+                                encoder: MTLRenderCommandEncoder) {
+        var cursor = 0
+        // Most of the mesh is still a contiguous static draw. Split only
+        // around pieces that have started, and skip pieces already underground.
+        for drop in plan.meshOrdered where age >= drop.begins {
+            let indices = drop.item.indices
+            encode(buffers, range: cursor..<indices.lowerBound, encoder: encoder)
+            if age < drop.ends {
+                encode(buffers, range: indices, drop: drop.displacement(at: age), encoder: encoder)
+            }
+            cursor = indices.upperBound
+        }
+        encode(buffers, range: cursor..<buffers.count, encoder: encoder)
     }
 }
 
@@ -265,7 +333,8 @@ extension Theme {
     var worldTint: V3 {
         switch self {
         case .coaster: V3(1.0,0.37,0.11)
-        case .snow: V3(0.45,0.91,1.0)
+        case .lantern: V3(1.0,0.72,0.29)
+        case .candyCane, .snow: V3(0.45,0.91,1.0)
         case .dusk: V3(0.54,0.68,1.0)
         case .ocean: V3(0.13,0.96,0.82)
         case .blocks: V3(0.27,0.96,0.55)
@@ -273,6 +342,8 @@ extension Theme {
         case .beams: V3(0.49,0.32,1.0)
         case .confetti: V3(1.0,0.44,0.72)
         case .launch: V3(0.83,0.59,1.0)
+        case .clockRedwoods, .clockNebula, .clockTide: V3(0.54,0.68,1.0) // these themes use their own renderer
+        default: FuseStyle(theme: self)?.tint ?? V3(0.4,0.8,1.0)
         }
     }
 }

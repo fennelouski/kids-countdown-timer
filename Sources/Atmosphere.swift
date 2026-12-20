@@ -3,15 +3,20 @@ import SwiftUI
 extension Theme {
     var colors: (Color, Color) {
         switch self {
+        case .lantern: (.init(red: 0.065, green: 0.23, blue: 0.19), .init(red: 1, green: 0.85, blue: 0.54))
         case .dusk: (.init(red: 0.10, green: 0.11, blue: 0.34), .init(red: 0.66, green: 0.79, blue: 1))
         case .beams: (.init(red: 0.21, green: 0.06, blue: 0.36), .init(red: 0.94, green: 0.63, blue: 1))
         case .coaster: (.init(red: 0.18, green: 0.15, blue: 0.38), .init(red: 1, green: 0.76, blue: 0.39))
         case .blocks: (.init(red: 0.08, green: 0.27, blue: 0.27), .init(red: 0.49, green: 0.98, blue: 0.72))
-        case .snow: (.init(red: 0.04, green: 0.24, blue: 0.42), .init(red: 0.64, green: 0.93, blue: 1))
+        case .candyCane, .snow: (.init(red: 0.04, green: 0.24, blue: 0.42), .init(red: 0.64, green: 0.93, blue: 1))
         case .pumpkin: (.init(red: 0.34, green: 0.13, blue: 0.15), .init(red: 1, green: 0.68, blue: 0.37))
         case .confetti: (.init(red: 0.31, green: 0.11, blue: 0.40), .init(red: 1, green: 0.73, blue: 0.88))
         case .ocean: (.init(red: 0.04, green: 0.23, blue: 0.35), .init(red: 0.36, green: 0.94, blue: 0.86))
         case .launch: (.init(red: 0.12, green: 0.16, blue: 0.43), .init(red: 0.88, green: 0.77, blue: 1))
+        case .clockRedwoods: (.init(red: 0.12, green: 0.20, blue: 0.14), .init(red: 0.83, green: 0.97, blue: 0.71))
+        case .clockNebula: (.init(red: 0.12, green: 0.08, blue: 0.28), .init(red: 0.85, green: 0.82, blue: 1))
+        case .clockTide: (.init(red: 0.08, green: 0.22, blue: 0.29), .init(red: 0.69, green: 0.96, blue: 1))
+        default: FuseStyle(theme: self)?.colors ?? (.black, .mint)
         }
     }
 }
@@ -59,7 +64,8 @@ struct Atmosphere: View {
             case .beams: beams(ctx, size, t, tint)
             case .coaster: coaster(ctx, size, t, tint)
             case .blocks: blocks(ctx, size, t, tint)
-            case .snow, .pumpkin, .confetti, .launch:
+            case .clockRedwoods, .clockNebula, .clockTide: break
+            default:
                 trail(ctx, size, t, tint)
                 emblem(ctx, size, t, tint)
             }
@@ -184,11 +190,12 @@ struct Atmosphere: View {
         let center = CGPoint(x: s.width * 0.15, y: s.height * (0.64 + sin(t * 0.58) * 0.012))
         let icon: String
         switch theme {
-        case .snow: icon = "snowflake"
+        case .snow, .candyCane: icon = "snowflake"
+        case .lantern: icon = "lamp.table.fill"
         case .pumpkin: icon = "moon.stars"
         case .confetti: icon = "gift.fill"
         case .launch: icon = "paperplane.fill"
-        default: return
+        default: icon = theme.icon
         }
         let halo = Path(ellipseIn: CGRect(x: center.x-size*0.8, y: center.y-size*0.8,
                                           width: size*1.6, height: size*1.6))

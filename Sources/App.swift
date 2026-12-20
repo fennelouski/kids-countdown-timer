@@ -1,12 +1,17 @@
 import SwiftUI
 
 @main struct KidsCountdownApp: App {
+    #if DEBUG
+    @State private var demo = MetalPreviewFixture.fromEnvironment
+    #endif
+
     var body: some Scene {
         WindowGroup {
             Group {
                 #if DEBUG
-                if let demo = MetalPreviewFixture.fromEnvironment {
-                    FullTimer(timer: demo, close: {}, restart: {}, togglePause: {}, remove: {}, edit: {}, startsUncluttered: true)
+                if let demo {
+                    FullTimer(timer: demo, close: {}, restart: { self.demo = demo.restarted(at: .now) },
+                              togglePause: {}, remove: {}, edit: {}, startsUncluttered: true)
                 } else {
                     LibraryScreen()
                 }
@@ -123,7 +128,7 @@ struct LibraryScreen: View {
 
     private func open(_ item: Countdown) {
         lastOpened = item.id
-        if item.kind == .duration && item.sample(at: .now).done {
+        if item.theme != .coaster && item.kind == .duration && item.sample(at: .now).done {
             let next = item.restarted(at: .now)
             library.save(next)
             selected = next
@@ -178,16 +183,18 @@ private enum MetalPreviewFixture {
     static let fromEnvironment: Countdown? = {
         let env = ProcessInfo.processInfo.environment
         guard let mode = env["KIDS_METAL_PREVIEW"] else { return nil }
-        let coaster = mode == "coaster"
+        let theme = mode == "candy" ? .candyCane : (Theme(rawValue: mode) ?? .dusk)
         let now = Date.now
         let seconds = min(180, max(12, Double(env["KIDS_METAL_PREVIEW_SECONDS"] ?? "23") ?? 23))
+        let offset = min(seconds + FuseWorld.celebrationDuration + 1, max(0, Double(env["KIDS_METAL_PREVIEW_ELAPSED"] ?? "0") ?? 0))
+        let began = now.addingTimeInterval(-offset)
         let look = RideAppearance(layout: env["KIDS_METAL_RIDE_LAYOUT"].flatMap(RideLayout.init(rawValue:)) ?? .canyonBend,
                                   scenery: env["KIDS_METAL_RIDE_SCENERY"].flatMap(RideScenery.init(rawValue:)) ?? .sandstone,
                                   paint: env["KIDS_METAL_RIDE_PAINT"].flatMap(RidePaint.init(rawValue:)) ?? .automatic,
                                   seed: env["KIDS_METAL_RIDE_SEED"].flatMap(UInt64.init) ?? 819545)
-        return Countdown(title: coaster ? look.layout.title : "Moon Garden", theme: coaster ? .coaster : .dusk,
-                         kind: .duration, minutes: 1, beganAt: now, dueAt: now.addingTimeInterval(seconds),
-                         ride: coaster ? look : nil)
+        return Countdown(title: theme == .coaster ? look.layout.title : theme.title, theme: theme,
+                         kind: .duration, minutes: 1, beganAt: began, dueAt: began.addingTimeInterval(seconds),
+                         ride: theme == .coaster ? look : nil, showProgressBar: env["KIDS_METAL_PREVIEW_PROGRESS"] != "off")
     }()
 }
 #endif

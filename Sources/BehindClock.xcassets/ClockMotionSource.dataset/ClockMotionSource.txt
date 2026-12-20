@@ -1,0 +1,238 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Keep in sync with LandscapePlate. Measurements below are in normalized
+// coordinates of the artwork, not display pixels.
+enum Plate { Dawn, Night, Valley, Redwoods, Atolls, Heron, Terraces, Nebula, Solstice, Tide, Sirocco, Glacier };
+struct Raster { float4 position [[position]]; float2 uv; };
+
+vertex Raster landscapeVertex(uint id [[vertex_id]]) {
+    float2 corner = float2((id << 1u) & 2u, id & 2u);
+    return { float4(corner * float2(2,-2) + float2(-1,1), 0, 1), corner };
+}
+
+float hash21(float2 p) {
+    float3 h = fract(p.xyx * float3(.1031,.1030,.0973));
+    h += dot(h,h.yzx + 33.33);
+    return fract((h.x + h.y) * h.z);
+}
+
+float noise2(float2 p) {
+    float2 q = floor(p), f = fract(p);
+    f = f*f*(3.0-2.0*f);
+    return mix(mix(hash21(q),hash21(q + float2(1,0)),f.x),
+               mix(hash21(q + float2(0,1)),hash21(q + 1.0),f.x), f.y);
+}
+
+float ribbon(float d, float radius) { return 1 - smoothstep(0.0,radius,abs(d)); }
+float windowMask(float x,float lo,float hi,float edge) {
+    return smoothstep(lo-edge,lo+edge,x)*(1-smoothstep(hi-edge,hi+edge,x));
+}
+
+// Two depths of billowing mist, each sheared and advected at a different
+// speed. A low-frequency eddy bends the thinner layer over the ridge.
+float mist(float2 p, float t, float ridge, float depth) {
+    float eddy = noise2(p*float2(6,17) - float2(t*.045,0));
+    float2 wind = float2(t*.115, eddy*.76);
+    float trail = noise2(p*float2(16,52) - wind);
+    float bank = ribbon(p.y-ridge+(eddy-.5)*depth, depth);
+    return bank * smoothstep(.29,.82,eddy*.58+trail*.42);
+}
+
+// Sparse layers with perspective: a close flake travels farther and faster
+// than a distant flake. Give each its own drift, size, and sparkle phase.
+float motes(float2 uv, float t, float count, float2 wind, float flutter) {
+    float2 cells = uv * float2(1.77778,1.0) * count - t*wind;
+    float2 id = floor(cells);
+    float h = hash21(id);
+    float2 center = .26 + .48*fract(float2(h*27.3,h*97.7));
+    center.x += .19*sin(t*flutter + 37*h);
+    float2 delta = fract(cells) - center;
+    float disc = 1-smoothstep(0.0,.013+.025*h,length(delta));
+    return disc * smoothstep(.70,.93,h)*(.63+.37*sin(t*1.4+h*79.0));
+}
+
+// Intersect the eye ray with a horizontal plane. Three crossing wave trains
+// and fine wind ripples vary the normal, displace existing reflections, and
+// catch the sun or moon in a narrow, moving specular lane. Far ripples
+// attenuate at the vanishing line rather than aliasing into stripes.
+float3 water(float2 uv, float t, float horizon, float lightX, float rough) {
+    float d = max(.0,uv.y-horizon);
+    float perspective = 1.0 / (.27 + d);
+    float2 world = float2(1.778*(uv.x-.5),1.0)*perspective;
+    float phase = noise2(world*float2(3,7) + float2(t*.25,t*.09));
+    float3 waves = float3(dot(world,float2(7,36)),dot(world,float2(-13,62)),dot(world,float2(23,98)));
+    waves += t*float3(1.55,2.23,-2.81) + phase*float3(2,5,4);
+    float3 slope = cos(waves);
+    float nearFactor = smoothstep(.0,.095,d);
+    float nx = dot(slope,float3(.29,-.16,.12));
+    float ny = dot(slope,float3(.44,.25,.19)) + .34*(phase-.5);
+    float sun = ribbon(uv.x-lightX + nx*.09, .035+d*.43);
+    float sparkle = smoothstep(.50,.83,ny)*(.12+.88*sun);
+    return float3(nx*.0045,ny*.0065,sparkle*.29)*rough*nearFactor;
+}
+
+// Dynamic auroral curtains: wavering height field, narrow folds along
+// magnetic field lines and a diffuse upper veil, reflected lower in the lake.
+float3 aurora(float2 p, float t) {
+    float u = p.x + .17*p.y;
+    float fold = sin(14*u + .26*t + sin(u*23-.47*t));
+    float arc = p.y + .92*(u-.53) - .45 + .039*fold + .021*sin(u*28+.3*t);
+    float filaments = noise2(float2(u*154+.78*t, t*.18));
+    float visibility = smoothstep(.48,.78,u)*(1-smoothstep(.33,.53,p.y));
+    float glow = ribbon(arc,.24)*.43 + ribbon(arc,.055);
+    return float3(.06,.69,.62)*visibility*glow*(.16+.24*filaments);
+}
+
+fragment float4 landscapeFragment(Raster in [[stage_in]], texture2d<float> art [[texture(0)]],
+                                  constant float4& settings [[buffer(0)]]) {
+    constexpr sampler paint(address::clamp_to_edge, filter::linear);
+    float t = settings.x;
+    int plate = int(settings.y);
+    float2 uv = (in.uv - .5) * settings.zw + .5;
+    float x = uv.x, y = uv.y;
+    float3 original = art.sample(paint,uv).rgb;
+    float value = dot(original,float3(.25,.62,.13));
+    float2 warp = float2(0);
+    float3 light = float3(0);
+    float3 reflection = float3(0);
+    float3 sun = float3(1.0,.83,.61);
+    float3 cool = float3(.66,.89,1.0);
+
+    if (plate == Dawn || plate == Night) {
+        bool dark = plate == Night;
+        float shore = windowMask(x,.15+.12*smoothstep(.72,.96,y),.95-.115*smoothstep(.74,.99,y),.037);
+        // Keep the little boat rigid instead of stretching it with the lake.
+        float boat = windowMask(x,.785,.854,.008)*windowMask(y,.768,.803,.009);
+        reflection = water(uv,t,.704,.755,.9)*shore*(1-boat);
+        float fog = mist(uv,t,.58+.045*sin(x*6-1.3),.105);
+        light += fog*(dark ? cool*.11 : float3(.16,.14,.15));
+        if (dark) {
+            sun = cool;
+            float sky = 1-smoothstep(.29,.5,y);
+            warp.x += sky*smoothstep(.48,.84,x)*.008*sin(t*.37 + 9*x + y*3);
+            light += aurora(uv,t);
+            light += cool*sky*motes(uv,t*.6,21,float2(0),0.0)*.80;
+            light += aurora(float2(x,1.20-y+reflection.y*4),t)*.26*shore*smoothstep(.72,.89,y);
+        } else {
+            float dusk = length((uv-float2(.753,.514))*float2(1.778,1));
+            light += sun*ribbon(dusk,.33)*(.042+.038*sin(t*.44));
+        }
+    } else if (plate == Valley) {
+        // The gust crosses the wheat before it reaches the poppies.
+        float grass = smoothstep(.97-.24*x,1.045-.21*x,y);
+        float gust = sin(x*22+y*13-t*1.66+1.2*sin(x*11-t*.75));
+        warp.x = grass*(.0045*gust+.0012*sin(t*3+x*104));
+        warp.y = grass*.0018*cos(x*28-t*1.2);
+        light += sun*grass*(.028+.034*gust);
+        float haze = mist(uv,t,.29+.042*sin(x*6),.116);
+        light += float3(.22,.19,.17)*haze*smoothstep(.24,.39,x);
+        light += sun*motes(uv,t,8,float2(.28,-.12),1.2)*grass*.68;
+    } else if (plate == Redwoods) {
+        // Moving canopy shadows and shafts in two layers of forest dust.
+        float shaft = (x-.886)+y*.60;
+        float fleck = noise2(float2(shaft*29+.27*t,t*.11));
+        float beams = ribbon(shaft+.062,.088)+.58*ribbon(shaft-.125,.045)+.32*ribbon(shaft-.035,.02);
+        float air = windowMask(x,.20,.90,.1)*(1-smoothstep(.2,.97,y));
+        light += sun*air*(.055+.25*fleck)*beams;
+        light += cool*.085*mist(uv,t,.61,.24)*air;
+        light += sun*motes(uv,t,10,float2(.12,.18),.95)*(.28+.82*air);
+        float fern = (1-smoothstep(.11,.33,x))*windowMask(y,.43,.82,.061);
+        warp.x += fern*.0037*sin(19*x+18*y-t*1.37);
+        warp.y += fern*.004*sin(28*x-7*y-t*1.48);
+        // A narrow cataract flows downhill and splashes into the pool.
+        float stream = windowMask(x,.405,.733,.053)*smoothstep(.744,.90,y);
+        float foam = noise2(float2(105*x,40*y-t*2.65));
+        warp.y += stream*.011*(foam-.5);
+        light += cool*stream*.25*smoothstep(.17,.64,value)*foam;
+    } else if (plate == Atolls) {
+        float ocean = smoothstep(.30,.34,y)*(1-smoothstep(.825,.88,x))
+                    * smoothstep(.025,.15,original.g-original.r);
+        reflection = water(uv,t,.303,.282,1.18)*ocean;
+        // Refracted sunlight crawling over the sandbar under shallow water.
+        float2 reef = uv*float2(43,66);
+        float swell = sin(reef.x+t*.65+2*sin(.64*reef.y+t*.49))
+                    + sin(reef.y-t*.72+2*sin(.69*reef.x+t*.51));
+        light += float3(.093,.18,.15)*ribbon(swell,.32)*ocean*smoothstep(.34,.88,y);
+        float palm = smoothstep(.78,.97,x)*smoothstep(.55,.88,y);
+        warp.x += palm*.0055*sin(t*1.15+14*y+9*x);
+        warp.y += palm*.004*cos(t*1.33+17*x);
+        warp.x += .009*sin(t*.16)*windowMask(x,.32,.74,.13)*(1-smoothstep(.05,.22,y));
+    } else if (plate == Heron) {
+        float lower = smoothstep(.57,.97,y);
+        float canal = windowMask(x,.62-.37*lower,.72+.22*lower,.065)
+                    * (1-smoothstep(.82,.98,y)*ribbon(x-.27,.34));
+        reflection = water(uv,t,.58,.76,.96)*canal;
+        float flowers = smoothstep(.69,.91,y)*(1-smoothstep(.12,.40,x));
+        warp.x += .0047*flowers*sin(26*x+11*y-t*1.71);
+        warp.y += .0017*flowers*cos(41*x+7*y-t*1.36);
+        light += sun*.18*mist(uv,t,.55,.091)*(1-smoothstep(.64,.82,x));
+        light += sun*.63*motes(uv,t,10,float2(.22,-.14),.7)*flowers;
+    } else if (plate == Terraces) {
+        float rice = smoothstep(.50+.621*x,.55+.69*x,y)*(1-smoothstep(.42,.77,x));
+        float mistDepth = mist(uv,t,.398+.083*sin(8*x),.17);
+        light += float3(.27,.24,.29)*mistDepth;
+        light += float3(.17,.15,.18)*mist(uv,t*1.78,.62,.082);
+        reflection = water(uv,t,.604,.63,.68)*(1-rice);
+        float leaves = rice*smoothstep(.015,.065,original.g-original.r);
+        warp.x += .0028*leaves*sin(39*x+21*y-t*1.8);
+        light += sun*leaves*(.048+.043*sin(15*x+11*y-t*1.21));
+    } else if (plate == Nebula) {
+        float sky = (1-smoothstep(.52,.66,y))*(1-smoothstep(.55,.87,x+y*.50));
+        float shimmer = .25+.25*sin(3*t+110*x+98*y);
+        light += sky*cool*(motes(uv,t*.77,28,float2(0),0.0)*.86
+                       + shimmer*smoothstep(.42,.76,value));
+        // A very occasional meteor with a tapered, decaying tail.
+        float phase = fract(t/17+.93);
+        float head = phase*6.4;
+        float line = y-.056-.47*(x-.23);
+        float trail = head-(x-.23)*2.7;
+        light += cool*ribbon(line,.0031)*windowMask(trail,0,.34,.021)
+               *(1-smoothstep(.0,.28,trail))*sin(saturate(head)*3.14159)*sky;
+        light += float3(.20,.145,.22)*mist(uv,t,.735,.10)*(1-smoothstep(.31,.53,x));
+    } else if (plate == Solstice) {
+        sun = cool;
+        reflection = water(uv,t,.64,.701,.69)*windowMask(x,.32,.89,.06)*(1-smoothstep(.83,.97,y));
+        light += float3(.92,.94,1.0)*(motes(uv,t,24,float2(-.31,.76),1.3)*.50
+                 + motes(uv,t,9,float2(-.18,.56),1.65)*.79);
+        float cabin = length((uv-float2(.145,.549))*float2(1.78,1));
+        light += float3(1,.49,.13)*ribbon(cabin,.128)*(.10+.048*sin(4.1*t)+.03*sin(6.6*t));
+    } else if (plate == Tide) {
+        // Swash runs up the sloped shore, then recedes; disturbed water
+        // lights plankton twice, once on the crest and again in its wake.
+        float breaker = y-.79-.18*x+.014*sin(16*x+t*.53)+.034*sin(t*.98+x*5);
+        float sea = (1-smoothstep(.007,.054,breaker))*smoothstep(.48,.55,y);
+        reflection = water(uv,t,.48,.75,1.18)*sea;
+        float spray = noise2(uv*float2(170,98)+float2(t*.74,-t*1.64));
+        light += float3(.036,.57,.79)*(ribbon(breaker,.031)+.45*ribbon(breaker+.055,.016))*spray;
+        warp.y += .012*ribbon(breaker,.092)*sin(.98*t+5*x);
+        light += cool*mist(uv,t,.469,.11)*.13;
+    } else if (plate == Sirocco) {
+        float crest = .206+.425*(x-.16)+.026*sin(x*14);
+        float slip = y-crest;
+        float dust = mist(uv,t*2.3,crest,.078)*(1-smoothstep(.25,.56,x));
+        float trails = noise2(float2(x*39-t*4,slip*196));
+        light += float3(.43,.25,.093)*dust*(.44+.68*trails);
+        float ridge = ribbon(y-.869+.259*x,.095);
+        light += sun*ridge*.088*noise2(float2(23*x-3.2*t,131*y+29*x));
+        light += sun*motes(uv,t,16,float2(1.59,-.20),.6)*ridge*.64;
+        // Slight heat refraction only above the far dunes.
+        warp.y += windowMask(y,.294,.35,.034)*smoothstep(.46,.85,x)*.0029*sin(118*x+3*t);
+    } else if (plate == Glacier) {
+        sun = float3(.86,.63,.69);
+        float openSea = smoothstep(.11,.21,x)*(1-smoothstep(.74,.98,y)*ribbon(x-.13,.39));
+        float iceberg = windowMask(x,.60,.883,.054)*windowMask(y,.782,.865,.037);
+        reflection = water(uv,t,.567,.29,.86)*openSea*(1-iceberg);
+        float ice = (1-smoothstep(.17,.32,y+.31*x))*smoothstep(.02,.13,original.g-original.r);
+        float prism = sin(27*x + 17*y + t*.62 + sin(11*x-19*y-t*.41));
+        light += float3(.06,.45,.48)*ice*(.36+.32*prism);
+        light += cool*mist(uv,t,.555,.119)*.094*openSea;
+        light += cool*motes(uv,t,14,float2(-.28,.51),.83)*.50;
+    }
+
+    float3 scene = art.sample(paint,uv+warp+reflection.xy).rgb;
+    // Soft highlight rolloff in the authored display color space. Never
+    // modulate the separate native clock, focus tree or attribution.
+    float3 radiance = light + reflection.z*sun;
+    return float4(saturate(scene + radiance*(1.0-scene*.72)),1);
+}

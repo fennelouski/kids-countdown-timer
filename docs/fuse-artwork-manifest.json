@@ -1,0 +1,282 @@
+[
+  {
+    "id": "hero-01",
+    "subject": "01-Pumpkin-Glow",
+    "width": 1312,
+    "height": 1199,
+    "sha256": "4c7b4459c9d28a8276ea94c973a350184ea0558daa9da974bd844a5d0adb9a7d",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-02",
+    "subject": "02-Candy-Cane-Snow",
+    "width": 1312,
+    "height": 1199,
+    "sha256": "25b2b349f660bf85cee8083ec88d7b8dcca913b4b527c9e6b7926916ac87e75e",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-03",
+    "subject": "03-Lantern-Trail",
+    "width": 1312,
+    "height": 1199,
+    "sha256": "b1714b164dd763e3f2ec581f1d05b94bdf19f8ed0380e9b35015021be7e64c32",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-04",
+    "subject": "04-Pinball-Jackpot",
+    "width": 1312,
+    "height": 1199,
+    "sha256": "08d6dbfd2405e1cb1d274d004ec208724030d7ce6964831b96290494fa826274",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-05",
+    "subject": "05-Dragon-Parade",
+    "width": 1374,
+    "height": 1145,
+    "sha256": "98177cf28f702fd9b80858d04dd53e8ef6093c2166d2f27fd917763a07c21c89",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-06",
+    "subject": "06-Birthday-Pinata",
+    "width": 1312,
+    "height": 1199,
+    "sha256": "c000567e9f5f46228aa510a88c2f3ad3517342a599512b3b47e76ff5afd39190",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-07",
+    "subject": "07-Rocket-Garden",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "a17fa59b361670f97bf07841a07ec4f57ad83270fc75520b67979950257c115e",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-08",
+    "subject": "08-Carnival-Wheel",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "05f73725d4781e4989422e0cb2bff59b41fd7444c2d45ef41275c81dda045c9b",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-09",
+    "subject": "09-Disco-Ball",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "d29a7bf40bc10339f537433475d88c2e1a5f34aa91152b3182d853bc76beaae6",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-10",
+    "subject": "10-Moonflower",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "1e3d7af651aaa2035a9ed8f9de1cef84e70595086712ac978d8e0c0fad8ccf7f",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-11",
+    "subject": "11-Firefly-Heart",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "eef35e8cf8dbf59ffb45847632adfdb4d598c9e277a71f13c135587559f81356",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-12",
+    "subject": "12-Campfire",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "f3aacd9750071cb489bb5fc7c3edfe249e9eee1a9599904511dd31acd4b54602",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-13",
+    "subject": "13-Fox-and-Dandelion",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "82d2803dfb3f6d44f4d81149cfde171b903981ee8ddd172918b2d71007c7c7f9",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-14",
+    "subject": "14-North-Star",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "41866fe06b0b6de4e3c47c3f3df7a6be5da90c49f0d896f34592c827666f2e5b",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-15",
+    "subject": "15-Paper-Boat",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "e7d24207c071859f87623d26a9ba27185efd2b7c9b578590bfc2c727d7ddb691",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-16",
+    "subject": "16-Popcorn-Parade",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "8fbb23e110ba1da20073dc79d4e07ce42eb58d081bcc228b6200061d1b9af1ca",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-17",
+    "subject": "17-Bubble-Bath",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "8f743c203443f45544413d7fd6efda6b599d04dcb5649f1f9a072740c6df2f37",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-18",
+    "subject": "18-Pancake-Flip",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "97a84d9b5ae1af7363b36644e0e38c2d018f6a39f4f8edfd4fce404acda4deab",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-19",
+    "subject": "19-Robot-Wake-Up",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "5378d14cb962a5a5f950a09f2737468c866eef4d2e1b2d19efeab0568e8887ec",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-20",
+    "subject": "20-Goose-Crossing",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "2e4109bba9fbfca2c8a77d88aafb05603a3e887409a84df20aeac2d4a213cd7e",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-21",
+    "subject": "21-Sock-Monster",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "ed51b49fe88970e49f4f987c7af6586656c112dd3136c8546449b43170350fd3",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-22",
+    "subject": "22-Domino-Rainbow",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "85b405b0232c71ac8b5ac6e89e300639191a6309e9c2db6d3faa36da23b1a0d1",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-23",
+    "subject": "23-Marble-Delivery",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "6e1b81391947a244a8c6187e13590c89cc0162592668666bb12875926725bb64",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-24",
+    "subject": "24-Brick-Tower",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "1e848981c6db4acee615f36b655909e04ed38c42e4131de3d135cf5f2e3b0cdb",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-25",
+    "subject": "25-Jigsaw-Sky",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "9fdb3bfcee49754468d3cb042026b8e4f63585afd8f4ab7264ccd7b38b4e35c2",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-26",
+    "subject": "26-Paint-Spill",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "2e47733f4bd490c1dcb18626a1cbb1b0ffa1231663e206e35002f92ebae68b32",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-27",
+    "subject": "27-Snow-Globe",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "1bd59e85d43695ef0f70a073135c955bebfd78b496f01bef4f2a9e3e965bd26f",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-28",
+    "subject": "28-Gingerbread-House",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "fddd3bf5066a1faf566ddcb30a96efb978c40d50ac3bcd7c5e06af82d7ca8592",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-29",
+    "subject": "29-Spring-Eggs",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "546d0c530daa59b314837895ac8d16efdf47ed9261d97a179911288adc00c16c",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-30",
+    "subject": "30-Treasure-Chest",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "07b6923bf123f3f7f88c82f2a7cd2daec1368ae745b4a1e50a275a47970dd0ac",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-31",
+    "subject": "31-Santa-Sleigh",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "28fe8a3f27c18e0e3358173051948d8abd0bf84bda46340e319241b07599dd0c",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "hero-32",
+    "subject": "32-Christmas-Tree",
+    "width": 1199,
+    "height": 1312,
+    "sha256": "88ef707d14714c92b26809756acbd9a89097788774b6aa58d4032c225c4bbb60",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "fuse-burst-atlas-01",
+    "subject": "Atlas-01",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "284d2fa6f429da53c47ae3bc2d8cd842c5403db0829a478fa27d769317725f66",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "fuse-burst-atlas-02",
+    "subject": "Atlas-02",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "5ba86adcd7479d5fdba19b407fddc1a0dfa984c0b423239d74f983eca81a2864",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  },
+  {
+    "id": "fuse-burst-atlas-03",
+    "subject": "Atlas-03",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "36d961186140d5878cc5828568758f4d739622da403a18c96802997a04404a49",
+    "origin": "OpenAI ImageGen; original transparent artwork"
+  }
+]

@@ -43,6 +43,13 @@ final class TimerModelTests: XCTestCase {
         XCTAssertFalse(roundtripped.toggledPause(at: autumn).isPaused)
     }
 
+    func testSpokenDateCountdownUsesDisplayedUnits() {
+        XCTAssertEqual(TimerSample(seconds: 90_122, elapsed: 0).spokenRemaining,
+                       "1 day, 1 hour, 2 minutes, 2 seconds remaining")
+        XCTAssertEqual(TimerSample(seconds: 1, elapsed: 0.99).spokenRemaining, "1 second remaining")
+        XCTAssertEqual(TimerSample(seconds: 0, elapsed: 1).spokenRemaining, "0 seconds remaining")
+    }
+
     func testLocalSuggestions() {
         XCTAssertEqual(Theme.suggest(for: "Time to put SHOES on!", kind: .duration), .launch)
         XCTAssertEqual(Theme.suggest(for: "Bedtime", kind: .duration), .dusk)
@@ -86,5 +93,48 @@ extension TimerModelTests {
         XCTAssertGreaterThan(later.eye.z - first.eye.z, 550)
         XCTAssertGreaterThan(first.target.z, first.eye.z)
         XCTAssertGreaterThan(later.target.z, later.eye.z)
+    }
+}
+
+extension TimerModelTests {
+    func testFuseWorldsSelectAndStoreIndependently() throws {
+        let choices: [(Theme, FuseStyle, String)] = [
+            (.pumpkin, .pumpkin, "Halloween"),
+            (.candyCane, .candy, "Peppermint"),
+            (.lantern, .lantern, "Fireflies"),
+        ]
+        for (theme, style, input) in choices {
+            XCTAssertEqual(FuseStyle(theme: theme), style)
+            XCTAssertEqual(Theme.suggest(for: input, kind: .duration), theme)
+            let timer = Countdown.duration(title: input, minutes: 1, theme: theme, now: now)
+            let restored = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+            XCTAssertEqual(restored.theme, theme)
+            XCTAssertEqual(restored.sample(at: now.addingTimeInterval(45)).elapsed, 0.75, accuracy: 1e-8)
+            XCTAssertEqual(restored.sample(at: now.addingTimeInterval(60)).elapsed, 1)
+            XCTAssertTrue(restored.sample(at: now.addingTimeInterval(60)).done)
+        }
+        XCTAssertNil(FuseStyle(theme: .coaster))
+        XCTAssertNil(FuseStyle(theme: .dusk))
+        XCTAssertNil(FuseStyle(theme: .snow))
+    }
+}
+
+extension TimerModelTests {
+    func testAllCenteredBurstWorldsAreDistinctAndRoundTrip() throws {
+        let catalog = FuseStyle.allCases
+        XCTAssertEqual(catalog.count, 32)
+        XCTAssertEqual(catalog.map(\.rawValue), Array(0..<32))
+        XCTAssertEqual(Set(catalog.map(\.title)).count, 32)
+        XCTAssertEqual(Set(catalog.map(\.theme)).count, 32)
+        for style in catalog {
+            XCTAssertEqual(FuseStyle(theme: style.theme), style)
+            XCTAssertEqual(style.theme.title, style.title)
+            let duration = Countdown.duration(title: style.title, minutes: 1, theme: style.theme, now: now)
+            let restored = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(duration))
+            XCTAssertEqual(restored.theme, style.theme)
+            XCTAssertFalse(restored.sample(at: now.addingTimeInterval(59.9)).done)
+            XCTAssertEqual(restored.sample(at: now.addingTimeInterval(60)).elapsed, 1, accuracy: 1e-8)
+            XCTAssertTrue(restored.sample(at: now.addingTimeInterval(60)).done)
+        }
     }
 }
