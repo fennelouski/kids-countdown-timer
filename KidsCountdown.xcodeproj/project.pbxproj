@@ -7,33 +7,100 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		016E7BA98C3F4271017C6577 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 93281C0074E942B580CC5629 /* InfoPlist.xcstrings */; };
+		0522EB3E1518422E03050BF1 /* WebSlingAutoplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = E040C0B187A6114CB9C6FD0A /* WebSlingAutoplay.swift */; };
+		065DB2AB561C356C716C8DF1 /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8907A5CE038A53318414F447 /* Illustrations.swift */; };
+		08AF1F13EEF5107FCCBD6BA2 /* FuseBurstSprites.metal in Sources */ = {isa = PBXBuildFile; fileRef = 8AA3B108F5F50DBE91CF747E /* FuseBurstSprites.metal */; };
 		08C38F3FAAA7112E22F27239 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DCB0B48C10E4432E47A39CFA /* BehindClock.xcassets */; };
 		0E1A53A5FE0BC3C46459BCDE /* Atmosphere.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A5638D63F06AEE11670C876 /* Atmosphere.swift */; };
+		0EDDCF9D9A03E06A146AD34C /* WebSlingAmbience.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE900331CB996463181554F5 /* WebSlingAmbience.swift */; };
 		12BDF66431DC24D0F1CDC024 /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 248AE4F0CA2E08FA75606FFB /* Editor.swift */; };
+		12EA6F0C08F81AECFEDDCE38 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 3EE71C1A701A7EC5D60064D9 /* Localizable.xcstrings */; };
 		179D2706F25C9C58E0BB2741 /* PlaybackDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9767E2AC62AA194F828F71 /* PlaybackDisplayTests.swift */; };
+		17FB2609A40E636BD436CC5E /* TimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C1D6002C806309744893A4 /* TimerModel.swift */; };
 		1972891C039CB328B22924ED /* RemoteFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DC043C5E8677E3AA95E9D3 /* RemoteFlowTests.swift */; };
 		24EE5D5576E96017D5DB1C77 /* CoasterCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */; };
 		27EDCBBFFD3D85B162ADC7CC /* FuseWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = 444B68B46A3442A7642BE833 /* FuseWorld.metal */; };
 		27F53D19AF813CAB8B067D05 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6D1CA8411A2802B75B65559A /* FuseArt.xcassets */; };
 		2F56BB90A76D4A9E976B335E /* CountdownWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */; };
+		338BC4FEF0D63C7872C86A24 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C8244C8218B7D8342B8B4035 /* Localizable.xcstrings */; };
+		34E44854CE37E5533C31CF14 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DCB0B48C10E4432E47A39CFA /* BehindClock.xcassets */; };
+		3977C356D9805E3A5DEDACF9 /* WebSlingAutoplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = E040C0B187A6114CB9C6FD0A /* WebSlingAutoplay.swift */; };
+		3C71C8BF89BAA4A5D1D94AE0 /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8907A5CE038A53318414F447 /* Illustrations.swift */; };
+		3CA824F8A7CF7A0B81D35F36 /* WorldScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E837C33670EEDA196026DE3 /* WorldScene.swift */; };
+		3CEEFEEFD59A8EA04225EA96 /* CoasterCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */; };
+		4344D96B2B94A783D61C40A4 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6D1CA8411A2802B75B65559A /* FuseArt.xcassets */; };
+		45591B338417AFCCBDCC8BD2 /* SceneryStories.swift in Sources */ = {isa = PBXBuildFile; fileRef = F788EE0544A22EBDFF877D97 /* SceneryStories.swift */; };
+		4814FC0EAB4D23FE5407C91C /* WebSlingAmbience.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE900331CB996463181554F5 /* WebSlingAmbience.swift */; };
+		48D84E74D1470A8DE0792397 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C8244C8218B7D8342B8B4035 /* Localizable.xcstrings */; };
+		495E53A1F0997EA3A0ACD47E /* SpringMeadow.metal in Sources */ = {isa = PBXBuildFile; fileRef = 1043BD0ECE91D818E6F53887 /* SpringMeadow.metal */; };
 		4B7A21F8349AB820A91ACDC8 /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D302232618604AF6EB844B /* FuseCatalog.swift */; };
+		4DC39DECEB8E6F6DA47AA288 /* BehindClockBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF62A8B7134BFA899325929 /* BehindClockBackdrop.swift */; };
 		512F27627CD76C88D7A25333 /* BehindClockBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF62A8B7134BFA899325929 /* BehindClockBackdrop.swift */; };
+		53572537C33DBC57E4AB7631 /* FuseBurstSprites.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7326023CA130FA3A9C1391A /* FuseBurstSprites.swift */; };
+		5C13B6CFF6D888884C6D2C54 /* TouchFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BF7300B4317B5E4001B6D3 /* TouchFlowTests.swift */; };
 		622C847F6B0533FD7F8744AC /* FuseBurstSpriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454992769750D4AB8B4701B2 /* FuseBurstSpriteTests.swift */; };
 		6523184E8652394A3B86EBAC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */; };
+		67D6AC7DD68047E86C927D6B /* RecentTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77F602E45577851476126D6D /* RecentTimer.swift */; };
+		69EF08796611502D80C9A91A /* SceneryStories.swift in Sources */ = {isa = PBXBuildFile; fileRef = F788EE0544A22EBDFF877D97 /* SceneryStories.swift */; };
+		77B26E828D8FD6CBD674780C /* TVCountdownFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C86CE2EC2DBC25922E98FDB1 /* TVCountdownFace.swift */; };
 		7DCDA6E40F95EF4020341095 /* SceneLookPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4235A258280F55792F5FAFBA /* SceneLookPicker.swift */; };
+		7F65E2ED36F667D4060A2349 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A7268451620BDB3281A980A3 /* InfoPlist.xcstrings */; };
 		8394E888C20E791B2EA31084 /* WorldScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E837C33670EEDA196026DE3 /* WorldScene.swift */; };
 		8420E767170E26B2447793C5 /* FuseBurstSprites.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7326023CA130FA3A9C1391A /* FuseBurstSprites.swift */; };
+		8485A2DAB2EBD6F868C38584 /* DuoPanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4997A075C102E2D1B346DEC6 /* DuoPanes.swift */; };
 		8557DB7FBA5238552BB261BA /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4572721AFF48D033ECECDD64 /* App.swift */; };
 		87A6F91683688F6004155996 /* TimerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B03021C24EAE70DC67B2F8D /* TimerModelTests.swift */; };
+		890FFBC150A335B300AEF8EC /* native-tv in Resources */ = {isa = PBXBuildFile; fileRef = 9ED83E8DF6E60DEA69BCC9AA /* native-tv */; };
+		89D015E0178B94B76A1D505D /* RecentTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77F602E45577851476126D6D /* RecentTimer.swift */; };
 		8FD404B35E4C4CFAA509B8D1 /* TimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C1D6002C806309744893A4 /* TimerModel.swift */; };
+		9696624F2D2909C069A7D016 /* Artwork in Resources */ = {isa = PBXBuildFile; fileRef = F3EAA5557564E9009AD7C58B /* Artwork */; };
+		99F6D9FA6391B44E070F596C /* KidsCountdownMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C54062541BBE5F4C1DD9FED /* KidsCountdownMobileApp.swift */; };
+		9A7C00D2491705953C8C1B90 /* MetalWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FE903AF92592944F3580C8 /* MetalWorld.swift */; };
+		9B9A8D0CB1194890398DA678 /* RecentTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6A31B28976A1DC40D80B62 /* RecentTimerTests.swift */; };
+		9DDCD779D865F228B4EEE10C /* WebSlingMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */; };
+		ABB25DC3D2B683B53402828D /* RecentTimers.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9085B6E7B8E0F2B3EB4A71E8 /* RecentTimers.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		ABD4BA536292E896D92DD6BA /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D302232618604AF6EB844B /* FuseCatalog.swift */; };
+		AED831CE0A8786036E02D9F8 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 93281C0074E942B580CC5629 /* InfoPlist.xcstrings */; };
+		AF2983CA9194D73D5F35652F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */; };
+		AFE66D26B05A5A7F03A2EB19 /* timer-api.test.cjs in Resources */ = {isa = PBXBuildFile; fileRef = 0328AFB4210DB448A80EB173 /* timer-api.test.cjs */; };
+		B17D72643AF9FAC33FCF303B /* FuseWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = 444B68B46A3442A7642BE833 /* FuseWorld.metal */; };
+		B4FB043BC0FE38B379511FC9 /* WebSlingMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */; };
+		C1F21469463033BC535BBBDF /* TV.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D3BDF8F8789425F2D429DAB /* TV.xcassets */; };
+		C9F5CBC2BDFEFA250441E476 /* SpringMeadow.metal in Sources */ = {isa = PBXBuildFile; fileRef = 1043BD0ECE91D818E6F53887 /* SpringMeadow.metal */; };
+		D44C66B86DB9FF218DDC8F47 /* TVCountdownFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C86CE2EC2DBC25922E98FDB1 /* TVCountdownFace.swift */; };
+		DB753410AC130C74D6FD1058 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA9E60789302B08ACE0127B5 /* Assets.xcassets */; };
+		DB91F76E50128CE8B06EF950 /* FuseWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59BCABB4AFD6CE7719A81961 /* FuseWorld.swift */; };
 		DD8F2E7871248240C147CEDE /* FuseWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59BCABB4AFD6CE7719A81961 /* FuseWorld.swift */; };
+		DDB2BCD3B7C6912B1D52F08B /* Atmosphere.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A5638D63F06AEE11670C876 /* Atmosphere.swift */; };
 		E1CEBC50ED5EA4D965A55906 /* BehindClockBackdropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E8487FF1AD0A788B9768ABD /* BehindClockBackdropTests.swift */; };
 		E462489E0A1A09CF8D9CD2BC /* FuseBurstSprites.metal in Sources */ = {isa = PBXBuildFile; fileRef = 8AA3B108F5F50DBE91CF747E /* FuseBurstSprites.metal */; };
+		E866E902769FB319E3DDE3C9 /* TimerMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67B26F3648380AD6ABF4E9E3 /* TimerMenu.swift */; };
+		EB403EA6AFB6661CD3B0A022 /* CountdownWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */; };
 		ED5E5A76F90E79ACBF902CD6 /* MetalWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FE903AF92592944F3580C8 /* MetalWorld.swift */; };
+		F0D0AD3B40EAA26FAA384876 /* ContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50F103DBBAE5D1783261E7EB /* ContentProvider.swift */; };
+		F0ED4CD3D8C20EA1926F9F65 /* DuoLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09281E68335F53790160A521 /* DuoLayoutTests.swift */; };
 		F13BAA7A16C930644BAE5C72 /* CoasterCourseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C69AB3C8229CDEC228DA6F04 /* CoasterCourseTests.swift */; };
+		F472B87AA409209EDE5AE1D1 /* DuoPanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4997A075C102E2D1B346DEC6 /* DuoPanes.swift */; };
+		F4FEB8AAF75DEC7F11E96FE5 /* native-tv in Resources */ = {isa = PBXBuildFile; fileRef = 9ED83E8DF6E60DEA69BCC9AA /* native-tv */; };
+		FCBAB654987847C91051441E /* TimerDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 464600E8DA8E26BF510196F3 /* TimerDisplay.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		124D4033D91AD5CC3E5E98F5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 091A777D643C04F7FB2C20C4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BF2DDBBB34F3E777ED675261;
+			remoteInfo = RecentTimers;
+		};
+		871C1471152CCA4E7E33247A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 091A777D643C04F7FB2C20C4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D7AFE7008C52A1CDB81799E9;
+			remoteInfo = KidsCountdownMobile;
+		};
 		91DD7829D7FC54F864E6AA87 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 091A777D643C04F7FB2C20C4 /* Project object */;
@@ -50,33 +117,75 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		E74FB3FD0EE912B92BBDB187 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				ABB25DC3D2B683B53402828D /* RecentTimers.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0328AFB4210DB448A80EB173 /* timer-api.test.cjs */ = {isa = PBXFileReference; path = "timer-api.test.cjs"; sourceTree = "<group>"; };
+		09281E68335F53790160A521 /* DuoLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoLayoutTests.swift; sourceTree = "<group>"; };
+		0D3BDF8F8789425F2D429DAB /* TV.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = TV.xcassets; sourceTree = "<group>"; };
+		1043BD0ECE91D818E6F53887 /* SpringMeadow.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = SpringMeadow.metal; sourceTree = "<group>"; };
 		19DC043C5E8677E3AA95E9D3 /* RemoteFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteFlowTests.swift; sourceTree = "<group>"; };
 		248AE4F0CA2E08FA75606FFB /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
 		2DF62A8B7134BFA899325929 /* BehindClockBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindClockBackdrop.swift; sourceTree = "<group>"; };
 		34D302232618604AF6EB844B /* FuseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseCatalog.swift; sourceTree = "<group>"; };
 		3A5638D63F06AEE11670C876 /* Atmosphere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Atmosphere.swift; sourceTree = "<group>"; };
+		3EE71C1A701A7EC5D60064D9 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		4235A258280F55792F5FAFBA /* SceneLookPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneLookPicker.swift; sourceTree = "<group>"; };
 		444B68B46A3442A7642BE833 /* FuseWorld.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = FuseWorld.metal; sourceTree = "<group>"; };
 		454992769750D4AB8B4701B2 /* FuseBurstSpriteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseBurstSpriteTests.swift; sourceTree = "<group>"; };
 		4572721AFF48D033ECECDD64 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		464600E8DA8E26BF510196F3 /* TimerDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerDisplay.swift; sourceTree = "<group>"; };
+		4997A075C102E2D1B346DEC6 /* DuoPanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPanes.swift; sourceTree = "<group>"; };
 		4B9767E2AC62AA194F828F71 /* PlaybackDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackDisplayTests.swift; sourceTree = "<group>"; };
+		4C6A31B28976A1DC40D80B62 /* RecentTimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentTimerTests.swift; sourceTree = "<group>"; };
+		50F103DBBAE5D1783261E7EB /* ContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentProvider.swift; sourceTree = "<group>"; };
 		59BCABB4AFD6CE7719A81961 /* FuseWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseWorld.swift; sourceTree = "<group>"; };
 		5E837C33670EEDA196026DE3 /* WorldScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldScene.swift; sourceTree = "<group>"; };
+		67B26F3648380AD6ABF4E9E3 /* TimerMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerMenu.swift; sourceTree = "<group>"; };
 		6D1CA8411A2802B75B65559A /* FuseArt.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = FuseArt.xcassets; sourceTree = "<group>"; };
 		6E8487FF1AD0A788B9768ABD /* BehindClockBackdropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindClockBackdropTests.swift; sourceTree = "<group>"; };
+		72023209B87B50BACAAF2E03 /* KidsCountdownMobileUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		77F602E45577851476126D6D /* RecentTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentTimer.swift; sourceTree = "<group>"; };
+		7C54062541BBE5F4C1DD9FED /* KidsCountdownMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KidsCountdownMobileApp.swift; sourceTree = "<group>"; };
+		8907A5CE038A53318414F447 /* Illustrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Illustrations.swift; sourceTree = "<group>"; };
 		8AA3B108F5F50DBE91CF747E /* FuseBurstSprites.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = FuseBurstSprites.metal; sourceTree = "<group>"; };
 		8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9085B6E7B8E0F2B3EB4A71E8 /* RecentTimers.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RecentTimers.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		93281C0074E942B580CC5629 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoasterCourse.swift; sourceTree = "<group>"; };
 		9B03021C24EAE70DC67B2F8D /* TimerModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModelTests.swift; sourceTree = "<group>"; };
+		9ED83E8DF6E60DEA69BCC9AA /* native-tv */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "native-tv"; path = "Resources/native-tv"; sourceTree = SOURCE_ROOT; };
+		A7268451620BDB3281A980A3 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		AA9E60789302B08ACE0127B5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AE900331CB996463181554F5 /* WebSlingAmbience.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSlingAmbience.swift; sourceTree = "<group>"; };
 		B2C1D6002C806309744893A4 /* TimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModel.swift; sourceTree = "<group>"; };
+		B6BF7300B4317B5E4001B6D3 /* TouchFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchFlowTests.swift; sourceTree = "<group>"; };
+		B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSlingMaterials.swift; sourceTree = "<group>"; };
 		C69AB3C8229CDEC228DA6F04 /* CoasterCourseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoasterCourseTests.swift; sourceTree = "<group>"; };
+		C8244C8218B7D8342B8B4035 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		C86CE2EC2DBC25922E98FDB1 /* TVCountdownFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVCountdownFace.swift; sourceTree = "<group>"; };
 		D1FE903AF92592944F3580C8 /* MetalWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalWorld.swift; sourceTree = "<group>"; };
 		D3615861E2D10B68773BA47B /* KidsCountdown.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KidsCountdown.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DCB0B48C10E4432E47A39CFA /* BehindClock.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BehindClock.xcassets; sourceTree = "<group>"; };
 		DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = CountdownWorld.metal; sourceTree = "<group>"; };
+		E040C0B187A6114CB9C6FD0A /* WebSlingAutoplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSlingAutoplay.swift; sourceTree = "<group>"; };
+		E294E8CC275A4DA7FBF149E7 /* KidsCountdownMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = KidsCountdownMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E7326023CA130FA3A9C1391A /* FuseBurstSprites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseBurstSprites.swift; sourceTree = "<group>"; };
 		F36BB11982D5FBA484951ACC /* KidsCountdownTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F3EAA5557564E9009AD7C58B /* Artwork */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Artwork; path = Shelf/Artwork; sourceTree = SOURCE_ROOT; };
+		F788EE0544A22EBDFF877D97 /* SceneryStories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneryStories.swift; sourceTree = "<group>"; };
 		FB8B8E802667535737FC476D /* KidsCountdownUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -85,10 +194,21 @@
 			isa = PBXGroup;
 			children = (
 				D3615861E2D10B68773BA47B /* KidsCountdown.app */,
+				E294E8CC275A4DA7FBF149E7 /* KidsCountdownMobile.app */,
+				72023209B87B50BACAAF2E03 /* KidsCountdownMobileUITests.xctest */,
 				F36BB11982D5FBA484951ACC /* KidsCountdownTests.xctest */,
 				FB8B8E802667535737FC476D /* KidsCountdownUITests.xctest */,
+				9085B6E7B8E0F2B3EB4A71E8 /* RecentTimers.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		4D5BCC4029162C3651197AB7 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				77F602E45577851476126D6D /* RecentTimer.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		4F5B8A46F93E257C84BAAD07 /* Tests */ = {
@@ -98,6 +218,8 @@
 				C69AB3C8229CDEC228DA6F04 /* CoasterCourseTests.swift */,
 				454992769750D4AB8B4701B2 /* FuseBurstSpriteTests.swift */,
 				4B9767E2AC62AA194F828F71 /* PlaybackDisplayTests.swift */,
+				4C6A31B28976A1DC40D80B62 /* RecentTimerTests.swift */,
+				0328AFB4210DB448A80EB173 /* timer-api.test.cjs */,
 				9B03021C24EAE70DC67B2F8D /* TimerModelTests.swift */,
 			);
 			path = Tests;
@@ -109,6 +231,17 @@
 				19DC043C5E8677E3AA95E9D3 /* RemoteFlowTests.swift */,
 			);
 			path = UITests;
+			sourceTree = "<group>";
+		};
+		8D4E2235AFE62D746C53D6C1 /* Mobile */ = {
+			isa = PBXGroup;
+			children = (
+				AA9E60789302B08ACE0127B5 /* Assets.xcassets */,
+				4997A075C102E2D1B346DEC6 /* DuoPanes.swift */,
+				7C54062541BBE5F4C1DD9FED /* KidsCountdownMobileApp.swift */,
+				464600E8DA8E26BF510196F3 /* TimerDisplay.swift */,
+			);
+			path = Mobile;
 			sourceTree = "<group>";
 		};
 		9CFDF53355A6FE886642964E /* Sources */ = {
@@ -127,18 +260,44 @@
 				34D302232618604AF6EB844B /* FuseCatalog.swift */,
 				444B68B46A3442A7642BE833 /* FuseWorld.metal */,
 				59BCABB4AFD6CE7719A81961 /* FuseWorld.swift */,
+				8907A5CE038A53318414F447 /* Illustrations.swift */,
+				93281C0074E942B580CC5629 /* InfoPlist.xcstrings */,
+				C8244C8218B7D8342B8B4035 /* Localizable.xcstrings */,
 				D1FE903AF92592944F3580C8 /* MetalWorld.swift */,
 				8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */,
 				4235A258280F55792F5FAFBA /* SceneLookPicker.swift */,
+				F788EE0544A22EBDFF877D97 /* SceneryStories.swift */,
+				1043BD0ECE91D818E6F53887 /* SpringMeadow.metal */,
+				67B26F3648380AD6ABF4E9E3 /* TimerMenu.swift */,
 				B2C1D6002C806309744893A4 /* TimerModel.swift */,
+				0D3BDF8F8789425F2D429DAB /* TV.xcassets */,
+				C86CE2EC2DBC25922E98FDB1 /* TVCountdownFace.swift */,
+				AE900331CB996463181554F5 /* WebSlingAmbience.swift */,
+				E040C0B187A6114CB9C6FD0A /* WebSlingAutoplay.swift */,
+				B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */,
 				5E837C33670EEDA196026DE3 /* WorldScene.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		A07E6D380C530E4BA53A4E85 /* MobileUITests */ = {
+			isa = PBXGroup;
+			children = (
+				09281E68335F53790160A521 /* DuoLayoutTests.swift */,
+				B6BF7300B4317B5E4001B6D3 /* TouchFlowTests.swift */,
+			);
+			path = MobileUITests;
+			sourceTree = "<group>";
+		};
 		DA8E3552922187B9733F51C4 = {
 			isa = PBXGroup;
 			children = (
+				F3EAA5557564E9009AD7C58B /* Artwork */,
+				9ED83E8DF6E60DEA69BCC9AA /* native-tv */,
+				8D4E2235AFE62D746C53D6C1 /* Mobile */,
+				A07E6D380C530E4BA53A4E85 /* MobileUITests */,
+				4D5BCC4029162C3651197AB7 /* Shared */,
+				E834912562816598CF9448C5 /* Shelf */,
 				9CFDF53355A6FE886642964E /* Sources */,
 				4F5B8A46F93E257C84BAAD07 /* Tests */,
 				69B037FACE25C7B166BCE8C0 /* UITests */,
@@ -146,9 +305,37 @@
 			);
 			sourceTree = "<group>";
 		};
+		E834912562816598CF9448C5 /* Shelf */ = {
+			isa = PBXGroup;
+			children = (
+				50F103DBBAE5D1783261E7EB /* ContentProvider.swift */,
+				A7268451620BDB3281A980A3 /* InfoPlist.xcstrings */,
+				3EE71C1A701A7EC5D60064D9 /* Localizable.xcstrings */,
+			);
+			path = Shelf;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		01D5BC72E771F120899A9A44 /* KidsCountdownMobileUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1097FD57C7C92D6E7DB79DAC /* Build configuration list for PBXNativeTarget "KidsCountdownMobileUITests" */;
+			buildPhases = (
+				99CA4AAEAEA0B01827D55514 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F57B458F2DF79EC69E661EAD /* PBXTargetDependency */,
+			);
+			name = KidsCountdownMobileUITests;
+			packageProductDependencies = (
+			);
+			productName = KidsCountdownMobileUITests;
+			productReference = 72023209B87B50BACAAF2E03 /* KidsCountdownMobileUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		81E296D7A4D3CD9AC50DF439 /* KidsCountdownUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 706A8CA1D6955D731EF3FD7B /* Build configuration list for PBXNativeTarget "KidsCountdownUITests" */;
@@ -171,12 +358,15 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3E55672A2975A81118D3ABA3 /* Build configuration list for PBXNativeTarget "KidsCountdown" */;
 			buildPhases = (
+				D2F2BFC32964F8E6233C6299 /* Validate local translations */,
 				73AA02A8393AF1BA426E1CA6 /* Sources */,
 				7BC4EA5ABB12EDF411DD8AA5 /* Resources */,
+				E74FB3FD0EE912B92BBDB187 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E1624EE8FA7C862376B299C3 /* PBXTargetDependency */,
 			);
 			name = KidsCountdown;
 			packageProductDependencies = (
@@ -185,11 +375,49 @@
 			productReference = D3615861E2D10B68773BA47B /* KidsCountdown.app */;
 			productType = "com.apple.product-type.application";
 		};
+		BF2DDBBB34F3E777ED675261 /* RecentTimers */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB233C86060A696034DFF7F9 /* Build configuration list for PBXNativeTarget "RecentTimers" */;
+			buildPhases = (
+				26EE2DCA1CC028A3E747328A /* Validate local translations */,
+				183B0688620C7ED391AFF9D9 /* Sources */,
+				A80A8A5DA6FDA56DDDED7067 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RecentTimers;
+			packageProductDependencies = (
+			);
+			productName = RecentTimers;
+			productReference = 9085B6E7B8E0F2B3EB4A71E8 /* RecentTimers.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D7AFE7008C52A1CDB81799E9 /* KidsCountdownMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 52BE6A90CCAC1AFD6B1EC456 /* Build configuration list for PBXNativeTarget "KidsCountdownMobile" */;
+			buildPhases = (
+				6E5D51BB4A84ADA20D063FDC /* Sources */,
+				B796DD19D02BE4AADFC51A92 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KidsCountdownMobile;
+			packageProductDependencies = (
+			);
+			productName = KidsCountdownMobile;
+			productReference = E294E8CC275A4DA7FBF149E7 /* KidsCountdownMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
 		EECBAC65A68E5BB959789FA7 /* KidsCountdownTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F5B8364E3FF1E15A61C53106 /* Build configuration list for PBXNativeTarget "KidsCountdownTests" */;
 			buildPhases = (
 				B74DACCE58A19AF51D6AC0AD /* Sources */,
+				4067BFE63B536C7B8E43CC5B /* Resources */,
 			);
 			buildRules = (
 			);
@@ -212,6 +440,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					01D5BC72E771F120899A9A44 = {
+						TestTargetID = D7AFE7008C52A1CDB81799E9;
+					};
 					81E296D7A4D3CD9AC50DF439 = {
 						TestTargetID = BA8D1DF551A075F330E0BBAE;
 					};
@@ -223,7 +454,47 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				ar,
+				ca,
+				cs,
+				da,
+				de,
+				el,
 				en,
+				"en-AU",
+				"en-GB",
+				es,
+				"es-419",
+				"es-US",
+				fi,
+				fr,
+				"fr-CA",
+				he,
+				hi,
+				hr,
+				hu,
+				id,
+				it,
+				ja,
+				ko,
+				ms,
+				nb,
+				nl,
+				pl,
+				"pt-BR",
+				"pt-PT",
+				ro,
+				ru,
+				sk,
+				sl,
+				sv,
+				th,
+				tr,
+				uk,
+				vi,
+				"zh-Hans",
+				"zh-Hant",
+				"zh-Hant-HK",
 			);
 			mainGroup = DA8E3552922187B9733F51C4;
 			minimizedProjectReferenceProxies = 1;
@@ -232,31 +503,149 @@
 			projectRoot = "";
 			targets = (
 				BA8D1DF551A075F330E0BBAE /* KidsCountdown */,
+				D7AFE7008C52A1CDB81799E9 /* KidsCountdownMobile */,
+				01D5BC72E771F120899A9A44 /* KidsCountdownMobileUITests */,
 				EECBAC65A68E5BB959789FA7 /* KidsCountdownTests */,
 				81E296D7A4D3CD9AC50DF439 /* KidsCountdownUITests */,
+				BF2DDBBB34F3E777ED675261 /* RecentTimers */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		4067BFE63B536C7B8E43CC5B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AFE66D26B05A5A7F03A2EB19 /* timer-api.test.cjs in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7BC4EA5ABB12EDF411DD8AA5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				08C38F3FAAA7112E22F27239 /* BehindClock.xcassets in Resources */,
 				27F53D19AF813CAB8B067D05 /* FuseArt.xcassets in Resources */,
+				016E7BA98C3F4271017C6577 /* InfoPlist.xcstrings in Resources */,
+				48D84E74D1470A8DE0792397 /* Localizable.xcstrings in Resources */,
 				6523184E8652394A3B86EBAC /* PrivacyInfo.xcprivacy in Resources */,
+				C1F21469463033BC535BBBDF /* TV.xcassets in Resources */,
+				F4FEB8AAF75DEC7F11E96FE5 /* native-tv in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A80A8A5DA6FDA56DDDED7067 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9696624F2D2909C069A7D016 /* Artwork in Resources */,
+				7F65E2ED36F667D4060A2349 /* InfoPlist.xcstrings in Resources */,
+				12EA6F0C08F81AECFEDDCE38 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B796DD19D02BE4AADFC51A92 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB753410AC130C74D6FD1058 /* Assets.xcassets in Resources */,
+				34E44854CE37E5533C31CF14 /* BehindClock.xcassets in Resources */,
+				4344D96B2B94A783D61C40A4 /* FuseArt.xcassets in Resources */,
+				AED831CE0A8786036E02D9F8 /* InfoPlist.xcstrings in Resources */,
+				338BC4FEF0D63C7872C86A24 /* Localizable.xcstrings in Resources */,
+				AF2983CA9194D73D5F35652F /* PrivacyInfo.xcprivacy in Resources */,
+				890FFBC150A335B300AEF8EC /* native-tv in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		26EE2DCA1CC028A3E747328A /* Validate local translations */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Validate local translations";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"$SRCROOT/Tools/localize.py\" --check";
+		};
+		D2F2BFC32964F8E6233C6299 /* Validate local translations */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Validate local translations";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"$SRCROOT/Tools/localize.py\" --check";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		183B0688620C7ED391AFF9D9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0D0AD3B40EAA26FAA384876 /* ContentProvider.swift in Sources */,
+				67D6AC7DD68047E86C927D6B /* RecentTimer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		49CB9984F402CFC19E778224 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				1972891C039CB328B22924ED /* RemoteFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E5D51BB4A84ADA20D063FDC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DDB2BCD3B7C6912B1D52F08B /* Atmosphere.swift in Sources */,
+				4DC39DECEB8E6F6DA47AA288 /* BehindClockBackdrop.swift in Sources */,
+				3CEEFEEFD59A8EA04225EA96 /* CoasterCourse.swift in Sources */,
+				EB403EA6AFB6661CD3B0A022 /* CountdownWorld.metal in Sources */,
+				8485A2DAB2EBD6F868C38584 /* DuoPanes.swift in Sources */,
+				08AF1F13EEF5107FCCBD6BA2 /* FuseBurstSprites.metal in Sources */,
+				53572537C33DBC57E4AB7631 /* FuseBurstSprites.swift in Sources */,
+				ABD4BA536292E896D92DD6BA /* FuseCatalog.swift in Sources */,
+				B17D72643AF9FAC33FCF303B /* FuseWorld.metal in Sources */,
+				DB91F76E50128CE8B06EF950 /* FuseWorld.swift in Sources */,
+				3C71C8BF89BAA4A5D1D94AE0 /* Illustrations.swift in Sources */,
+				99F6D9FA6391B44E070F596C /* KidsCountdownMobileApp.swift in Sources */,
+				9A7C00D2491705953C8C1B90 /* MetalWorld.swift in Sources */,
+				69EF08796611502D80C9A91A /* SceneryStories.swift in Sources */,
+				C9F5CBC2BDFEFA250441E476 /* SpringMeadow.metal in Sources */,
+				77B26E828D8FD6CBD674780C /* TVCountdownFace.swift in Sources */,
+				FCBAB654987847C91051441E /* TimerDisplay.swift in Sources */,
+				17FB2609A40E636BD436CC5E /* TimerModel.swift in Sources */,
+				4814FC0EAB4D23FE5407C91C /* WebSlingAmbience.swift in Sources */,
+				3977C356D9805E3A5DEDACF9 /* WebSlingAutoplay.swift in Sources */,
+				9DDCD779D865F228B4EEE10C /* WebSlingMaterials.swift in Sources */,
+				3CA824F8A7CF7A0B81D35F36 /* WorldScene.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -275,10 +664,29 @@
 				4B7A21F8349AB820A91ACDC8 /* FuseCatalog.swift in Sources */,
 				27EDCBBFFD3D85B162ADC7CC /* FuseWorld.metal in Sources */,
 				DD8F2E7871248240C147CEDE /* FuseWorld.swift in Sources */,
+				065DB2AB561C356C716C8DF1 /* Illustrations.swift in Sources */,
 				ED5E5A76F90E79ACBF902CD6 /* MetalWorld.swift in Sources */,
+				89D015E0178B94B76A1D505D /* RecentTimer.swift in Sources */,
 				7DCDA6E40F95EF4020341095 /* SceneLookPicker.swift in Sources */,
+				45591B338417AFCCBDCC8BD2 /* SceneryStories.swift in Sources */,
+				495E53A1F0997EA3A0ACD47E /* SpringMeadow.metal in Sources */,
+				D44C66B86DB9FF218DDC8F47 /* TVCountdownFace.swift in Sources */,
+				E866E902769FB319E3DDE3C9 /* TimerMenu.swift in Sources */,
 				8FD404B35E4C4CFAA509B8D1 /* TimerModel.swift in Sources */,
+				0EDDCF9D9A03E06A146AD34C /* WebSlingAmbience.swift in Sources */,
+				0522EB3E1518422E03050BF1 /* WebSlingAutoplay.swift in Sources */,
+				B4FB043BC0FE38B379511FC9 /* WebSlingMaterials.swift in Sources */,
 				8394E888C20E791B2EA31084 /* WorldScene.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		99CA4AAEAEA0B01827D55514 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0ED4CD3D8C20EA1926F9F65 /* DuoLayoutTests.swift in Sources */,
+				F472B87AA409209EDE5AE1D1 /* DuoPanes.swift in Sources */,
+				5C13B6CFF6D888884C6D2C54 /* TouchFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -290,6 +698,7 @@
 				F13BAA7A16C930644BAE5C72 /* CoasterCourseTests.swift in Sources */,
 				622C847F6B0533FD7F8744AC /* FuseBurstSpriteTests.swift in Sources */,
 				179D2706F25C9C58E0BB2741 /* PlaybackDisplayTests.swift in Sources */,
+				9B9A8D0CB1194890398DA678 /* RecentTimerTests.swift in Sources */,
 				87A6F91683688F6004155996 /* TimerModelTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -306,6 +715,16 @@
 			isa = PBXTargetDependency;
 			target = BA8D1DF551A075F330E0BBAE /* KidsCountdown */;
 			targetProxy = F19F68CD81A216CD4BB73A93 /* PBXContainerItemProxy */;
+		};
+		E1624EE8FA7C862376B299C3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BF2DDBBB34F3E777ED675261 /* RecentTimers */;
+			targetProxy = 124D4033D91AD5CC3E5E98F5 /* PBXContainerItemProxy */;
+		};
+		F57B458F2DF79EC69E661EAD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D7AFE7008C52A1CDB81799E9 /* KidsCountdownMobile */;
+			targetProxy = 871C1471152CCA4E7E33247A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -326,6 +745,24 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KidsCountdown.app/KidsCountdown";
 			};
 			name = Debug;
+		};
+		07C17E3DD3BAEF98EECE66A0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Shared/Shelf.entitlements;
+				INFOPLIST_FILE = Config/Shelf.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(COUNTDOWN_APP_ID).RecentTimers";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
 		};
 		0F6B215932C2955E0935D644 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -378,7 +815,8 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				COUNTDOWN_APP_ID = com.nathanfennel.KidsCountdown.Timer;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -390,10 +828,10 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = appletvos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -435,7 +873,8 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				COUNTDOWN_APP_ID = com.nathanfennel.KidsCountdown.TimerDev;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -453,11 +892,11 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = appletvos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -465,39 +904,122 @@
 			};
 			name = Debug;
 		};
+		21A6CEE66619CEA09986203A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = MobileIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Mobile.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(COUNTDOWN_APP_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		342B0CDE2C6367B060645EE4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
-				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = Shared/Shelf.entitlements;
+				INFOPLIST_FILE = Config/App.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.TimerDev;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(COUNTDOWN_APP_ID)";
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
 			};
 			name = Release;
+		};
+		41698CED753D2026D896807E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = MobileIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Mobile.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(COUNTDOWN_APP_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		916B968A94FE459123E042DA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.TimerDev.MobileUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KidsCountdownMobile;
+			};
+			name = Release;
+		};
+		9C922FB77EE5BB94C42F3556 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Shared/Shelf.entitlements;
+				INFOPLIST_FILE = Config/Shelf.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(COUNTDOWN_APP_ID).RecentTimers";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
 		};
 		A470448E360BEAD08D088006 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
-				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = Shared/Shelf.entitlements;
+				INFOPLIST_FILE = Config/App.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.TimerDev;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(COUNTDOWN_APP_ID)";
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
 			};
@@ -537,9 +1059,35 @@
 			};
 			name = Release;
 		};
+		DC94A1326F17E42A9A8B065F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.TimerDev.MobileUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = KidsCountdownMobile;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		1097FD57C7C92D6E7DB79DAC /* Build configuration list for PBXNativeTarget "KidsCountdownMobileUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC94A1326F17E42A9A8B065F /* Debug */,
+				916B968A94FE459123E042DA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		3E55672A2975A81118D3ABA3 /* Build configuration list for PBXNativeTarget "KidsCountdown" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -558,11 +1106,29 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		52BE6A90CCAC1AFD6B1EC456 /* Build configuration list for PBXNativeTarget "KidsCountdownMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				41698CED753D2026D896807E /* Debug */,
+				21A6CEE66619CEA09986203A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		706A8CA1D6955D731EF3FD7B /* Build configuration list for PBXNativeTarget "KidsCountdownUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				BF8F40255959DC5923BD2D84 /* Debug */,
 				0F6B215932C2955E0935D644 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BB233C86060A696034DFF7F9 /* Build configuration list for PBXNativeTarget "RecentTimers" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9C922FB77EE5BB94C42F3556 /* Debug */,
+				07C17E3DD3BAEF98EECE66A0 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

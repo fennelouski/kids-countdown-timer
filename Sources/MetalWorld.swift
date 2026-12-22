@@ -3,7 +3,39 @@ import MetalKit
 import QuartzCore
 import simd
 
-private struct WorldUniforms {
+// Both compute passes run once on the render queue, before the first daylight
+// frame. The temporary density texture retires with the command buffer.
+enum CoasterClouds {
+    static func bake(device: MTLDevice, queue: MTLCommandQueue, library: MTLLibrary) -> MTLTexture? {
+        let desc = MTLTextureDescriptor()
+        desc.textureType = .type3D
+        desc.width = 256
+        desc.height = 48
+        desc.depth = 256
+        desc.storageMode = .private
+        desc.usage = [.shaderRead, .shaderWrite]
+        desc.pixelFormat = .r8Unorm
+        guard let field = device.makeTexture(descriptor: desc) else { return nil }
+        desc.pixelFormat = .rg8Unorm
+        guard let lit = device.makeTexture(descriptor: desc),
+              let command = queue.makeCommandBuffer() else { return nil }
+        for (name, textures) in [("countdown_condense", [field]), ("countdown_sunlight", [field, lit])] {
+            guard let function = library.makeFunction(name: name),
+                  let pipeline = try? device.makeComputePipelineState(function: function),
+                  let encoder = command.makeComputeCommandEncoder() else { return nil }
+            encoder.label = name
+            encoder.setComputePipelineState(pipeline)
+            for (index, texture) in textures.enumerated() { encoder.setTexture(texture, index: index) }
+            encoder.dispatchThreadgroups(MTLSize(width: desc.width/8, height: desc.height/4, depth: desc.depth/4),
+                                         threadsPerThreadgroup: MTLSize(width: 8, height: 4, depth: 4))
+            encoder.endEncoding()
+        }
+        command.commit()
+        return lit
+    }
+}
+
+struct WorldUniforms {
     var viewProjection: simd_float4x4
     var eyeTime: V4
     var forwardAspect: V4
@@ -12,8 +44,10 @@ private struct WorldUniforms {
     var tintScene: V4
     var options = V4.zero
     var scenery = V4.zero
+    var textureID: Float = 0
 }
 
+#if !os(macOS)
 /// These worlds are forward-rendered from an actual camera. An indexed vertex
 /// buffer owns terrain and mesh materials; the depth buffer resolves occlusion.
 struct MetalWorld: UIViewRepresentable {
@@ -60,10 +94,18 @@ struct MetalWorld: UIViewRepresentable {
     }
 }
 
+#endif
+
 final class WorldRenderer: NSObject, MTKViewDelegate {
     let device: MTLDevice? = MTLCreateSystemDefaultDevice()
     private var commands: MTLCommandQueue?
+    private var shadowPipeline: MTLRenderPipelineState?
+    private var litPipeline: MTLRenderPipelineState?
+    private var shadows: MTLTexture?
+    private var shadowRails: Int?
     private var geometryPipeline: MTLRenderPipelineState?
+    private var cloudVolume: MTLTexture?
+    private var daylightPipeline: MTLRenderPipelineState?
     private var skyPipeline: MTLRenderPipelineState?
     private var particlesPipeline: MTLRenderPipelineState?
     private var zWrite: MTLDepthStencilState?
@@ -71,6 +113,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     private var zRead: MTLDepthStencilState?
     private var scene = WorldScene.garden
     private var rideCache: RideCache?
+    private var rideTexture = RideTexture.original
     private var rideDeadline: Date?
     private var ridePausedAt: Date?
     private var rideSkipOutro = false
@@ -92,12 +135,14 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     private struct RenderBuffers {
         let vertices: MTLBuffer
         let indices: MTLBuffer
-        let count: Int
+        var count: Int
     }
 
     private struct RideCache {
         let look: RideAppearance
         let track: CoasterTrack
+        let seconds: Double
+        let swaps: [CoasterWorld.RailSwap]
         let buffers: RenderBuffers
         let collapseItems: [CoasterCollapseItem]
     }
@@ -132,7 +177,13 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
             }
         }
         geometryPipeline = pipeline("countdown_mesh_vertex", "countdown_mesh_fragment")
+        litPipeline = pipeline("countdown_mesh_vertex", "coaster_lit_fragment")
+        let depthOnly = MTLRenderPipelineDescriptor()
+        depthOnly.vertexFunction = shaders.makeFunction(name: "coaster_shadow_vertex")
+        depthOnly.depthAttachmentPixelFormat = .depth32Float
+        shadowPipeline = try? device.makeRenderPipelineState(descriptor: depthOnly)
         skyPipeline = pipeline("countdown_sky_vertex", "countdown_sky_fragment")
+        daylightPipeline = pipeline("countdown_sky_vertex", "countdown_day_fragment")
         particlesPipeline = pipeline("countdown_particle_vertex", "countdown_particle_fragment", additive: true)
         func depth(_ test: MTLCompareFunction, _ writes: Bool) -> MTLDepthStencilState? {
             let descriptor = MTLDepthStencilDescriptor()
@@ -168,10 +219,22 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         self.ridePausedAt = pausedAt
         self.rideSkipOutro = skipOutro
         rideClock.reconcile(wall: .now, monotonic: CACurrentMediaTime())
-        if theme == .coaster, let ride, rideCache?.look != ride {
-            let terrain = CoasterWorld(look: ride)
-            if let gpu = renderBuffers(terrain.mesh) {
-                rideCache = RideCache(look: ride, track: terrain.track, buffers: gpu,
+        // A surface change needs only a uniform update, never a mesh rebuild.
+        rideTexture = ride?.texture ?? .original
+        var geometry = ride
+        geometry?.texturePack = nil
+        let rideSeconds = geometry?.inversions == nil ? 0 : (span ?? 60).rounded()
+        if theme == .coaster, let ride = geometry, rideCache?.look != ride || rideCache?.seconds != rideSeconds {
+            if ride.scenery.hasDaylightClouds, cloudVolume == nil, daylightPipeline != nil,
+               let device, let commands, let library = try? device.makeDefaultLibrary(bundle: .main) {
+                cloudVolume = CoasterClouds.bake(device: device, queue: commands, library: library)
+            }
+            let terrain = CoasterWorld(look: ride, seconds: rideSeconds)
+            if var gpu = renderBuffers(terrain.mesh) {
+                shadowRails = nil
+                gpu.count = terrain.baseCount
+                rideCache = RideCache(look: ride, track: terrain.track, seconds: rideSeconds,
+                                      swaps: terrain.swaps, buffers: gpu,
                                       collapseItems: terrain.collapseItems)
                 collapsePlan = nil
             }
@@ -198,12 +261,15 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
+        guard let frame = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
+        _ = render(frame, size: view.drawableSize, drawable: drawable)
+    }
+
+    func render(_ frame: MTLRenderPassDescriptor, size: CGSize, drawable: CAMetalDrawable?) -> MTLCommandBuffer? {
         let activeRide = theme == .coaster && rideDeadline != nil ? rideCache : nil
-        guard let frame = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-              let commands, let cmd = commands.makeCommandBuffer(),
-              let encoder = cmd.makeRenderCommandEncoder(descriptor: frame),
+        guard let commands, let cmd = commands.makeCommandBuffer(),
               let skyPipeline, let geometryPipeline, let triangles = activeRide?.buffers ?? buffers[scene],
-              view.drawableSize.width > 1 && view.drawableSize.height > 1 else { return }
+              size.width > 1 && size.height > 1 else { return nil }
         let now = CACurrentMediaTime()
         let elapsed: Float = calm ? 0 : heldTime + (animate ? Float(now-motionStarted) : 0)
         let sinceSample = animate ? min(0.55, max(0, now-sampleTime)) : 0
@@ -220,9 +286,9 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         else { age = finishAge.map { $0+Float(sinceSample) } ?? -1 }
         let camera = activeRide.flatMap { course in timing.map { course.track.camera(timing: $0, reduced: calm) } }
             ?? scene.camera(progress: calm ? 0.21 : renderProgress, seconds: elapsed, reduced: calm)
-        let aspect = Float(view.drawableSize.width/view.drawableSize.height)
+        let aspect = Float(size.width/size.height)
         let forward = simd_normalize(camera.target-camera.eye)
-        let right0 = simd_normalize(simd_cross(V3(0,1,0), forward))
+        let right0 = WorldCamera.horizontal(for: forward)
         let up0 = simd_cross(forward,right0)
         let right = right0*cos(camera.roll)+up0*sin(camera.roll)
         let up = up0*cos(camera.roll)-right0*sin(camera.roll)
@@ -233,7 +299,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         ))
         let vertical: Float = 1/0.66
         let near: Float = 0.16
-        let far: Float = 840
+        let far: Float = activeRide == nil ? 840 : 1690
         let distance = far/(far-near)
         let projection = simd_float4x4(columns: (
             V4(vertical/aspect,0,0,0), V4(0,vertical,0,0),
@@ -246,17 +312,37 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         if let activeRide, let timing {
             let p=activeRide.track.point(at: 1.3)+V3(0,7.2,0)
             u.options = V4(p,1)
+            u.textureID = rideTexture.shaderID
             let seed = activeRide.look.seed
             u.scenery = V4(timing.showsBanner ? 1 : 0, activeRide.look.scenery.skyMode + 1,
                            RideRandom.unit(seed, 0, 781) * 2 - 1, RideRandom.unit(seed, 0, 782))
         }
+        let station = activeRide.flatMap { ride in timing.map { ride.track.station(for: $0) } } ?? 0
+        var mask = 0
+        if let ride = activeRide, !rideSkipOutro {
+            for (index,swap) in ride.swaps.enumerated() where swap.useAlternate(at: station, length: ride.track.length) {
+                mask |= 1 << index
+            }
+        }
+        let depth = activeRide.flatMap { shadowMap(for: $0, mask: mask, command: cmd, uniforms: &u) }
+        guard let encoder = cmd.makeRenderCommandEncoder(descriptor: frame) else { return nil }
         encoder.label = "Full-bleed countdown: sky, depth-tested geometry, completion particles"
         encoder.setCullMode(.none)
         encoder.setDepthStencilState(zOff)
-        encoder.setRenderPipelineState(skyPipeline)
+        if activeRide?.look.scenery.hasDaylightClouds == true, let daylightPipeline, let cloudVolume {
+            encoder.setRenderPipelineState(daylightPipeline)
+            encoder.setFragmentTexture(cloudVolume, index: 0)
+        } else {
+            encoder.setRenderPipelineState(skyPipeline)
+        }
         encoder.setFragmentBytes(&u,length: MemoryLayout<WorldUniforms>.stride,index: 1)
         encoder.drawPrimitives(type: .triangle,vertexStart: 0,vertexCount: 3)
-        encoder.setRenderPipelineState(geometryPipeline)
+        if let depth, let litPipeline {
+            encoder.setRenderPipelineState(litPipeline)
+            encoder.setFragmentTexture(depth, index: 0)
+        } else {
+            encoder.setRenderPipelineState(geometryPipeline)
+        }
         encoder.setDepthStencilState(zWrite)
         encoder.setVertexBuffer(triangles.vertices,offset: 0,index: 0)
         encoder.setVertexBytes(&u,length: MemoryLayout<WorldUniforms>.stride,index: 1)
@@ -281,7 +367,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
                     }
                 }
             } else {
-                encode(triangles, range: 0..<triangles.count, encoder: encoder)
+                drawRide(activeRide, mask: mask, from: 0, encoder: encoder)
             }
         } else {
             encode(triangles, range: 0..<triangles.count, encoder: encoder)
@@ -293,7 +379,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
             encoder.drawPrimitives(type: .point,vertexStart: 0,vertexCount: 320)
         }
         encoder.endEncoding()
-        cmd.present(drawable)
+        if let drawable { cmd.present(drawable) }
         cmd.commit()
         if collapseHasFinished, onRideCollapseFinished != nil,
            let token = collapseDelivery.finish(paused: ridePausedAt != nil, skipOutro: rideSkipOutro) {
@@ -302,6 +388,50 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
                 self.onRideCollapseFinished?()
             }
         }
+        return cmd
+    }
+
+    // The light is fixed in the world. Reproject only when a different
+    // physical rail section becomes active, never just because the eye moved.
+    private func shadowMap(for ride: RideCache, mask: Int, command: MTLCommandBuffer,
+                           uniforms: inout WorldUniforms) -> MTLTexture? {
+        guard let shadowPipeline, litPipeline != nil, let device else { return nil }
+        if shadowRails == mask { return shadows }
+        if shadows == nil {
+            let spec = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float,
+                width: 3072, height: 1536, mipmapped: false)
+            spec.usage = [.renderTarget,.shaderRead]
+            spec.storageMode = .private
+            shadows = device.makeTexture(descriptor: spec)
+        }
+        guard let shadows else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.depthAttachment.texture = shadows
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 1
+        pass.depthAttachment.storeAction = .store
+        guard let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        encoder.label = "Coaster sunlight"
+        encoder.setRenderPipelineState(shadowPipeline)
+        encoder.setDepthStencilState(zWrite)
+        encoder.setVertexBuffer(ride.buffers.vertices,offset: 0,index: 0)
+        encoder.setVertexBytes(&uniforms,length: MemoryLayout<WorldUniforms>.stride,index: 1)
+        // Terrain receives shadows. Leave it out of the caster pass to avoid
+        // self-shadowing at the low sun angle.
+        drawRide(ride, mask: mask, from: ride.collapseItems.first?.indices.lowerBound ?? 0, encoder: encoder)
+        encoder.endEncoding()
+        shadowRails = mask
+        return shadows
+    }
+
+    private func drawRide(_ ride: RideCache, mask: Int, from start: Int, encoder: MTLRenderCommandEncoder) {
+        var cursor = start
+        for (i,swap) in ride.swaps.enumerated() where mask & (1 << i) != 0 {
+            encode(ride.buffers, range: cursor..<swap.original.lowerBound, encoder: encoder)
+            encode(ride.buffers, range: swap.alternate, encoder: encoder)
+            cursor = swap.original.upperBound
+        }
+        encode(ride.buffers, range: cursor..<ride.buffers.count, encoder: encoder)
     }
 
     private func encode(_ buffers: RenderBuffers, range: Range<Int>, drop: Float = 0, encoder: MTLRenderCommandEncoder) {
@@ -342,7 +472,11 @@ extension Theme {
         case .beams: V3(0.49,0.32,1.0)
         case .confetti: V3(1.0,0.44,0.72)
         case .launch: V3(0.83,0.59,1.0)
-        case .clockRedwoods, .clockNebula, .clockTide: V3(0.54,0.68,1.0) // these themes use their own renderer
+        case .clockRedwoods, .clockNebula, .clockTide, .clockSolstice, .clockValley, .clockAtolls, .clockGlacier,
+             .clockBalloonValley, .clockWindmillHills, .clockFireflyMeadow,
+             .clockMoonCastle, .clockBeaconBay, .clockPaperFleet,
+             .clockLotusPond, .clockCoralGarden, .clockJellyfishDrift,
+             .clockStarObservatory, .clockMidnightExpress, .clockSkyLanterns: V3(0.54,0.68,1.0) // these themes use their own renderer
         default: FuseStyle(theme: self)?.tint ?? V3(0.4,0.8,1.0)
         }
     }

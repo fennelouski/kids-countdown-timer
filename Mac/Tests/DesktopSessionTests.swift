@@ -1,0 +1,146 @@
+import AVFoundation
+import XCTest
+@testable import KidsCountdownMac
+
+final class DesktopSessionTests: XCTestCase {
+    @MainActor
+    func testDurationAndPauseSurviveLibraryReopen() throws {
+        let name = "KidsCountdownMacModelQA." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let now = Date.now
+        let session = DesktopSession(defaults: defaults)
+        session.add(Countdown.maximumMinutes, now: now)
+        let initial = try XCTUnwrap(session.chosen)
+        XCTAssertEqual(initial.minutes, 999_999)
+        let actual = initial.sample(at: now).clock
+        XCTAssertEqual(actual, [Local.digits(16_666), Local.digits(39), Local.digits(0, 2)].joined(separator: ":"))
+        session.pause(now: now.addingTimeInterval(13))
+        let paused = try XCTUnwrap(session.chosen)
+        XCTAssertEqual(paused.sample(at: now.addingTimeInterval(30)).seconds, 59_999_927)
+
+        let reopened = DesktopSession(defaults: defaults)
+        XCTAssertEqual(reopened.chosen, paused)
+        reopened.leavePlayback()
+        XCTAssertNil(reopened.chosen)
+        reopened.open(paused, now: now.addingTimeInterval(35))
+        XCTAssertEqual(reopened.chosen, paused)
+        reopened.pause(now: now.addingTimeInterval(40))
+        XCTAssertFalse(try XCTUnwrap(reopened.chosen).isPaused)
+        XCTAssertEqual(reopened.chosen?.dueAt, initial.dueAt.addingTimeInterval(27))
+        reopened.restart(now: now.addingTimeInterval(45))
+        XCTAssertEqual(reopened.chosen?.sample(at: now.addingTimeInterval(45)).seconds, 59_999_940)
+    }
+
+    @MainActor
+    func testEditingDisablesPlaybackCommandsAndDateTimerCannotPause() throws {
+        let name = "KidsCountdownMacModelQA." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let session = DesktopSession(defaults: defaults)
+        session.add(5)
+        XCTAssertTrue(session.canPause)
+        XCTAssertTrue(session.canRestart)
+        let original = try XCTUnwrap(session.chosen)
+        session.editing = .new
+        XCTAssertFalse(session.canPause)
+        XCTAssertFalse(session.canRestart)
+        session.pause()
+        session.restart()
+        session.leavePlayback()
+        XCTAssertEqual(session.chosen, original)
+        session.editing = nil
+        let now = Date.now
+        session.save(Countdown(title: "Birthday", theme: .dusk, kind: .date, minutes: 1,
+                               beganAt: now, dueAt: now.addingTimeInterval(120)))
+        XCTAssertFalse(session.canPause)
+        XCTAssertFalse(session.canRestart)
+    }
+}
+
+extension DesktopSessionTests {
+    @MainActor
+    func testLocalPhotoCopiesAndSlideTiming() throws {
+        let suite = "KidsCountdownMacPhotoQA." + UUID().uuidString
+        let root = URL.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let directory = root.appendingPathComponent("app-slides", isDirectory: true)
+        let one = root.appendingPathComponent("Window.png")
+        let two = root.appendingPathComponent("Forest.png")
+        let pixels = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="))
+        try pixels.write(to: one)
+        try pixels.write(to: two)
+        let photos = DesktopPhotos(defaults: defaults, directory: directory)
+        let first = try DesktopPhotoImport.copy(from: one, into: directory)
+        let second = try DesktopPhotoImport.copy(from: two, into: directory)
+        let chosen = UUID()
+        let reversed = PhotoSlides(photos: [second, first], transition: .slide, secondsPerSlide: 8)
+        photos.set(reversed, for: chosen)
+        XCTAssertEqual(first.name, "Window")
+        XCTAssertNotNil(photos.image(second))
+        XCTAssertEqual(DesktopPhotos(defaults: defaults, directory: directory).sequence(for: chosen), reversed)
+        XCTAssertEqual(reversed.frame(at: 8)?.current, 1)
+        XCTAssertEqual(reversed.frame(at: 16)?.current, 0)
+        XCTAssertEqual(reversed.frame(at: 7.625)?.progress, 0.5)
+        XCTAssertEqual(reversed.frame(at: 7.625, reduceMotion: true)?.progress, 0)
+        photos.deleteUnreferenced([second])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.url(in: directory).path))
+        photos.set(PhotoSlides(), for: chosen)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: second.url(in: directory).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: two.path))
+    }
+}
+
+extension DesktopSessionTests {
+    @MainActor
+    func testActualMP4FromDesktopExportWithLocalPhoto() async throws {
+        let suite = "KidsCountdownMacVideoQA." + UUID().uuidString
+        let root = URL.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = DesktopSession(defaults: defaults, photoDirectory: root.appendingPathComponent("slides"))
+        let image = root.appendingPathComponent("sample.png")
+        let bytes = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="))
+        try bytes.write(to: image)
+        let imported = try DesktopPhotoImport.copy(from: image, into: session.photos.directory)
+        var timer = Countdown.duration(title: "Export QA", minutes: 1, theme: .dusk, now: .now)
+        timer.textSizeOverride = .huge
+        session.save(timer, slides: PhotoSlides(photos: [imported]))
+        session.prepareExport()
+        let request = try XCTUnwrap(session.export.setup)
+        session.export.setup = nil
+        let output = root.appendingPathComponent("Video.mp4")
+        let cancelled = root.appendingPathComponent("Cancelled.mp4")
+        session.export.startExport(request, seconds: 8, to: cancelled)
+        XCTAssertTrue(session.export.busy)
+        session.export.startExport(request, seconds: 1, to: output)
+        session.export.cancel()
+        let cancelUntil = Date.now.addingTimeInterval(8)
+        while session.export.busy && Date.now < cancelUntil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(session.export.busy)
+        XCTAssertNil(session.export.saved)
+        XCTAssertNil(session.export.errorMessage)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cancelled.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
+
+        session.export.startExport(request, seconds: 1, to: output)
+        XCTAssertTrue(session.export.busy)
+        let until = Date.now.addingTimeInterval(20)
+        while session.export.busy && Date.now < until { try await Task.sleep(for: .milliseconds(75)) }
+        XCTAssertFalse(session.export.busy)
+        XCTAssertNil(session.export.errorMessage)
+        XCTAssertEqual(session.export.saved, output)
+        let asset = AVURLAsset(url: output)
+        let duration = try await asset.load(.duration)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let size = try await track.load(.naturalSize)
+        XCTAssertEqual(size, CGSize(width: 1920, height: 1080))
+        XCTAssertEqual(duration.seconds, 2, accuracy: 0.05)
+    }
+}

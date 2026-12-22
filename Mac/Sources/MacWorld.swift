@@ -1,0 +1,93 @@
+import AppKit
+import MetalKit
+import SwiftUI
+
+/// Native adapter for the exact renderer used by Apple TV. The desktop supplies
+/// AppKit's invalidation method instead of UIKit and keeps input in SwiftUI.
+struct MacWorld: NSViewRepresentable {
+    let timer: Countdown
+    let elapsed: Double
+    let motion: Bool
+    let reducedMotion: Bool
+
+    func makeCoordinator() -> WorldRenderer { WorldRenderer() }
+
+    func makeNSView(context: Context) -> MTKView {
+        let view = MTKView(frame: .zero, device: context.coordinator.device)
+        view.colorPixelFormat = .bgra8Unorm
+        view.depthStencilPixelFormat = .depth32Float
+        view.clearDepth = 1
+        view.clearColor = .init(red: 0.028, green: 0.056, blue: 0.092, alpha: 1)
+        view.framebufferOnly = true
+        view.preferredFramesPerSecond = 30
+        view.delegate = context.coordinator
+        return view
+    }
+
+    func updateNSView(_ view: MTKView, context: Context) {
+        context.coordinator.update(theme: timer.theme, progress: elapsed, animate: motion,
+                                   completeAge: nil, calm: reducedMotion,
+                                   span: timer.dueAt.timeIntervalSince(timer.beganAt),
+                                   ride: timer.theme == .coaster ? timer.rideLook : nil,
+                                   deadline: timer.dueAt, pausedAt: timer.pausedAt,
+                                   skipOutro: true, onRideCollapseFinished: nil)
+        view.enableSetNeedsDisplay = !motion
+        view.isPaused = !motion
+        if !motion { view.needsDisplay = true }
+    }
+
+    static func dismantleNSView(_ view: MTKView, coordinator: WorldRenderer) {
+        view.isPaused = true
+        view.delegate = nil
+    }
+}
+
+struct MacBackdrop: View {
+    let timer: Countdown
+    let sample: TimerSample
+    let motion: Bool
+    let reducedMotion: Bool
+
+    var body: some View {
+        ZStack {
+            Atmosphere(theme: timer.theme, ambient: motion, elapsed: sample.elapsed,
+                       complete: sample.done, fullBleed: false)
+            if let image = Self.plate(timer.theme) {
+                GeometryReader { space in
+                    Image(nsImage: image).resizable().scaledToFill()
+                        .frame(width: space.size.width, height: space.size.height).clipped()
+                }
+            } else if let style = FuseStyle(theme: timer.theme) {
+                GeometryReader { space in
+                    Image(style.artworkName).resizable().scaledToFit()
+                        .frame(width: space.size.width * 0.37, height: space.size.height * 0.57)
+                        .opacity(0.52)
+                        .position(x: space.size.width * 0.8, y: space.size.height * 0.67)
+                }
+            } else if Self.metalAvailable && [.coaster, .ocean, .dusk, .beams, .blocks, .snow, .launch, .confetti].contains(timer.theme) {
+                MacWorld(timer: timer, elapsed: sample.elapsed, motion: motion, reducedMotion: reducedMotion)
+            }
+            LinearGradient(colors: [.black.opacity(0.37), .black.opacity(0.27), .black.opacity(0.62)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    private static let metalAvailable = MTLCreateSystemDefaultDevice() != nil
+    private static let plates: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 2
+        return cache
+    }()
+
+    private static func plate(_ theme: Theme) -> NSImage? {
+        guard theme.rawValue.hasPrefix("clock") else { return nil }
+        let name = "Standby" + theme.rawValue.dropFirst(5)
+        let key = name as NSString
+        if let image = plates.object(forKey: key) { return image }
+        guard let data = NSDataAsset(name: name)?.data, let image = NSImage(data: data) else { return nil }
+        plates.setObject(image, forKey: key)
+        return image
+    }
+}

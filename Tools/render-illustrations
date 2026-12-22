@@ -1,0 +1,59 @@
+#!/bin/bash
+# Compile the shared scene drawing code on macOS and render directly from
+# elapsed time. The optional second argument adds 15 fps preview frames.
+set -eu
+cd "$(dirname "$0")/.."
+output="${1:?Supply an output directory}"
+mkdir -p "$output"
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+{
+  echo 'import AppKit'
+  sed -n '/^enum BehindClockPlate:/,/^    func load()/{ /func load()/!p; }' Sources/BehindClockBackdrop.swift
+  echo '}'
+  echo 'enum WorldScene {'
+  sed -n '/^    static func noise(/,/^    }/p' Sources/WorldScene.swift
+  echo '}'
+  sed -n '/^struct BedtimeLights {/,/^}/p' Sources/TimerModel.swift
+  sed -n '/^enum BirdFlight {/,/^}/p' Sources/CoasterCourse.swift
+  sed -e '/^import UIKit/d' -e 's@NSDataAsset(name: "CastleStars")?.data@try? Data(contentsOf: URL(fileURLWithPath: "Sources/BehindClock.xcassets/CastleStars.dataset/CastleStars.csv"))@' Sources/SceneryStories.swift
+  cat Sources/Illustrations.swift
+} > "$d/main.swift"
+cat >> "$d/main.swift" <<'SWIFT'
+@MainActor func exportIllustrations() throws {
+    let output = URL(fileURLWithPath:CommandLine.arguments[1])
+    let frames = Int(CommandLine.arguments[2])!
+    var counter = 0
+    for plate in BehindClockPlate.allCases where !plate.supportsMotion {
+        let name = plate.imageName
+        let start: Double = plate == .starObservatory ? 0.82 : plate == .moonCastle ? 138 : 2
+        func write(_ name: String, _ width: Int, _ time: Double) throws {
+            try autoreleasepool {
+                let view = ZStack {
+                    if plate == .moonCastle {
+                        BedtimeScene(progress:time/1200,seconds:time)
+                    } else {
+                        SceneryVignette(plate:plate,seconds:time)
+                    }
+                }.frame(width:1200,height:675)
+                let renderer = ImageRenderer(content:view)
+                renderer.scale = Double(width)/1200
+                let cg = renderer.cgImage!
+                precondition(cg.width == width && cg.height == width*9/16)
+                let image = NSBitmapImageRep(cgImage:cg)
+                let data = image.representation(using:.jpeg,properties:[.compressionFactor:0.94])!
+                try data.write(to:output.appendingPathComponent(name+".jpg"))
+            }
+        }
+        try write(name,2560,start)
+        try write("shelf-clock"+name.dropFirst(7),1920,start)
+        for i in 0..<frames {
+            try write(String(format:"%04d",counter),1280,start+Double(i)/15)
+            counter += 1
+        }
+    }
+}
+try MainActor.assumeIsolated { try exportIllustrations() }
+SWIFT
+nice -n 18 swiftc -Onone -j 1 "$d/main.swift" -o "$d/render"
+nice -n 18 "$d/render" "$output" "${2:-0}"

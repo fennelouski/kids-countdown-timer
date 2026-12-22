@@ -1,0 +1,30 @@
+--- a/script/render-tv-backgrounds.swift
++++ b/script/render-tv-backgrounds.swift
+@@ -631,10 +631,23 @@
+                     box(205,-30,75,60,ink)
+                     box(274,-30,9,60,light)
+                 }
+-                for _ in 0..<17 {
+-                    let a = 400+rng.value()*820, b = 350+rng.value()*230
+-                    shine(a,b,3,ivory)
+-                    bar(a-80,b-22,a,b,light,1)
++                // Separate intersecting trails and keep the moon clear without reseeding the scene.
++                let shifts = [6:point(168,-65), 7:point(-42,-27), 10:point(155,108), 15:point(-90,78)]
++                for index in 0..<17 {
++                    let shift = shifts[index] ?? .zero
++                    let a = 400+rng.value()*820+shift.x, b = 350+rng.value()*230+shift.y
++                    // Core Graphics has positive Y up. The leading end falls toward the telescope.
++                    let head = point(a-80, b-22), tail = point(a, b)
++                    let trail = CGGradient(colorsSpace: space,
++                        colors: [col(ivory,0.96), col(light,0.62), col(light,0)] as CFArray,
++                        locations: [0,0.36,1])!
++                    c.saveGState()
++                    c.addPath(polygon([point(head.x-0.4,head.y+1.5), tail,
++                                       point(head.x+0.4,head.y-1.5)]))
++                    c.clip()
++                    c.drawLinearGradient(trail,start:head,end:tail,options:[])
++                    c.restoreGState()
++                    shine(head.x,head.y,3,ivory)
+                 }
+             }
+         }

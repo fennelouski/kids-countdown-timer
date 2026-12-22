@@ -84,8 +84,61 @@ float3 aurora(float2 p, float t) {
     return float3(.06,.69,.62)*visibility*glow*(.16+.24*filaments);
 }
 
+// Skyline in source pixels. Preserve distant islands, the fog on the high
+// ridge and fine palm fronds independently of the display's aspect fill.
+constant float2 atollRidge[] = {
+    {0,286},{110,282},{177,276},{228,278},{282,270},{343,265},{381,256},
+    {410,260},{466,234},{505,243},{537,234},{561,224},{600,240},{631,246},
+    {675,231},{721,211},{778,208},{835,226},{847,218},{884,214},{925,194},
+    {950,161},{962,163},{968,153},{992,141},{1007,165},{1021,164},{1033,171},
+    {1039,161},{1053,181},{1078,176},{1094,194},{1144,216},{1199,194},
+    {1240,179},{1302,165},{1351,164},{1395,170},{1440,193},{1470,187},
+    {1491,202},{1548,214},{1584,201},{1615,216},{1623,166},{1672,131}
+};
+
+float atollSkyMask(float2 uv, float3 color) {
+    float2 p = uv * float2(1672,941);
+    int lo = 0, hi = int(sizeof(atollRidge)/sizeof(float2))-1;
+    while (hi-lo > 1) {
+        int mid = (lo+hi)/2;
+        if (p.x < atollRidge[mid].x) hi = mid; else lo = mid;
+    }
+    float2 a = atollRidge[lo], b = atollRidge[hi];
+    float above = mix(a.y,b.y,(p.x-a.x)/(b.x-a.x)) - p.y;
+    float edge = smoothstep(0.,12.,above);
+    float clear = smoothstep(.36,.63,color.r) * smoothstep(.51,.77,color.b);
+    return mix(edge*clear,1.,smoothstep(12.,44.,above));
+}
+
+// Cross the join in open sky, feathering the overlapping ends of the panorama.
+float3 skyStrip(texture2d<float> sky, float2 p) {
+    constexpr sampler linearSky(address::clamp_to_edge, filter::linear);
+    float u = fract(p.x/.86)*.86;
+    float3 c = sky.sample(linearSky,float2(u,p.y)).rgb;
+    if (u < .14) {
+        float3 end = sky.sample(linearSky,float2(u+.86,p.y)).rgb;
+        c = mix(end,c,smoothstep(0.,.14,u));
+    }
+    return c;
+}
+
+float3 atollClouds(texture2d<float> sky, float2 uv, float t) {
+    // About half a screen pixel per second at 1080p. Wind carries the
+    // billows across the peaks while the high ice filaments drift more slowly.
+    float2 p = float2(.076 + uv.x*.81, .135 + uv.y*2.88);
+    float2 wind = float2(t*.00022,0);
+    float2 q = p - wind;
+    float updraft = noise2(float2(uv.x*16.-t*.005,uv.y*10.+t*.009));
+    float3 bank = skyStrip(sky,q+float2(0,.014*(updraft-.5)));
+    float3 cirrus = skyStrip(sky,float2(p.x-t*.000089,.035+uv.y*.81));
+    float veil = smoothstep(.23,.8,cirrus.r)*(1.-smoothstep(.0,.15,uv.y));
+    bank += (1.-bank)*veil*.23*(1.-smoothstep(.45,.85,bank.r));
+    float haze = smoothstep(.08,.32,uv.y);
+    return mix(bank,float3(.94,.91,.87),.075+.28*haze);
+}
+
 fragment float4 landscapeFragment(Raster in [[stage_in]], texture2d<float> art [[texture(0)]],
-                                  constant float4& settings [[buffer(0)]]) {
+                                  texture2d<float> sky [[texture(1)]], constant float4& settings [[buffer(0)]]) {
     constexpr sampler paint(address::clamp_to_edge, filter::linear);
     float t = settings.x;
     int plate = int(settings.y);
@@ -146,6 +199,10 @@ fragment float4 landscapeFragment(Raster in [[stage_in]], texture2d<float> art [
         warp.y += stream*.011*(foam-.5);
         light += cool*stream*.25*smoothstep(.17,.64,value)*foam;
     } else if (plate == Atolls) {
+        if (y < .303) {
+            float mask = atollSkyMask(uv, original);
+            if (mask > 0.) return float4(mix(original,atollClouds(sky,uv,t),mask),1.);
+        }
         float ocean = smoothstep(.30,.34,y)*(1-smoothstep(.825,.88,x))
                     * smoothstep(.025,.15,original.g-original.r);
         reflection = water(uv,t,.303,.282,1.18)*ocean;
@@ -157,7 +214,7 @@ fragment float4 landscapeFragment(Raster in [[stage_in]], texture2d<float> art [
         float palm = smoothstep(.78,.97,x)*smoothstep(.55,.88,y);
         warp.x += palm*.0055*sin(t*1.15+14*y+9*x);
         warp.y += palm*.004*cos(t*1.33+17*x);
-        warp.x += .009*sin(t*.16)*windowMask(x,.32,.74,.13)*(1-smoothstep(.05,.22,y));
+
     } else if (plate == Heron) {
         float lower = smoothstep(.57,.97,y);
         float canal = windowMask(x,.62-.37*lower,.72+.22*lower,.065)

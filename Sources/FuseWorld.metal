@@ -2,72 +2,162 @@
 using namespace metal;
 
 struct IO { float4 position [[position]]; float2 uv; };
-struct Trail { float4 scene; float4 finish; float4 tint; float4 heroBounds; };
+struct Trail { float4 scene; float4 finish; float4 tint; float4 heroBounds; float4 rope; float4 pose; float4 spool; };
 vertex IO fuse_vertex(uint vid [[vertex_id]]) {
     float2 uv = float2(float((vid << 1) & 2), float(vid & 2));
     return { float4(uv * 2.0 - 1.0, 0, 1), uv };
 }
 float inkMask(float d) { return 1.0 - smoothstep(-0.003,0.004,d); }
 float hashF(float x) { return fract(sin(x*91.7331)*17694.3463); }
-float segment(float2 p,float2 a,float2 b) {
-    float2 v=b-a; return length(p-a-v*clamp(dot(p-a,v)/max(dot(v,v),0.000001),0.0,1.0));
+// Arc-length coordinates stay fixed on the fibers as the burn advances.
+float4 artwork(float2 p, constant Trail &u, texture2d<float> hero) {
+    constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
+    float2 uv = float2(p.x,-p.y) / u.rope.yz + .5;
+    if (any(uv < 0.) || any(uv > 1.)) return float4(0.);
+    return hero.sample(linearSampler, u.heroBounds.xy + uv * u.heroBounds.zw);
 }
-float2 routeControl(uint index, uint id) {
-    // Wind around the full safe stage, then take the light inward to the hero.
-    constexpr float2 control[35] = {
-        float2(-1.58,.20),float2(-1.42,.34),float2(-1.18,.29),float2(-1.09,.10),
-        float2(-1.19,-.10),float2(-1.45,-.08),float2(-1.55,-.32),float2(-1.33,-.55),
-        float2(-1.02,-.43),float2(-.89,-.58),float2(-1.03,-.73),float2(-.70,-.84),
-        float2(-.38,-.71),float2(-.12,-.85),float2(.20,-.72),float2(.51,-.85),
-        float2(.82,-.72),float2(1.15,-.77),float2(1.48,-.55),float2(1.57,-.24),
-        float2(1.36,-.15),float2(1.16,-.29),float2(1.04,-.11),float2(1.31,.03),
-        float2(1.55,.21),float2(1.39,.40),float2(1.13,.33),float2(.98,.53),
-        float2(1.07,.72),float2(.70,.84),float2(.31,.72),float2(-.07,.83),
-        float2(-.46,.72),float2(-.68,.41),float2(0.,0.)
-    };
-    // Some designs wind through a figure-eight on either side. A crossing
-    // intersects spatially, not in time: the spark stays on its continuous path.
-    constexpr float2 leftCross[9] = {
-        float2(-1.58,.20),float2(-1.65,.36),float2(-1.18,.36),
-        float2(-1.08,-.19),float2(-1.51,-.49),float2(-1.67,-.16),
-        float2(-1.28,.22),float2(-1.30,-.60),float2(-1.01,-.49)
-    };
-    constexpr float2 rightCross[10] = {
-        float2(1.48,-.55),float2(1.61,-.36),float2(1.56,-.09),
-        float2(1.20,.15),float2(1.04,-.11),float2(1.12,-.36),
-        float2(1.50,-.31),float2(1.34,.27),float2(1.52,.46),float2(1.14,.45)
-    };
-    if ((id % 3u == 0u || id == 31u) && index < 9u) return leftCross[index];
-    if ((id % 3u == 1u || id == 28u) && index >= 18u && index < 28u) return rightCross[index - 18u];
-    return control[index];
+struct CordIO { float4 position [[position]]; float2 uv; float2 normal; float2 point; };
+vertex CordIO fuse_rope_vertex(uint v [[vertex_id]], constant Trail &u [[buffer(0)]],
+                               device const float4 *path [[buffer(1)]]) {
+    uint i = v / 2;
+    float4 knot = path[i];
+    float side = (v & 1u) ? 1.0 : -1.0;
+    float2 p = knot.xy + knot.zw * (side * .035);
+    // Extend the cut face beneath the painting, without adding any time
+    // to the visible burn or moving the ember past the silhouette.
+    float extra = i == uint(u.rope.x) ? .042 : 0.;
+    p += float2(knot.w,-knot.z)*extra;
+    float fraction = float(i)/u.rope.x + extra/u.tint.w;
+    return {float4(p.x/u.scene.x,p.y,0,1),float2(fraction,side),knot.zw,p};
 }
-float2 route(float s,uint id) {
-    const float scaled=min(.999999,s)*34.;
-    const uint i=min(uint(33),uint(scaled));
-    float t=scaled-float(i);
-    const float2 a=routeControl(i==0u?0u:i-1u,id), b=routeControl(i,id);
-    const float2 c=routeControl(i+1u,id), d=routeControl(min(i+2u,34u),id);
-    float2 p=.5*((2.*b)+(-a+c)*t+(2.*a-5.*b+4.*c-d)*t*t+(-a+3.*b-3.*c+d)*t*t*t);
-    float seed=fract(float(id)*.618)*6.283;
-    p+=float2(.031*sin(s*27.+seed),.036*sin(s*34.+seed))*sin(s*3.14159265);
-    return p;
+
+// FuseMaterial IDs. The cut face, halo and individual sparks share a palette.
+struct Flame { float3 glow; float3 spark; float3 bright; };
+Flame flame(uint material) {
+    switch (material) {
+        case 1: return {float3(.07,.35,1.),float3(.06,.88,1.),float3(.62,.94,1.)};
+        case 2: return {float3(.92,.035,.32),float3(1.,.21,.65),float3(1.,.67,.88)};
+        case 3: return {float3(.015,.68,.39),float3(.32,1.,.42),float3(.88,1.,.42)};
+        default: return {float3(1.,.22,.018),float3(1.,.57,.055),float3(1.,.94,.56)};
+    }
 }
-// Share the 97 endpoints and exact moving split across all screen pixels.
-// The spark and both pieces of its current segment use the same split.
-kernel void fuse_path(constant Trail &u [[buffer(0)]], device float2 *points [[buffer(1)]],
-                      uint i [[thread_position_in_grid]]) {
-    if (i > 97u) return;
-    points[i] = route(i == 97u ? u.scene.y : float(i)/96., uint(u.scene.w+.5));
+
+fragment float4 fuse_rope_fragment(CordIO in [[stage_in]], constant Trail &u [[buffer(0)]],
+                                   texture2d<float> hero [[texture(0)]]) {
+    // Anchor the braid to the final contact across timer adjustments.
+    float s = (in.uv.x - u.spool.x / u.spool.y) * u.tint.w;
+    float remaining = (in.uv.x-u.scene.y)*u.tint.w;
+    float y = in.uv.y * 1.93;
+    float rim = abs(y);
+    float dome = sqrt(saturate(1.-y*y));
+    uint material = uint(u.rope.w);
+    float arc = asin(clamp(y,-.999,.999));
+    float ridge, fibers;
+    float3 cord, gloss;
+    // Texture follows distance along the rope, so it stays put as the end burns away.
+    if (material == 1) {
+        // Two interlaced strands with alternating over-under crossings.
+        float a = 72.*s + 2.5*arc, b = 72.*s - 2.5*arc;
+        float over = smoothstep(-.17,.17,cos(a*.5)*cos(b*.5));
+        ridge = .5 + .5*mix(cos(b),cos(a),over);
+        fibers = .04*mix(sin(b*5.),sin(a*5.),over);
+        cord = mix(float3(.035,.16,.42),mix(float3(.48,.68,1.),float3(.56,1.,1.),over),ridge);
+        gloss = float3(.21,.28,.34);
+    } else if (material == 2) {
+        // Broad satin wraps with a fine metallic selvedge.
+        float wrap = fract(8.5*s - .28*y);
+        ridge = smoothstep(.0,.14,wrap)*(1.-smoothstep(.77,1.,wrap));
+        fibers = .025*sin(31.*y+4.*wrap);
+        cord = mix(float3(.38,.015,.14),float3(1.,.23,.53),ridge);
+        cord = mix(cord,float3(1.,.81,.48),1.-smoothstep(.025,.085,abs(wrap-.16)));
+        gloss = float3(.32,.26,.31)*pow(saturate(1.-abs(y-.23)),3.);
+    } else if (material == 3) {
+        // Curved overlapping plates with a mint lip and a recessed seam.
+        float plate = fract(13.*s + .42*dome);
+        ridge = smoothstep(.0,.16,plate)*(1.-smoothstep(.42,1.,plate));
+        fibers = .032*cos(13.*arc);
+        cord = mix(float3(.012,.21,.19),float3(.1,.88,.53),ridge);
+        cord = mix(cord,float3(.81,1.,.53),1.-smoothstep(.025,.13,abs(plate-.19)));
+        gloss = float3(.12,.23,.18);
+    } else {
+        float twist = 94.*s + 2.7*arc;
+        fibers = sin(5.*twist + 1.6*sin(51.*s))*.045 + sin(9.*twist)*.026;
+        ridge = .5+.5*cos(twist);
+        cord = mix(float3(.44,.21,.085),float3(1.,.79,.46),sqrt(ridge));
+        gloss = float3(.18,.15,.11);
+    }
+    float radius = .96+.055*ridge+fibers*.26;
+    float edge = max(.045,fwidth(y)*.66);
+    float coverage = 1.-smoothstep(radius-edge,radius+edge,rim);
+    float light = .42 + .53*dome + .23*y*dot(in.normal,float2(-.48,.87));
+    cord *= light + fibers;
+    cord += gloss*pow(ridge,4.)*dome;
+    float heat = 1.-smoothstep(.003,.085,remaining+fibers*.15);
+    Flame fire = flame(material);
+    cord = mix(cord,mix(fire.glow,fire.bright,ridge),heat);
+    float shadow = .48*(1.-smoothstep(.85,1.86,rim));
+    float alpha = mix(shadow,1.,coverage)*smoothstep(-.004,.003,remaining);
+    alpha *= 1. - artwork(in.point,u,hero).a;
+    return float4(mix(float3(.022,.009,.006),cord,coverage),alpha);
+}
+
+struct EmberIO { float4 position [[position]]; float2 local; float energy; float core; float hue; };
+vertex EmberIO fuse_ember_vertex(uint n [[vertex_id]], uint i [[instance_id]],
+                                constant Trail &u [[buffer(0)]], device const float4 *path [[buffer(1)]]) {
+    constexpr float2 corners[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
+    float2 q = corners[n];
+    float key = float(i)*5.13 + fmod(u.finish.z,991.);
+    float period = .31 + .43*hashF(key+.9);
+    float cycle = u.scene.z/period + hashF(key);
+    float seed = key+floor(cycle)*13.7;
+    float time = i == 0 ? 0. : fract(cycle)*period;
+    // Sample where the head was at emission so flying sparks don't slide
+    // around bends with the rope. Acceleration is in screen coordinates.
+    float birth = u.scene.y-time*u.finish.w;
+    float f = saturate(birth)*u.rope.x;
+    uint j = min(uint(f),uint(u.rope.x)-1);
+    float2 tip = mix(path[j].xy,path[j+1].xy,f-float(j));
+    float2 p;
+    float energy;
+    if (i == 0) {
+        float flicker = u.finish.y > .5 ? 1. : 1.+.063*sin(37.*u.scene.z)+.04*sin(71.*u.scene.z);
+        p = tip + q*.143*flicker;
+        energy = 1.;
+    } else {
+        float angle = 6.283185*hashF(seed+1.37);
+        float speed = .16+.68*hashF(seed+2.7);
+        float2 velocity = float2(cos(angle),sin(angle))*speed+float2(0,.19);
+        float2 gravity = float2(0,-1.32);
+        float2 direction = normalize(velocity + gravity*time + float2(.00001,0));
+        float2 offset = velocity*time+.5*gravity*time*time;
+        float life = time/period;
+        energy = (1.-smoothstep(.21,.91,life))*step(0.,birth)*(.55+.45*hashF(seed+3.5));
+        float width = .0038+.004*hashF(seed+4.1);
+        p = tip + offset + direction*(q.x*(width+.021*speed)) + float2(-direction.y,direction.x)*q.y*width;
+    }
+    p.x /= u.scene.x;
+    return {float4(p,0,1),q,energy,i == 0 ? 1. : 0.,hashF(seed+6.1)};
+}
+fragment float4 fuse_ember_fragment(EmberIO in [[stage_in]], constant Trail &u [[buffer(0)]]) {
+    Flame fire = flame(uint(u.rope.w));
+    float r = length(in.local);
+    if (in.core > .5) {
+        float hot = 1.-smoothstep(.075,.23,r);
+        float3 color = mix(fire.glow,mix(fire.bright,float3(1.),.72),hot);
+        float halo = exp(-r*3.7)*(1.-smoothstep(.74,1.,r));
+        return float4(color,saturate(halo+hot));
+    }
+    float3 color = mix(fire.glow,mix(fire.spark,fire.bright,in.hue),sqrt(in.energy));
+    return float4(color,(1.-smoothstep(.18,1.,r))*in.energy);
 }
 
 fragment float4 fuse_fragment(IO in [[stage_in]], constant Trail &u [[buffer(0)]],
-                             constant float2 *points [[buffer(1)]],
-                             texture2d<float> hero [[texture(0)]]) {
+                             texture2d<float> hero [[texture(0)]],
+                             texture2d<float, access::read> pile [[texture(1)]]) {
     float2 p=(in.uv-.5)*2.0*float2(u.scene.x,1.0);
-    float done=u.finish.x, elapsed=u.scene.y;
+    float done=u.finish.x;
     uint id=uint(u.scene.w+.5);
     float3 accent=u.tint.xyz;
-    float3 glint=mix(accent,float3(1.0,.96,.78),.22);
     float3 ink=float3(.027,.040,.063)+accent*.030;
     float3 sky=ink+accent*.14+float3(.037,.030,.059);
     float3 c=mix(ink,sky,smoothstep(-.79,.41,p.y));
@@ -80,45 +170,38 @@ fragment float4 fuse_fragment(IO in [[stage_in]], constant Trail &u [[buffer(0)]
     float n=dot(st,float2(17.7,65.1));
     float2 star=fract((p+.07)*39.)-float2(hashF(n),hashF(n+2.));
     c+=float3(.64,.82,1.)*(1.-smoothstep(.01,.10,length(star)))*step(.85,hashF(n+6.))*smoothstep(-.54,-.22,p.y)*.31;
-    if (done<1.55 && p.y<.94 && p.y>-.96) {
-        float left=4., passed=4.;
-        float2 before=points[0];
-        for(uint i=1;i<=96;i++) {
-            float a=float(i-1)/96., b=float(i)/96.;
-            float2 next=points[i];
-            if (b<=elapsed) passed=min(passed,segment(p,before,next));
-            else if(a>=elapsed) left=min(left,segment(p,before,next));
-            else {
-                float2 cut=points[97];
-                passed=min(passed,segment(p,before,cut));
-                left=min(left,segment(p,cut,next));
-            }
-            before=next;
-        }
-        float spent=done<0. ? .84 : .84*(1.-smoothstep(.0,1.55,done));
-        c+=glint*(spent*(.064*exp(-passed*24.)+.20*inkMask(passed-.0045))
-                  +.20*exp(-left*36.)+.63*inkMask(left-.0065));
-    }
     float wake=done<0.?0.: u.finish.y>.5 ? .86 : mix(.72,1.,exp(-done*1.6))*smoothstep(0.,.3,done);
     // A real bundled image texture, not a procedurally drawn stand-in. Fit the
     // authored texture without stretching; transparent perimeter blends over the scene.
     // UV origin is top-left, while our trail coordinates run bottom-to-top.
-    constexpr sampler bitmapSampler(coord::normalized, address::clamp_to_edge, filter::linear);
-    float2 artPixels = float2(hero.get_width(), hero.get_height()) * u.heroBounds.zw;
-    float ratio = max(0.01, artPixels.x / max(1.0, artPixels.y));
-    float2 heroSize = float2(min(1.57, 1.29 * ratio), min(1.29, 1.57 / ratio));
-    float2 uv = float2(p.x, -p.y) / heroSize + .5;
-    if (all(uv >= 0.0) && all(uv <= 1.0)) {
-        float4 art = hero.sample(bitmapSampler, u.heroBounds.xy + uv * u.heroBounds.zw);
-        c = c * (1.0 - art.a) + art.rgb;
+    // Inverse of the finish pose. The rope mask uses the resting silhouette.
+    float2 local = p;
+    if (done > 0. && u.finish.y < .5) {
+        float2 rel = p - u.pose.xy;
+        local = float2(dot(rel, u.pose.zw), rel.y * u.pose.z - rel.x * u.pose.w);
     }
+    // A warm, expanding pressure wave behind the cutout. No full-screen flash.
+    float impact = done - (done >= 1.85 ? 1.85 : 0.) - .09;
+    if (impact > 0. && impact < 1.25 && u.finish.y < .5) {
+        float r = length(local);
+        float a = atan2(local.y, local.x);
+        float front = 1.95*(1.-exp(-2.65*impact));
+        float envelope = smoothstep(0.,.08,impact)*(1.-smoothstep(.24,1.25,impact));
+        float ribs = pow(abs(sin(17.*a + 1.6*sin(7.*a))), 8.);
+        float halo = exp(-8.*abs(r-front));
+        float rays = (1.-smoothstep(.2,front+.3,r))*(.32+.68*ribs);
+        c += mix(accent,float3(1.,.78,.39),.54)*envelope*(.39*halo+.73*rays);
+    }
+    float4 art = artwork(local,u,hero);
+    c = c * (1.0 - art.a) + art.rgb;
     c += accent * wake * lighthouse * .045;
-    if(done<0.) {
-        float d=length(p-points[97]);
-        c+=glint*(.64*exp(-d*15.)+.31*exp(-d*42.))+float3(1.,.96,.85)*inkMask(d-.018);
-    }
     float grain=(hashF(dot(floor(in.uv*float2(1547.,921.)),float2(23.7,11.75)))-.5)*.014;
-    return float4(clamp(c+grain,0.,1.),1.);
+    c = clamp(c+grain,0.,1.);
+    if (u.spool.z > 0.) {
+        float4 loops = pile.read(uint2(in.position.xy));
+        c = loops.rgb + c * (1. - loops.a);
+    }
+    return float4(c,1.);
 }
 
 struct Spark { float2 xy; float size; float spin; float opacity; };
@@ -163,9 +246,22 @@ Spark burst(uint id, uint i, float age, uint layer) {
         case 23: offset=float2(d.x*.91*f,floor((d.y*f*.44-life*life*.12)*12.)*.084); spin=floor(life*6.)*.19; break;
         case 24: { float g=a+life*.57*(1.-smoothstep(1.0,1.95,life)); offset=float2(cos(g),sin(g))*(.52+j*.18)*f; size*=1.1; spin=g; break; }
         case 25: offset=float2(d.x*f*1.16,d.y*abs(d.y)*f*.75-life*life*.12); size*=.57+j*.85; break;
-        case 26: { float g=a+life*(2.1+j); offset=float2(cos(g),sin(g))*(.08+j*.228)*f; size*=.38; break; }
+        case 26: {
+            // The last flurry circles the snow house outside its silhouette.
+            float g=a+life*(2.1+j);
+            float radius = layer == 2 ? .91+j*.31 : .08+j*.228;
+            offset=float2(cos(g),sin(g))*radius*f;
+            size*=.38;
+            break;
+        }
         case 27: offset=i%2==0 ? float2(d.x*f*.34,-life*.23) : float2(d.x*f*.95,abs(d.y)*f*.29-life*life*.105); size*=i%2==0?.48:.91; break;
-        case 28: offset=float2(d.x*f*.61,abs(d.y)*f*.58-life*life*.12); spin=life*8.4+a; break;
+        case 28: {
+            // The last egg sparks need room after the echo layer contracts.
+            float reach = layer == 2 ? 1.04 : .61;
+            offset=float2(d.x*f*reach,abs(d.y)*f*.58-life*life*.12);
+            spin=life*8.4+a;
+            break;
+        }
         case 29: offset=float2(d.x*f*(.48+j*.52),abs(d.y)*f*.51-life*life*.09); spin=life*10.3; break;
         case 30: offset=float2(d.x*f*(.71+j*.47),abs(d.y)*f*.62-life*life*.12); spin=life*(4.+j*8.); break;
         case 31: offset=float2(d.x*f*.84 + sin(life*4.+k)*f*.14, d.y*f*.73-life*.19); size*=.74; break;
@@ -189,12 +285,23 @@ vertex ParticleIO fuse_spark_vertex(uint n [[vertex_id]], uint i [[instance_id]]
     constexpr float2 corners[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
     float2 corner=corners[n];
     uint style=uint(u.scene.w+.5);
-    uint layer = i < 36 ? 0 : i < 60 ? 1 : 2;
-    Spark s=burst(style,i,u.finish.x,layer);
+    uint layer = i < 76 ? 0 : i < 126 ? 1 : 2;
+    // Preserve the original 18 quiet trailing paths after both larger releases.
+    uint pathID = layer == 2 ? i - 66 : i;
+    Spark s=burst(style,pathID,u.finish.x,layer);
     float2 local=float2(cos(s.spin)*corner.x+sin(s.spin)*corner.y,-sin(s.spin)*corner.x+cos(s.spin)*corner.y);
+    float waveAge = u.finish.x - (layer == 0 ? 0. : 1.85);
+    if (layer < 2) {
+        s.xy *= float2(1.29,1.12);
+        s.xy += u.pose.xy * (1.-smoothstep(.12,.65,waveAge));
+        s.size *= 1.42;
+    } else {
+        // Let the artwork settle unobscured as the last sparks drift away.
+        s.opacity *= smoothstep(.29, .58, length(s.xy));
+    }
     float2 p=s.xy+corner*s.size;
     p.x/=u.scene.x;
-    return {float4(p,0,1),local,.67+.33*sin(float(i)*2.71+u.finish.x*3.),s.opacity,fract(float(i)*.618),style,layer};
+    return {float4(p,0,1),local,.67+.33*sin(float(pathID)*2.71+u.finish.x*3.),s.opacity,fract(float(pathID)*.618),style,layer};
 }
 float tile2(float2 p,float2 sz) { return max(abs(p.x)-sz.x,abs(p.y)-sz.y); }
 fragment float4 fuse_spark_fragment(ParticleIO in [[stage_in]], constant Trail &u [[buffer(0)]]) {

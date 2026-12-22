@@ -1,0 +1,378 @@
+import AppKit
+import SwiftUI
+
+@main
+struct MacCountdownApp: App {
+    @State private var session: DesktopSession
+
+    init() {
+        var defaults = UserDefaults.standard
+        var photoDirectory: URL?
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["KIDS_COUNTDOWN_MAC_QA_SUITE"],
+           let id = UUID(uuidString: raw),
+           let isolated = UserDefaults(suiteName: "KidsCountdownMacQA.\(id.uuidString)") {
+            defaults = isolated
+            photoDirectory = URL.temporaryDirectory.appendingPathComponent("KidsCountdownMacQA-\(id.uuidString)", isDirectory: true)
+        }
+        #endif
+        _session = State(initialValue: DesktopSession(defaults: defaults, photoDirectory: photoDirectory))
+    }
+
+    var body: some Scene {
+        Window("Kids Countdown Timer", id: "countdown") {
+            DesktopLibrary(session: session)
+                .frame(minWidth: 690, minHeight: 410)
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 1040, height: 645)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Timer…") { session.editing = .new }
+                    .keyboardShortcut("n")
+                    .disabled(session.editing != nil)
+            }
+            CommandMenu("Playback") {
+                Button(session.chosen?.isPaused == true ? "Resume" : "Pause") { session.pause() }
+                    .keyboardShortcut(.space, modifiers: [])
+                    .disabled(!session.canPause)
+                Button("Start Over") { session.restart() }
+                    .keyboardShortcut("r")
+                    .disabled(!session.canRestart)
+                Button("Export Video…") { session.prepareExport() }
+                    .keyboardShortcut("e")
+                    .disabled(!session.canExport)
+                Divider()
+                Button("Back to Timers") { session.leavePlayback() }
+                    .keyboardShortcut(.escape, modifiers: [])
+                    .disabled(session.chosen == nil || session.editing != nil)
+            }
+        }
+    }
+}
+
+@MainActor @Observable
+final class DesktopSession {
+    struct Edit: Identifiable {
+        var timer: Countdown?
+        var id: UUID = UUID()
+        static var new: Edit { Edit(timer: nil) }
+    }
+
+    let library: Library
+    let photos: DesktopPhotos
+    let export = DesktopExport()
+    var selection: UUID?
+    var editing: Edit?
+
+    init(defaults: UserDefaults = .standard, photoDirectory: URL? = nil) {
+        library = Library(defaults: defaults)
+        photos = DesktopPhotos(defaults: defaults, directory: photoDirectory)
+        selection = defaults.string(forKey: "desktop-selection").flatMap(UUID.init(uuidString:))
+        self.defaults = defaults
+    }
+
+    private let defaults: UserDefaults
+    var chosen: Countdown? { library.timers.first { $0.id == selection } }
+    var canExport: Bool {
+        editing == nil && !export.busy && export.setup == nil &&
+            (chosen.map { $0.kind == .duration || !$0.sample(at: .now).done } ?? false)
+    }
+
+    func prepareExport() {
+        guard canExport, let chosen else { return }
+        export.prepare(chosen, using: photos)
+    }
+
+    var canRestart: Bool { editing == nil && chosen?.kind == .duration }
+    var canPause: Bool {
+        guard canRestart, let chosen else { return false }
+        return !chosen.sample(at: .now).done
+    }
+
+    func leavePlayback() {
+        guard editing == nil else { return }
+        selection = nil
+        defaults.removeObject(forKey: "desktop-selection")
+    }
+
+    func open(_ value: Countdown, now: Date = .now) {
+        let timer = value.kind == .duration && value.ready == true ? value.restarted(at: now) : value
+        if timer != value { library.save(timer) }
+        selection = timer.id
+        defaults.set(timer.id.uuidString, forKey: "desktop-selection")
+    }
+
+    func save(_ value: Countdown, slides: PhotoSlides? = nil) {
+        if let slides { photos.set(slides, for: value.id) }
+        library.save(value)
+        open(value)
+    }
+
+    func add(_ minutes: Int, now: Date = .now) {
+        var timer = Countdown.duration(title: "", minutes: minutes, theme: .dusk, now: now)
+        timer.automaticTitle = true
+        save(timer)
+    }
+
+    func pause(now: Date = .now) {
+        guard editing == nil, let chosen, chosen.kind == .duration else { return }
+        library.save(chosen.toggledPause(at: now))
+    }
+
+    func restart(now: Date = .now) {
+        guard canRestart, let chosen else { return }
+        library.save(chosen.restarted(at: now))
+    }
+
+    func delete(_ timer: Countdown) {
+        photos.set(PhotoSlides(), for: timer.id)
+        library.remove(timer.id)
+        if selection == timer.id {
+            selection = nil
+            defaults.removeObject(forKey: "desktop-selection")
+        }
+    }
+}
+
+private struct DesktopLibrary: View {
+    @Bindable var session: DesktopSession
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Timers").font(.title2.bold())
+                    Spacer()
+                    Button { session.editing = .new } label: {
+                        Image(systemName: "plus.circle.fill").font(.title3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("New Timer")
+                    .accessibilityIdentifier("desktop-new-timer")
+                }
+                .padding(.horizontal, 18).padding(.top, 16)
+                ScrollView {
+                    LazyVStack(spacing: 5) {
+                        ForEach(session.library.timers) { timer in
+                            Button { session.open(timer) } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: timer.theme.icon)
+                                        .foregroundStyle(timer.theme.colors.1)
+                                        .frame(width: 23)
+                                    Text(timer.displayTitle).lineLimit(2)
+                                    Spacer(minLength: 0)
+                                    if session.selection == timer.id { Image(systemName: "chevron.right").font(.caption2.bold()) }
+                                }
+                                .padding(.horizontal, 11).padding(.vertical, 10)
+                                .background(session.selection == timer.id ? Color.white.opacity(0.15) : .clear,
+                                            in: .rect(cornerRadius: 9))
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(session.selection == timer.id ? [.isSelected] : [])
+                            .contextMenu {
+                                Button("Edit…") { session.editing = .init(timer: timer) }
+                                Button("Delete", role: .destructive) { session.delete(timer) }
+                            }
+                        }
+                    }.padding(.horizontal, 7)
+                }
+            }
+            .frame(width: 218)
+            .background(Color(red: 0.075, green: 0.09, blue: 0.14))
+            Rectangle().fill(.white.opacity(0.09)).frame(width: 1)
+            Group {
+                if let timer = session.chosen {
+                    DesktopPlayer(timer: timer, sequence: session.photos.sequence(for: timer.id), photos: session.photos,
+                                  pause: { session.pause() }, restart: { session.restart() },
+                                  edit: { session.editing = .init(timer: timer) },
+                                  back: { session.leavePlayback() },
+                                  export: { session.prepareExport() }, canExport: session.canExport)
+                    .id(timer.id)
+                } else {
+                    empty
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .sheet(item: $session.editing) { draft in
+            DesktopEditor(timer: draft.timer, photos: session.photos) { session.save($0, slides: $1) }
+        }
+        .sheet(item: Binding(get: { session.export.setup }, set: { session.export.setup = $0 })) { setup in
+            DesktopExportSetup(setup: setup) { duration in session.export.chooseFile(for: setup, seconds: duration) }
+        }
+        .alert("Couldn’t export the video", isPresented: Binding(
+            get: { session.export.errorMessage != nil },
+            set: { if !$0 { session.export.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(session.export.errorMessage ?? "") }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let progress = session.export.progress {
+                HStack(spacing: 12) {
+                    Text("Exporting video…")
+                    ProgressView(value: max(0, min(1, progress))).frame(maxWidth: 170)
+                    Button("Cancel") { session.export.cancel() }
+                }.padding(10).frame(maxWidth: .infinity)
+                    .background(.regularMaterial)
+            } else if let url = session.export.saved {
+                HStack {
+                    Label("Video saved", systemImage: "checkmark.circle")
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                }.padding(10).frame(maxWidth: .infinity)
+                    .background(.regularMaterial)
+            }
+        }
+    }
+
+    private var empty: some View {
+        ZStack {
+            Atmosphere(theme: .dusk, ambient: false, elapsed: 0, complete: false, fullBleed: false)
+            VStack(spacing: 18) {
+                Image(systemName: "timer").font(.system(size: 58, weight: .light))
+                    .foregroundStyle(.mint)
+                Text("Ready, set…").font(.system(size: 38, weight: .heavy, design: .rounded))
+                HStack(spacing: 12) {
+                    ForEach([1, 5, 10, 20], id: \.self) { amount in
+                        Button(Local.minutes(amount)) { session.add(amount) }
+                            .buttonStyle(DesktopAction())
+                            .accessibilityIdentifier("desktop-quick-\(amount)")
+                    }
+                }
+                Button("Create a countdown") { session.editing = .new }
+                    .buttonStyle(DesktopAction(primary: true))
+            }
+            .padding(24)
+        }
+    }
+}
+
+private struct DesktopPlayer: View {
+    let timer: Countdown
+    let sequence: PhotoSlides
+    let photos: DesktopPhotos
+    let pause: () -> Void
+    let restart: () -> Void
+    let edit: () -> Void
+    let back: () -> Void
+    let export: () -> Void
+    let canExport: Bool
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        TimelineView(.periodic(from: timer.beganAt, by: 1)) { timeline in
+            let sample = timer.sample(at: timeline.date)
+            ZStack {
+                let animated = scenePhase == .active && timer.animatesLandscape && !timer.isPaused && !sample.done && !reducedMotion
+                if sequence.photos.isEmpty {
+                    MacBackdrop(timer: timer, sample: sample, motion: animated, reducedMotion: reducedMotion)
+                } else {
+                    Atmosphere(theme: timer.theme, ambient: false, elapsed: sample.elapsed, complete: sample.done, fullBleed: false)
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated)) { frame in
+                        let local = min(timer.dueAt, timer.pausedAt ?? frame.date).timeIntervalSince(timer.beganAt)
+                        DesktopSlides(sequence: sequence, photos: photos, seconds: local,
+                                      reduceMotion: reducedMotion || !timer.animatesLandscape)
+                    }
+                    LinearGradient(colors: [.black.opacity(0.4), .black.opacity(0.25), .black.opacity(0.63)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .accessibilityHidden(true)
+                }
+                VStack(spacing: 10) {
+                    HStack {
+                        Button("Timers", systemImage: "chevron.left", action: back)
+                            .buttonStyle(DesktopAction())
+                            .accessibilityIdentifier("desktop-back-to-timers")
+                        Text(timer.displayTitle)
+                            .font(.headline).lineLimit(2)
+                        Spacer()
+                        Button("Export", systemImage: "film", action: export)
+                            .buttonStyle(DesktopAction())
+                            .accessibilityLabel("Export Video")
+                            .accessibilityIdentifier("desktop-export-video")
+                            .disabled(!canExport)
+                        Button("Edit", systemImage: "slider.horizontal.3", action: edit)
+                            .buttonStyle(DesktopAction())
+                            .accessibilityIdentifier("desktop-edit-timer")
+                    }
+                    DesktopReadout(timer: timer, sample: sample)
+                    if timer.kind == .duration {
+                        HStack(spacing: 14) {
+                            if !sample.done {
+                                Button(timer.isPaused ? "Resume" : "Pause",
+                                       systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: pause)
+                                    .buttonStyle(DesktopAction(primary: true))
+                                    .accessibilityIdentifier("desktop-toggle-pause")
+                            }
+                            Button("Start Over", systemImage: "arrow.counterclockwise", action: restart)
+                                .buttonStyle(DesktopAction(primary: sample.done))
+                                .accessibilityIdentifier("desktop-reset-timer")
+                        }
+                    } else {
+                        Text(timer.targetLabel() + " · " + timer.targetClock())
+                            .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+                    }
+                    if timer.showsProgressBar {
+                        GeometryReader { space in
+                            Capsule().fill(.white.opacity(0.13))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(timer.theme.colors.1).frame(width: space.size.width * sample.elapsed)
+                                }
+                        }.frame(height: 4).accessibilityHidden(true)
+                    }
+                }.padding(22)
+            }
+        }
+    }
+}
+
+private struct DesktopReadout: View {
+    let timer: Countdown
+    let sample: TimerSample
+
+    var body: some View {
+        GeometryReader { space in
+            Group {
+                if timer.kind == .date {
+                    VStack(spacing: 7) {
+                        Text(sample.clock)
+                        Text(sample.spokenRemaining).font(.system(size: 20, weight: .semibold))
+                    }
+                } else {
+                    Text(sample.clock)
+                }
+            }
+            .font(.system(size: 110, weight: .black, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
+            .visualEffect { content, geometry in
+                let glyphs = geometry.size
+                let fit = CountdownReadoutFit.scale(requested: timer.textSize.scale, content: glyphs,
+                                                    available: .init(width: space.size.width * 0.92,
+                                                                     height: space.size.height * 0.83))
+                return content.scaleEffect(fit)
+            }
+            .frame(width: space.size.width, height: space.size.height)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .shadow(color: .black.opacity(0.65), radius: 9, y: 3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: sample.clock))
+        .accessibilityIdentifier("desktop-full-readout")
+    }
+}
+
+struct DesktopAction: ButtonStyle {
+    var primary = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.body, design: .rounded, weight: .bold))
+            .foregroundStyle(primary ? Color(red: 0.06, green: 0.15, blue: 0.13) : .white)
+            .padding(.horizontal, 15).padding(.vertical, 9)
+            .background(primary ? Color.mint : Color.white.opacity(0.12), in: .capsule)
+            .overlay(Capsule().strokeBorder(.white.opacity(0.13), lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}

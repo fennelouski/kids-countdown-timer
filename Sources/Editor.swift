@@ -11,35 +11,80 @@ struct EditorScreen: View {
         self.save = save
         if let editing {
             _kind = State(initialValue: editing.kind)
-            _title = State(initialValue: editing.title)
-            _minutes = State(initialValue: editing.minutes)
+            _event = State(initialValue: editing.eventPreset ?? .custom)
+            _title = State(initialValue: editing.automaticTitle == true ? "" : editing.displayTitle)
+            _randomLook = State(initialValue: editing.randomLook == true)
+            _durationSeconds = State(initialValue: editing.durationSeconds)
             _target = State(initialValue: editing.dueAt)
             _chosenTheme = State(initialValue: editing.theme)
-            _showProgressBar = State(initialValue: editing.showsProgressBar)
+            _textSize = State(initialValue: editing.textSize)
+            _showProgressBar = State(initialValue: editing.showProgressBarOverride ?? true)
+            _fuseMaterial = State(initialValue: editing.fuseMaterial)
+            _fuseSound = State(initialValue: editing.fuseSound == true)
             _landscapeMotion = State(initialValue: editing.animatesLandscape)
+            _webSlingLook = State(initialValue: editing.webSlingLook ?? .init())
+            _webSlingSeed = State(initialValue: editing.activeWebSlingSeed)
             _ride = State(initialValue: editing.rideLook)
         }
     }
 
     @State private var kind: Kind = .duration
     @State private var title = ""
-    @State private var minutes = 10
+    @State private var pendingSuggestion: TimerSuggestion?
+    @State private var suggestionStart = ContinuousClock.now
+    private let latency = SuggestionLatency(defaults: .standard)
+    @State private var requestText = ""
+    @FocusState private var requestFocused: Bool
+    // Restore manual choices if a partial match disappears while typing.
+    private struct Draft {
+        let kind: Kind
+        let title: String
+        let durationSeconds: Int
+        let event: EventPreset
+        let target: Date
+        let theme: Theme?
+        let random: Bool
+    }
+    @State private var beforeDescription: Draft?
+    @State private var durationSeconds = 600
     @State private var event = EventPreset.custom
     @State private var target = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
+    @State private var menu: TimerMenu?
+    @State private var randomLook = false
     @State private var chosenTheme: Theme?
     @State private var showingLooks = false
+    @State private var showingCategories = false
+    @State private var textSize: CountdownTextSize = .standard
+    @State private var showingSize = false
+    @State private var showingMaterials = false
     @State private var showProgressBar = true
+    @State private var fuseMaterial: FuseMaterial?
+    @State private var fuseSound = false
     @State private var landscapeMotion = true
+    @State private var webSlingLook = WebSlingLook()
+    @State private var webSlingSeed = UInt32.random(in: .min ... .max)
     @State private var showingRideChoices = false
     @FocusState private var saveFocused: Bool
-    @State private var ride = RideAppearance(seed: UInt64.random(in: .min ... .max))
+    @State private var ride = RideAppearance(seed: UInt64.random(in: .min ... .max), inversions: .couple)
     @FocusState private var nameFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var cleanTitle: String {
-        let custom = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(70))
-        return custom.isEmpty ? (kind == .duration ? "Quick countdown" : (event == .custom ? "My big day" : event.rawValue)) : custom
+    private var customName: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Saving an unrelated change must not rename an existing timer.
+        if title == editing?.displayTitle { return trimmed }
+        return String(TimerName.titleCase(trimmed).prefix(70))
     }
+    private var random: Bool { kind == .duration && randomLook }
+    private var category: LookCategory { random ? .random : .category(for: theme) }
+    private var lookName: String { random ? tr("Random") : theme == .coaster ? ride.layout.title : theme.title }
+    private var generatedName: String {
+        if kind == .duration { return "\(Local.duration(durationSeconds)) · \(lookName)" }
+        let name = event == .custom ? "" : "\(tr(event.rawValue)) · "
+        return "\(name)\(eventDate) · \(eventTime) · \(lookName)"
+    }
+    private var cleanTitle: String { customName.isEmpty ? generatedName : customName }
+
     private var eventCalendar: Calendar {
         var calendar = Calendar.current
         if let identifier = editing?.targetTimeZone, let zone = TimeZone(identifier: identifier) {
@@ -55,23 +100,24 @@ struct EditorScreen: View {
     }
     private var eventDate: String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "EEE, MMM d, yyyy"
+        formatter.setLocalizedDateFormatFromTemplate("EEEyMMMd")
         formatter.timeZone = eventCalendar.timeZone
         return formatter.string(from: target)
     }
-    private var suggested: Theme { Theme.suggest(for: cleanTitle, kind: kind) }
+    private var suggested: Theme { Theme.suggest(for: customName.isEmpty && kind == .date ? event.rawValue : customName, kind: kind) }
     private var theme: Theme { chosenTheme ?? suggested }
     private var valid: Bool { !cleanTitle.isEmpty && (kind == .duration || target > .now) }
 
     var body: some View {
         ZStack {
-            Atmosphere(theme: theme, ambient: false, elapsed: 0.23, complete: false)
+            Atmosphere(theme: kind == .date ? .dusk : theme, ambient: false, elapsed: 0.23, complete: false)
             HStack(alignment: .top, spacing: 56) {
                 VStack(alignment: .leading, spacing: 14) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
-                            Text(editing == nil ? "Create a countdown" : "Edit countdown")
+                            Text(editing == nil ? tr("Create a countdown") : tr("Edit countdown"))
                                 .font(.system(size: 55, weight: .black, design: .rounded))
+                            if editing == nil { quickEntry }
                             HStack {
                                 ForEach(Kind.allCases) { option in
                                     Button { kind = option } label: {
@@ -82,41 +128,89 @@ struct EditorScreen: View {
                                     .accessibilityIdentifier("kind-\(option.rawValue)")
                                 }
                             }.focusSection()
-                            TextField(kind == .date ? "What are we counting down to?" : "Name the timer", text: $title)
-                                .accessibilityIdentifier("timer-name").focused($nameFocused)
                             if kind == .duration { durationControls } else { dateControls }
                             Button {
-                                showingLooks = true
+                                showingCategories = true
                             } label: {
-                                Label("Choose a look", systemImage: "paintpalette")
-                            }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-theme")
-                            if theme == .coaster { rideControls }
+                                Label(tr("Background") + " · \(category.title(for: kind))", systemImage: "square.grid.2x2")
+                            }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-category")
+                            if category == .coasters { rideControls }
+                            else if category != .random && category != .webSling {
+                                Button { showingLooks = true } label: {
+                                    Label(tr("Theme") + " · \(theme.title)", systemImage: theme.icon)
+                                }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-theme")
+                            }
+                            if !random && theme == .webSling { webSlingOptions }
+                            if kind == .duration && (category == .trails || random) { fuseMaterialButton }
+                            Button { showingSize = true } label: {
+                                Label(tr("Countdown size") + " · " + textSize.label, systemImage: "textformat.size")
+                            }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-text-size")
+                            // tvOS paints a white focus plate even for the plain field.
+                            // Keep keyboard and accessibility native, with a separate display face.
+                            TextField(generatedName, text: $title)
+                                .textFieldStyle(.plain)
+                                .frame(height: 64)
+                                .clipShape(Capsule())
+                                .overlay {
+                                    HStack(spacing: 15) {
+                                        Image(systemName: "pencil").foregroundStyle(.mint)
+                                        Text(cleanTitle)
+                                            .foregroundStyle(customName.isEmpty ? .white.opacity(0.73) : .white)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 0)
+                                    }
+                                    .font(.system(size: 26, weight: .medium))
+                                    .padding(.horizontal, 23).frame(height: 64)
+                                    .background(Color(red: 0.12, green: 0.15, blue: 0.23), in: Capsule())
+                                    .overlay { Capsule().strokeBorder(nameFocused ? .white : .white.opacity(0.16), lineWidth: nameFocused ? 3 : 1) }
+                                    .accessibilityHidden(true).allowsHitTesting(false)
+                                }
+                                .focusEffectDisabled()
+                                .accessibilityIdentifier("timer-name").focused($nameFocused)
+                                .accessibilityLabel(tr("Timer name"))
+                            Text(tr("Clear the name to use the automatic title."))
+                                .font(.system(size: 20)).foregroundStyle(.secondary)
                         }.padding(10)
                     }
                     HStack(spacing: 20) {
-                        Button("Back", action: dismiss).buttonStyle(SoftButtonStyle())
+                        Button(tr("Back"), action: dismiss).buttonStyle(SoftButtonStyle())
                             .accessibilityIdentifier("timer-editor-back")
                         Button(action: finish) {
-                            Text(editing == nil ? "Save and start" : "Save changes")
+                            Text(editing == nil ? tr("Save and start") : tr("Save changes"))
                                 .frame(maxWidth: .infinity)
                         }.buttonStyle(SoftButtonStyle(active: true))
                             .accessibilityIdentifier("timer-save").disabled(!valid).focused($saveFocused)
                     }.padding(.horizontal, 10).focusSection()
                 }
                 VStack(alignment: .leading, spacing: 17) {
-                    Text("THE BACKGROUND").font(.system(size: 18, weight: .heavy)).tracking(4).foregroundStyle(.mint)
+                    Text(cleanTitle)
+                        .font(.system(size: 31, weight: .heavy, design: .rounded))
+                        .lineLimit(3).minimumScaleFactor(0.7)
+                        .accessibilityIdentifier("timer-title-preview")
+                    Text(tr("Background").localizedUppercase).font(.system(size: 18, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.mint)
                     ZStack {
-                        if theme == .coaster {
-                            if !showingRideChoices && !showingLooks { RidePreview(ride: ride) }
+                        if showingSize || showingCategories || showingMaterials || showingLooks { Color.clear }
+                        else if random {
+                            Image(systemName: "shuffle").font(.system(size: 72, weight: .bold)).foregroundStyle(.mint)
+                        } else if theme == .webSling {
+                            WebSlingAutoplayView(seed: webSlingSeed, look: webSlingLook, animate: false,
+                                                 buildSeconds: kind == .duration ? Double(durationSeconds) : nil)
+                                .id(durationSeconds)
+                                .id(webSlingLook)
+                        } else if theme.isCastle && (theme == .goodnight || landscapeMotion) {
+                            BedtimeScene(progress: 0.18, seconds: 29)
+                        } else if theme == .coaster {
+                            if !showingRideChoices { RidePreview(ride: ride) }
                         } else if let plate = theme.behindClockPlate {
-                            BehindClockBackdrop(plate: plate, animate: landscapeMotion && !reduceMotion && !showingLooks)
+                            BehindClockBackdrop(plate: plate, animate: landscapeMotion && !reduceMotion)
                                 .accessibilityHidden(true)
+                        } else if kind == .date, let style = theme.calendarArt {
+                            CalendarScene(style: style, animate: false)
                         } else if let fuse = FuseStyle(theme: theme) {
-                            Color(red: 0.06, green: 0.08, blue: 0.13)
-                            Image(fuse.artworkName)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(maxHeight: 174)
+                            let seed = editing?.fuseRun ?? 172
+                            FuseWorld(style: fuse, progress: 0, animate: false, completeAge: nil,
+                                      calm: reduceMotion, span: Double(durationSeconds), seed: seed,
+                                      material: fuseMaterial ?? .shuffled(seed: seed))
                                 .accessibilityHidden(true)
                         } else {
                             Atmosphere(theme: theme, ambient: false, elapsed: 0.23, complete: false, fullBleed: false)
@@ -126,24 +220,33 @@ struct EditorScreen: View {
                         }
                     }
                     .frame(height: 192).clipShape(.rect(cornerRadius: 26))
-                    Text(theme == .coaster ? ride.layout.title : theme.title).font(.system(size: 35, weight: .heavy, design: .rounded))
-                    Text(theme == .coaster ? "\(ride.scenery.title) · \(ride.paint.title)"
-                         : theme.behindClockPlate != nil ? "A living landscape from Behind The Clock."
-                         : chosenTheme == nil ? "Suggested from the timer name. Change it anytime before saving." : "You picked this look.")
+                    Text(lookName).font(.system(size: 35, weight: .heavy, design: .rounded))
+                    Text(random ? tr("A different background on each new run.") : theme == .coaster ? "\(ride.backdrop.title) · \(ride.paint.title)"
+                         : theme.behindClockPlate != nil ? tr("Scenery")
+                         : chosenTheme == nil ? tr("Choose a theme for your countdown.") : theme.title)
                         .font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
-                    if theme.behindClockPlate != nil {
-                        Toggle("Animate landscape", isOn: $landscapeMotion)
+                    if category == .landscapes || theme == .webSling {
+                        Toggle(tr("Animate landscape"), isOn: $landscapeMotion)
                             .font(.system(size: 23, weight: .semibold))
                             .accessibilityIdentifier("timer-landscape-motion")
                         if reduceMotion && landscapeMotion {
-                            Text("Reduce Motion keeps the landscape still.")
+                            Text(tr("Reduce Motion keeps the landscape still."))
                                 .font(.system(size: 21, weight: .medium))
                         }
                     }
-                    Toggle("Show progress bar", isOn: $showProgressBar)
-                        .font(.system(size: 23, weight: .semibold))
-                        .accessibilityIdentifier("timer-show-progress")
+                    if kind == .duration && (category == .trails || random) {
+                        Toggle(tr("Fuse sound"), isOn: $fuseSound)
+                            .font(.system(size: 23, weight: .semibold))
+                            .accessibilityIdentifier("timer-fuse-sound")
+                        Text(tr("Each new fuse picks a sizzle at random."))
+                            .font(.system(size: 20)).foregroundStyle(.secondary)
+                    }
+                    if kind == .duration {
+                        Toggle(tr("Show progress bar"), isOn: $showProgressBar)
+                            .font(.system(size: 23, weight: .semibold))
+                            .accessibilityIdentifier("timer-show-progress")
+                    }
                 }
                 .frame(width: 414, alignment: .leading)
                 .padding(29)
@@ -152,6 +255,28 @@ struct EditorScreen: View {
             }
             .padding(.horizontal, 65).padding(.vertical, 46)
             .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89))
+            .disabled(pendingSuggestion != nil)
+            if pendingSuggestion != nil {
+                Color.black.opacity(0.78).ignoresSafeArea()
+                VStack(spacing: 32) {
+                    ProgressView().controlSize(.large)
+                    Text(tr("Create a countdown")).font(.title.bold())
+                    Button(tr("Cancel")) { finishSuggestion(nil, cancelled: true) }
+                        .buttonStyle(SoftButtonStyle())
+                }.accessibilityIdentifier("timer-suggestion-loading")
+            }
+        }
+        .task(id: pendingSuggestion) {
+            guard let query = pendingSuggestion else { return }
+            let result = await query.resolve()
+            guard !Task.isCancelled, pendingSuggestion == query else { return }
+            finishSuggestion(result)
+        }
+        .task(id: pendingSuggestion) {
+            guard pendingSuggestion != nil else { return }
+            do { try await Task.sleep(until: suggestionStart.advanced(by: .milliseconds(9500)), clock: .continuous) }
+            catch { return }
+            finishSuggestion(nil)
         }
         .fullScreenCover(isPresented: $showingRideChoices, onDismiss: {
             saveFocused = valid
@@ -159,23 +284,156 @@ struct EditorScreen: View {
             RideOptionsScreen(ride: $ride) { showingRideChoices = false }
                 .onExitCommand { showingRideChoices = false }
         }
+        .fullScreenCover(isPresented: $showingSize) {
+            CountdownSizePicker(timer: previewTimer) { choice in
+                if let choice { textSize = choice }
+                showingSize = false
+            }
+        }
+        .fullScreenCover(isPresented: $showingMaterials) {
+            FuseMaterialPicker(selected: fuseMaterial, theme: random ? .fuseDragon : theme) { value in
+                fuseMaterial = value
+                showingMaterials = false
+            } cancel: {
+                showingMaterials = false
+            }
+        }
+        .fullScreenCover(isPresented: $showingCategories) {
+            BackgroundPicker(kind: kind, selected: category) { option in
+                chosenTheme = category == option ? theme : option.first
+                randomLook = option == .random
+                showingCategories = false
+            } cancel: {
+                showingCategories = false
+            }
+        }
         .fullScreenCover(isPresented: $showingLooks) {
-            SceneLookPicker(chosen: chosenTheme) { next in
+            SceneLookPicker(category: category, kind: kind, chosen: theme, material: fuseMaterial) { next in
                 chosenTheme = next
                 showingLooks = false
             } onCancel: {
                 showingLooks = false
             }
         }
-        .onExitCommand(perform: dismiss)
+        .onExitCommand {
+            if pendingSuggestion != nil { finishSuggestion(nil, cancelled: true) }
+            else if menu == nil { dismiss() }
+        }
+        .toggleStyle(TimerToggleStyle())
+        .timerMenu($menu)
+    }
+
+    private func previewDescription(_ phrase: String) {
+        if let prior = beforeDescription {
+            kind = prior.kind
+            title = prior.title
+            durationSeconds = prior.durationSeconds
+            event = prior.event
+            target = prior.target
+            chosenTheme = prior.theme
+            randomLook = prior.random
+        }
+        guard !phrase.isEmpty else { beforeDescription = nil; return }
+        if beforeDescription == nil {
+            beforeDescription = Draft(kind: kind, title: title, durationSeconds: durationSeconds, event: event,
+                                      target: target, theme: chosenTheme, random: randomLook)
+        }
+        if let request = EventRequest(phrase, calendar: eventCalendar) {
+            kind = .date
+            event = request.preset
+            target = request.target
+            title = request.name
+            chosenTheme = nil
+            randomLook = false
+        } else if let request = TimerRequest(phrase) {
+            kind = .duration
+            durationSeconds = request.minutes * 60
+            title = request.name
+            chosenTheme = nil
+            randomLook = request.random
+        }
+    }
+
+    private func submitDescription() {
+        guard pendingSuggestion == nil, !requestText.isEmpty else { return }
+        let phrase = requestText
+        beforeDescription = nil
+        requestText = ""
+        if EventRequest(phrase, calendar: eventCalendar) != nil { return }
+        guard let request = TimerRequest(phrase) else {
+            // Free text can name a manually configured timer.
+            if customName.isEmpty { title = phrase.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return
+        }
+        let words = Set(request.name.lowercased().split { !$0.isLetter }.map(String.init))
+        if let size = TimerSuggestion.requestedSize(words) { textSize = size }
+        guard let query = TimerSuggestion(request, currentSize: textSize), !latency.shouldSkip(at: .now) else {
+            saveFocused = true
+            return
+        }
+        suggestionStart = .now
+        pendingSuggestion = query
+    }
+
+    private func finishSuggestion(_ result: Theme?, cancelled: Bool = false) {
+        guard pendingSuggestion != nil else { return }
+        let elapsed = suggestionStart.duration(to: .now)
+        if !cancelled {
+            latency.record(seconds: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18, at: .now)
+            if let result, elapsed < .milliseconds(9500) { chosenTheme = result }
+        }
+        pendingSuggestion = nil
+        saveFocused = true
+    }
+
+    private var quickEntry: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField(tr("Describe a timer"), text: $requestText)
+                .textFieldStyle(.plain)
+                .frame(height: 64)
+                .clipShape(Capsule())
+                .overlay {
+                    HStack(spacing: 14) {
+                        Image(systemName: "mic.fill").foregroundStyle(.mint)
+                        Text(requestText.isEmpty ? Local.minutes(18, full: true) + " · " + tr("Bedtime") : requestText)
+                            .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.system(size: 25, weight: .semibold))
+                    .padding(.horizontal, 23).frame(height: 64)
+                    .background(Color(red: 0.12, green: 0.15, blue: 0.23), in: Capsule())
+                    .overlay { Capsule().strokeBorder(requestFocused ? .white : .white.opacity(0.16), lineWidth: requestFocused ? 3 : 1) }
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                }
+                .focusEffectDisabled()
+                .focused($requestFocused)
+                .accessibilityIdentifier("timer-description")
+                .accessibilityLabel(tr("Describe a timer"))
+                .accessibilityHint(tr("Open the keyboard to dictate with the remote or type a description."))
+                .onChange(of: requestText) { _, phrase in previewDescription(phrase) }
+                .onSubmit { submitDescription() }
+                .onChange(of: requestFocused) { _, focused in
+                    if !focused { submitDescription() }
+                }
+            if !requestText.isEmpty && TimerRequest(requestText) == nil && EventRequest(requestText, calendar: eventCalendar) == nil {
+                HStack {
+                    Text(tr("Date") + " · " + Local.minutes(1, full: true) + " – " + Local.minutes(Countdown.maximumMinutes, full: true))
+                        .font(.system(size: 21)).foregroundStyle(.yellow)
+                    Button(tr("Clear")) { requestText = "" }.buttonStyle(SoftButtonStyle())
+                }
+            } else {
+                Text(tr("Open the keyboard to dictate with the remote or type a description."))
+                    .font(.system(size: 20)).foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var rideControls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button("Track, setting & paint", systemImage: "paintpalette") { showingRideChoices = true }
+            Button([tr("Track"), tr("Speed") + " " + ride.speed.label, tr("Inversions"), tr("Scenery"), tr("Texture")].joined(separator: " · "), systemImage: "paintpalette") { showingRideChoices = true }
                 .buttonStyle(SoftButtonStyle())
                 .accessibilityIdentifier("ride-settings")
-            Text("\(ride.layout.title) · \(ride.scenery.title) · \(ride.paint.title)")
+            Text("\(ride.layout.title) · \(ride.backdrop.title) · \(ride.paint.title)")
                 .font(.system(size: 22)).foregroundStyle(.white.opacity(0.75))
                 .accessibilityIdentifier("ride-settings-summary")
         }
@@ -183,59 +441,66 @@ struct EditorScreen: View {
 
     private var durationControls: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(minutes) minutes").font(.system(size: 48, weight: .black, design: .rounded))
+            Text(Local.duration(durationSeconds, full: true)).font(.system(size: 48, weight: .black, design: .rounded))
                 .monospacedDigit().accessibilityIdentifier("duration-value")
             HStack(spacing: 14) {
+                Button(Local.duration(30)) { durationSeconds = 30 }
+                    .buttonStyle(SoftButtonStyle(active: durationSeconds == 30))
+                    .accessibilityLabel(Local.duration(30, full: true))
+                    .accessibilityIdentifier("seconds-30")
                 ForEach([1, 5, 10, 15, 20, 30], id: \.self) { amount in
-                    Button("\(amount)") { minutes = amount }
-                        .buttonStyle(SoftButtonStyle(active: minutes == amount))
-                        .accessibilityLabel("\(amount) minutes")
+                    Button("\(amount)") { durationSeconds = amount * 60 }
+                        .buttonStyle(SoftButtonStyle(active: durationSeconds == amount * 60))
+                        .accessibilityLabel(Local.minutes(amount, full: true))
                         .accessibilityIdentifier("minutes-\(amount)")
                 }
             }.focusSection()
             HStack(spacing: 14) {
-                adjust("−1 min", label: "Subtract one minute", id: "minus-one", disabled: minutes <= 1) { minutes = max(1, minutes - 1) }
-                adjust("+1 min", label: "Add one minute", id: "plus-one", disabled: minutes >= 1_440) { minutes = min(1_440, minutes + 1) }
-                adjust("+10 min", label: "Add ten minutes", id: "plus-ten", disabled: minutes >= 1_440) { minutes = min(1_440, minutes + 10) }
+                adjust("−" + Local.minutes(1), label: "−" + Local.unit(1, .minute), id: "minus-one", disabled: durationSeconds < 90) { durationSeconds -= 60 }
+                adjust("+" + Local.minutes(1), label: "+" + Local.unit(1, .minute), id: "plus-one", disabled: durationSeconds >= Countdown.maximumMinutes * 60) { durationSeconds = min(Countdown.maximumMinutes * 60, durationSeconds + 60) }
+                adjust("+" + Local.minutes(10), label: "+" + Local.unit(10, .minute), id: "plus-ten", disabled: durationSeconds >= Countdown.maximumMinutes * 60) { durationSeconds = min(Countdown.maximumMinutes * 60, durationSeconds + 600) }
             }.focusSection()
         }
     }
 
     private var dateControls: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Menu {
-                ForEach(EventPreset.allCases) { value in Button(value.rawValue) { choose(value) } }
-            } label: { Label(event.rawValue, systemImage: "calendar") }
-                .accessibilityIdentifier("timer-event")
+            Button {
+                menu = TimerMenu(title: tr("Event"), choices: EventPreset.allCases.map { tr($0.rawValue) }) {
+                    choose(EventPreset.allCases[$0])
+                }
+            } label: { Label(tr(event.rawValue), systemImage: "calendar") }
+                .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-event")
             Text(eventDate)
                 .font(.system(size: 36, weight: .black, design: .rounded)).accessibilityIdentifier("event-date")
             HStack(spacing: 13) {
-                Menu("Earlier") {
-                    Button("−1 day") { changeDate(.day, -1) }
-                    Button("−1 week") { changeDate(.day, -7) }
-                    Button("−1 month") { changeDate(.month, -1) }
-                    Button("−1 year") { changeDate(.year, -1) }
-                }.accessibilityIdentifier("date-earlier")
-                adjust("+1 day", label: "Add one day", id: "date-day", disabled: false) { changeDate(.day, 1) }
-                adjust("+1 week", label: "Add one week", id: "date-week", disabled: false) { changeDate(.day, 7) }
-                Menu("Later") {
-                    Button("+1 month") { changeDate(.month, 1) }
-                    Button("+1 year") { changeDate(.year, 1) }
-                }.accessibilityIdentifier("date-later")
+                Button(tr("Earlier")) {
+                    let units: [Calendar.Component] = [.day, .weekOfYear, .month, .year]
+                    menu = TimerMenu(title: tr("Earlier"), choices: ["−" + Local.unit(1, .day), "−" + Local.unit(1, .weekOfMonth), "−" + Local.unit(1, .month), "−" + Local.unit(1, .year)]) {
+                        changeDate(units[$0], -1)
+                    }
+                }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("date-earlier")
+                adjust("+" + Local.unit(1, .day), label: "+" + Local.unit(1, .day), id: "date-day", disabled: false) { changeDate(.day, 1) }
+                adjust("+" + Local.unit(1, .weekOfMonth), label: "+" + Local.unit(1, .weekOfMonth), id: "date-week", disabled: false) { changeDate(.day, 7) }
+                Button(tr("Later")) {
+                    menu = TimerMenu(title: tr("Later"), choices: ["+" + Local.unit(1, .month), "+" + Local.unit(1, .year)]) {
+                        changeDate($0 == 0 ? .month : .year, 1)
+                    }
+                }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("date-later")
             }.focusSection()
             HStack(spacing: 15) {
-                Menu {
-                    ForEach(0..<24, id: \.self) { hour in
-                        Button(String(format: "%02d", hour)) { setHour(hour) }
-                    }
+                Button {
+                    let hours = (0..<24).map { Local.digits($0, 2) }
+                    menu = TimerMenu(title: tr("Hour"), choices: hours, initial: eventCalendar.component(.hour, from: target), choose: setHour)
                 } label: { Label(eventTime, systemImage: "clock") }
+                    .buttonStyle(SoftButtonStyle())
                     .accessibilityLabel(Text(verbatim: eventTime))
                 .accessibilityIdentifier("date-hour")
-                adjust("−1 min", label: "Earlier by one minute", id: "date-minute-minus", disabled: false) { changeDate(.minute, -1) }
-                adjust("+1 min", label: "Later by one minute", id: "date-minute-plus", disabled: false) { changeDate(.minute, 1) }
-                adjust("+15 min", label: "Later by fifteen minutes", id: "date-minute-fifteen", disabled: false) { changeDate(.minute, 15) }
+                adjust("−" + Local.minutes(1), label: "−" + Local.unit(1, .minute), id: "date-minute-minus", disabled: false) { changeDate(.minute, -1) }
+                adjust("+" + Local.minutes(1), label: "+" + Local.unit(1, .minute), id: "date-minute-plus", disabled: false) { changeDate(.minute, 1) }
+                adjust("+" + Local.minutes(15), label: "+" + Local.minutes(15, full: true), id: "date-minute-fifteen", disabled: false) { changeDate(.minute, 15) }
             }.focusSection()
-            Text(eventCalendar.timeZone.identifier.replacingOccurrences(of: "_", with: " "))
+            Text(eventCalendar.timeZone.localizedName(for: .generic, locale: .current) ?? eventCalendar.timeZone.identifier.replacingOccurrences(of: "_", with: " "))
                 .font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.72))
         }
     }
@@ -250,12 +515,13 @@ struct EditorScreen: View {
         event = preset
         target = preset.date(after: .now, calendar: eventCalendar)
         target = eventCalendar.startOfDay(for: target)
-        if preset != .custom { title = preset.rawValue }
+
     }
 
     private func changeDate(_ component: Calendar.Component, _ offset: Int) {
         guard let next = eventCalendar.date(byAdding: component, value: offset, to: target), next > .now else { return }
         target = next
+        if component != .minute { event = .custom }
     }
 
     private func setHour(_ hour: Int) {
@@ -265,25 +531,90 @@ struct EditorScreen: View {
         target = next
     }
 
+    private var previewTimer: Countdown {
+        let now = Date()
+        var timer = Countdown(title: cleanTitle, theme: random ? .clockBalloonValley : theme,
+                              kind: kind, minutes: durationSeconds / 60, extraSeconds: durationSeconds % 60, beganAt: now,
+                              dueAt: kind == .date ? target : now.addingTimeInterval(Double(durationSeconds)),
+                              ride: theme == .coaster ? ride : nil)
+        timer.textSizeOverride = textSize
+        timer.fuseSeed = editing?.fuseRun ?? 172
+        timer.fuseMaterial = fuseMaterial
+        timer.webSlingLook = theme == .webSling ? webSlingLook : nil
+        timer.webSlingSeed = theme == .webSling ? webSlingSeed : nil
+        return timer
+    }
+
+    private var webSlingOptions: some View {
+        HStack(spacing: 12) {
+            Button {
+                let values = WebSlingLook.World.allCases
+                menu = TimerMenu(title: tr("World"), choices: values.map(\.title), initial: values.firstIndex(of: webSlingLook.world) ?? 0) {
+                    webSlingLook.world = values[$0]
+                }
+            } label: {
+                Text(tr("World") + " · " + webSlingLook.world.title)
+            }
+            .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("websling-world")
+            Button {
+                let values = WebSlingLook.Activity.allCases
+                menu = TimerMenu(title: tr("Activity"), choices: values.map(\.title), initial: values.firstIndex(of: webSlingLook.activity) ?? 0) {
+                    webSlingLook.activity = values[$0]
+                }
+            } label: {
+                Text(tr("Activity") + " · " + webSlingLook.activity.title)
+            }
+            .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("websling-activity")
+        }
+    }
+
+    private var fuseMaterialButton: some View {
+        Button {
+            showingMaterials = true
+        } label: {
+            Label(tr("Fuse type") + " · \(fuseMaterial?.title ?? tr("Random"))", systemImage: "sparkles")
+        }
+        .buttonStyle(SoftButtonStyle())
+        .accessibilityIdentifier("timer-fuse-material")
+    }
+
     private func finish() {
         guard valid else { return }
         let now = Date.now
         let motion: Bool? = landscapeMotion ? nil : false
+        func store(_ value: Countdown) {
+            var item = value
+            item.textSizeOverride = textSize == .standard ? nil : textSize
+            item.webSlingLook = item.theme == .webSling && !random ? webSlingLook : nil
+            item.webSlingSeed = item.theme == .webSling && !random ? webSlingSeed : nil
+            item.fuseMaterial = fuseMaterial
+            item.fuseSound = fuseSound ? true : nil
+            if editing?.kind == kind && (kind == .date || editing?.durationSeconds == durationSeconds) {
+                item.fuseSeed = editing?.fuseSeed
+            } else if editing != nil && FuseStyle(theme: item.theme) != nil {
+                item.fuseSeed = UInt32.random(in: .min ... .max)
+            }
+            item.automaticTitle = customName.isEmpty
+            item.eventPreset = kind == .date && event != .custom ? event : nil
+            item.randomLook = random ? true : nil
+            if random && editing?.randomLook != true { item.ready = true }
+            save(item)
+        }
         if kind == .duration {
-            if var copy = editing, copy.kind == kind, copy.minutes == minutes {
+            if var copy = editing, copy.kind == kind, copy.durationSeconds == durationSeconds {
                 copy.title = cleanTitle
                 copy.theme = theme
                 copy.showProgressBarOverride = showProgressBar
                 copy.landscapeMotionOverride = motion
                 if theme == .coaster { copy.ride = ride }
-                save(copy)
+                store(copy)
             } else {
-                save(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: kind,
-                           minutes: minutes, beganAt: now, dueAt: now.addingTimeInterval(Double(minutes) * 60),
+                store(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: kind,
+                           minutes: durationSeconds / 60, extraSeconds: durationSeconds % 60, beganAt: now, dueAt: now.addingTimeInterval(Double(durationSeconds)),
                            ride: theme == .coaster ? ride : editing?.ride, showProgressBar: showProgressBar, landscapeMotion: motion))
             }
         } else {
-            save(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: .date,
+            store(.init(id: editing?.id ?? UUID(), title: cleanTitle, theme: theme, kind: .date,
                        minutes: 1, beganAt: editing?.beganAt ?? now, dueAt: target,
                        targetTimeZone: eventCalendar.timeZone.identifier,
                        ride: theme == .coaster ? ride : editing?.ride, showProgressBar: showProgressBar, landscapeMotion: motion))
@@ -309,76 +640,116 @@ private struct RideOptionsScreen: View {
     let close: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
-            Text("Make it your ride").font(.system(size: 58, weight: .black, design: .rounded))
-            Text("Choose a track. Change the scenery or rail color on each run.")
-                .font(.title3).foregroundStyle(.white.opacity(0.77))
-            HStack(alignment: .top, spacing: 35) {
-                VStack(spacing: 14) {
-                    column("Track", key: "layout", options: RideLayout.allCases, title: \.title, selection: $ride.layout)
-                    RidePreview(ride: ride)
-                        .frame(height: 136)
-                        .clipShape(.rect(cornerRadius: 20))
-                }
-                column("Scenery", key: "scenery", options: RideScenery.allCases, title: \.title, selection: $ride.scenery,
-                       shuffle: $ride.shuffleScenery, swatch: { $0.rails })
-                column("Rail paint", key: "paint", options: RidePaint.allCases, title: \.title, selection: $ride.paint,
-                       shuffle: $ride.shufflePaint, swatch: { $0.tint ?? ride.scenery.rails })
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 26) {
-                Button("Remix scenery", systemImage: "shuffle") { ride = ride.rerolled() }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 20) {
+                Text(tr("Make it your ride")).font(.system(size: 46, weight: .heavy, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Spacer()
+                Button(tr("Remix scenery"), systemImage: "shuffle") { ride = ride.rerolled() }
                     .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("ride-remix")
-                Button(action: close) { Text("Done").frame(maxWidth: .infinity) }
+                Button(tr("Done"), action: close)
                     .buttonStyle(SoftButtonStyle(active: true)).accessibilityIdentifier("ride-settings-done")
             }.focusSection()
+            row(tr("Track"), key: "layout", options: RideLayout.allCases, title: \.title, selection: $ride.layout)
+            HStack(spacing: 16) {
+                Text(tr("Speed"))
+                    .font(.system(size: 27, weight: .heavy, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.mint)
+                    .frame(width: 247, alignment: .leading)
+                ForEach(RideSpeed.allCases, id: \.self) { choice in
+                    let selected = ride.speed == choice
+                    Button { ride.speed = choice } label: {
+                        HStack {
+                            if selected { Image(systemName: "checkmark") }
+                            Text(choice.label)
+                        }.frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SoftButtonStyle(active: selected))
+                    .accessibilityLabel(tr("Speed") + " · " + choice.label)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("ride-speed-\(choice.rawValue)")
+                }
+            }.focusSection()
+            HStack(spacing: 16) {
+                Text(tr("Inversions"))
+                    .font(.system(size: 27, weight: .heavy, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.mint)
+                    .frame(width: 247, alignment: .leading)
+                ForEach(RideInversions.allCases, id: \.self) { choice in
+                    let selected = ride.inversions == choice
+                    let label = choice == .off ? tr("Off") : Local.digits(choice.rawValue)
+                    Button { ride.inversions = choice } label: {
+                        HStack(spacing: 12) {
+                            if selected { Image(systemName: "checkmark.circle.fill") }
+                            Text(label)
+                            if choice != .off {
+                                HStack(spacing: 2) {
+                                    ForEach(0..<choice.rawValue, id: \.self) { _ in
+                                        Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold))
+                                    }
+                                }
+                            }
+                        }.frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SoftButtonStyle(active: selected))
+                    .accessibilityLabel(tr("Inversions") + " · " + label)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("ride-inversions-\(choice.rawValue)")
+                }
+            }.focusSection()
+            row(tr("Scenery"), key: "scenery", options: RideBackdrop.choices, title: \.title,
+                selection: $ride.backdrop, shuffle: $ride.shuffleScenery)
+            row(tr("Rail paint"), key: "paint", options: RidePaint.allCases, title: \.title,
+                selection: $ride.paint, shuffle: $ride.shufflePaint, swatch: { $0.tint ?? ride.scenery.rails })
+            row(tr("Texture"), key: "texture", options: RideTexture.allCases, title: \.title, selection: $ride.texture)
         }
-        .padding(.horizontal, 84).padding(.vertical, 58)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(red: 0.03, green: 0.09, blue: 0.15).ignoresSafeArea())
+        .padding(22)
+        .background(Color(red: 0.03, green: 0.07, blue: 0.14).ignoresSafeArea())
     }
 
-    private func column<Choice: RawRepresentable & Hashable>(
+    private func row<Choice: RawRepresentable & Hashable>(
         _ heading: String, key: String, options: [Choice], title: KeyPath<Choice, String>,
         selection: Binding<Choice>, shuffle: Binding<Bool?>? = nil,
         swatch: ((Choice) -> V4)? = nil
     ) -> some View where Choice.RawValue == String {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(heading).font(.system(size: 25, weight: .heavy)).foregroundStyle(.mint)
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(heading).font(.system(size: 27, weight: .heavy, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(.mint)
+                if key == "layout" {
+                    RidePreview(ride: ride)
+                        .frame(height: 122)
+                        .clipShape(.rect(cornerRadius: 20))
+                }
+                if let shuffle {
+                    let active = shuffle.wrappedValue == true
+                    Button { shuffle.wrappedValue = active ? nil : true } label: {
+                        Label(tr("Change each run"), systemImage: active ? "checkmark.circle.fill" : "shuffle")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(SoftButtonStyle(active: active))
+                    .accessibilityLabel(heading + " · " + tr("Change each run"))
+                    .accessibilityValue(active ? tr("On") : tr("Off"))
+                    .accessibilityIdentifier("ride-\(key)-shuffle")
+                }
+            }.frame(width: 247, alignment: .leading)
             ForEach(options, id: \.self) { option in
+                let selected = selection.wrappedValue == option
+                let name = "ride-\(key)-\(option.rawValue)"
+                let tint = (swatch?(option)).map { Color(red: Double($0.x), green: Double($0.y), blue: Double($0.z)) }
                 Button {
                     selection.wrappedValue = option
                     shuffle?.wrappedValue = nil
                 } label: {
-                    HStack {
-                        if let tint = swatch?(option) {
-                            Circle()
-                                .fill(Color(red: Double(tint.x), green: Double(tint.y), blue: Double(tint.z)))
-                                .frame(width: 26, height: 26)
-                                .overlay(Circle().stroke(.black.opacity(0.45), lineWidth: 2))
-                                .accessibilityHidden(true)
-                        }
-                        Text(option[keyPath: title]).frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    VisualCard(title: option[keyPath: title], examples: [.asset(name+"-0"), .asset(name+"-1")],
+                               selected: selected, size: 24, swatch: tint)
                 }
-                .buttonStyle(SoftButtonStyle(active: selection.wrappedValue == option))
-                .accessibilityAddTraits(selection.wrappedValue == option ? .isSelected : [])
+                .buttonStyle(CardStyle())
+                .accessibilityLabel(option[keyPath: title])
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("ride-\(key)-option-\(option.rawValue)")
             }
-            if let shuffle {
-                let active = shuffle.wrappedValue == true
-                Button {
-                    shuffle.wrappedValue = active ? nil : true
-                } label: {
-                    Label("Change each run", systemImage: active ? "checkmark.circle.fill" : "shuffle")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(SoftButtonStyle(active: active))
-                .accessibilityLabel("\(heading): Change each run")
-                .accessibilityValue(active ? "On" : "Off")
-                .accessibilityIdentifier("ride-\(key)-shuffle")
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).focusSection()
+        }.focusSection()
     }
 }
 
@@ -392,7 +763,6 @@ struct SoftButtonStyle: ButtonStyle {
 }
 
 private struct SoftButtonSurface<Content: View>: View {
-    @Environment(\.isFocused) private var focused
     var content: Content
     var active: Bool
     var enabled: Bool
@@ -400,12 +770,27 @@ private struct SoftButtonSurface<Content: View>: View {
 
     var body: some View {
         content.font(.system(size: 26, weight: .bold, design: .rounded))
-            .lineLimit(1)
-            .foregroundStyle((focused || active) ? Color(red: 0.02, green: 0.13, blue: 0.14) : .white)
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .foregroundStyle(active ? Color.mint : .white)
             .padding(.horizontal, 22).frame(minHeight: 61)
-            .background(focused || active ? Color.mint : .white.opacity(0.12), in: Capsule())
-            .overlay { Capsule().strokeBorder(focused ? .white : .white.opacity(0.16), lineWidth: focused ? 3 : 1) }
+            .background(active ? Color.mint.opacity(0.15) : .white.opacity(0.1), in: Capsule())
+            .overlay { TimerOutline(shape: Capsule()) }
             .opacity(enabled ? (pressed ? 0.72 : 1) : 0.41)
+    }
+}
+
+// SwiftUI can keep the outgoing player alive during a transition to another
+// timer. Its disappearance must not release the incoming player's idle lock.
+@MainActor
+private enum PlaybackIdleTimer {
+    private static var players: Set<UUID> = []
+
+    static func update(_ player: UUID, running: Bool) {
+        let wasEmpty = players.isEmpty
+        if running { players.insert(player) } else { players.remove(player) }
+        if players.isEmpty != wasEmpty {
+            UIApplication.shared.isIdleTimerDisabled = !players.isEmpty
+        }
     }
 }
 
@@ -414,86 +799,108 @@ struct FullTimer: View {
     let close: () -> Void
     let restart: () -> Void
     let togglePause: () -> Void
-    let remove: () -> Void
     let edit: () -> Void
-    var startsUncluttered = false
-    @State private var controlsVisible = true
+    var adjust: (TimeInterval) -> Void = { _ in }
+    @State private var controlsVisible = false
     @State private var voiceOverRunning = UIAccessibility.isVoiceOverRunning
-    @State private var confirmRemove = false
+    @State private var idleTimerOwner = UUID()
     @State private var isComplete = false
     @State private var openedAfterFinish = false
-    @State private var rideEnd: RideEnd = .live
-    @State private var rideToken: Date?
-    private enum RideEnd { case live, fading, resting }
-    private let rideFadeSeconds: Double = 1.05
+    @State private var ending: Ending = .live
+    @State private var finishDeadline: Date?
+    private enum Ending { case live, fading, resting }
+    private let fadeSeconds: Double = 1.05
     @FocusState private var playerFocus: PlayerFocus?
-    private enum PlayerFocus: Hashable { case library, pause, restart, edit, remove, hide, reveal }
+    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var playerScenePhase
 
     var body: some View {
         ZStack {
-            if rideEnd != .resting { livePlayer }
-            if rideEnd != .live {
+            if ending != .resting { livePlayer }
+            if ending != .live {
                 Color.black.ignoresSafeArea()
                     .transition(.opacity)
                     .accessibilityHidden(true)
                     .zIndex(1)
             }
-            if rideEnd == .resting {
-                CoasterRestScreen(action: startOver)
+            if ending == .resting {
+                TimerRestScreen(action: startOver)
                     .zIndex(2)
             }
         }
-        .task(id: rideEnd) {
-            guard rideEnd == .fading else { return }
-            try? await Task.sleep(for: .seconds(rideFadeSeconds))
-            guard !Task.isCancelled, rideEnd == .fading else { return }
-            rideEnd = .resting
+        .fuseImpact(for: timer, active: playerScenePhase == .active)
+        .task(id: ending) {
+            guard ending == .fading else { return }
+            try? await Task.sleep(for: .seconds(fadeSeconds))
+            guard !Task.isCancelled, ending == .fading else { return }
+            ending = .resting
         }
-        .onAppear(perform: resetForCurrentTimer)
+        .onAppear {
+            resetForCurrentTimer()
+            PlaybackIdleTimer.update(idleTimerOwner, running: keepsDisplayAwake)
+        }
+        .onChange(of: keepsDisplayAwake) { _, running in
+            PlaybackIdleTimer.update(idleTimerOwner, running: running)
+        }
+        .onDisappear { PlaybackIdleTimer.update(idleTimerOwner, running: false) }
+        .onChange(of: timer.dueAt) { _, deadline in finishDeadline = deadline }
         .onChange(of: timer.beganAt) { _, _ in resetForCurrentTimer() }
         .onChange(of: playerScenePhase) { _, phase in
-            if phase == .active && timer.sample(at: .now).done && rideEnd == .live {
+            if phase == .active && timer.sample(at: .now).done && ending == .live {
                 openedAfterFinish = true
-                if timer.theme == .coaster { rideEnd = .resting }
+                controlsVisible = false
+                ending = .resting
             }
         }
         .task(id: timerEditToken) {
             isComplete = timer.sample(at: .now).done
-            guard !isComplete, !timer.isPaused else { return }
+            guard !timer.isPaused, !isComplete || ending == .live else { return }
             while !Task.isCancelled, Date.now < timer.dueAt {
                 try? await Task.sleep(for: .seconds(min(86_400, max(0, timer.dueAt.timeIntervalSinceNow))))
             }
             guard !Task.isCancelled else { return }
             isComplete = true
-            if timer.theme == .coaster {
-                controlsVisible = false
-                playerFocus = nil
-            }
+            controlsVisible = false
+            playerFocus = nil
+            // The ride renderer signals completion only after its final
+            // visible object clears the track. Other scenes have fixed cues.
+            guard timer.theme != .coaster else { return }
+            let hold = timer.burningFuse == nil ? SceneryFall.end : FuseWorld.celebrationDuration
+            let remaining = timer.dueAt.addingTimeInterval(reduceMotion ? 0 : hold).timeIntervalSinceNow
+            if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
+            guard !Task.isCancelled else { return }
+            completeCollapse(for: timer.dueAt)
         }
-        .onExitCommand(perform: close)
+        .onExitCommand {
+            if controlsVisible { hidePlayerControls() }
+            else { close() }
+        }
     }
 
-    private var finishingRide: Bool { timer.theme == .coaster && (isComplete || rideEnd != .live) }
+    private var keepsDisplayAwake: Bool {
+        playerScenePhase == .active && !timer.isPaused && !isComplete && timer.dueAt > .now
+    }
+
+    private var finishing: Bool { isComplete || ending != .live }
 
     private func resetForCurrentTimer() {
-        rideToken = timer.dueAt
+        finishDeadline = timer.dueAt
         isComplete = timer.sample(at: .now).done
         openedAfterFinish = isComplete
-        rideEnd = timer.theme == .coaster && isComplete ? .resting : .live
-        if startsUncluttered || finishingRide { controlsVisible = false }
+        ending = isComplete ? .resting : .live
+        if !controlsVisible { playerFocus = finishing ? nil : .surface }
     }
 
     private func completeCollapse(for deadline: Date) {
-        guard rideToken == deadline, rideEnd == .live, timer.theme == .coaster,
+        guard finishDeadline == deadline, ending == .live,
               timer.sample(at: .now).done else { return }
         controlsVisible = false
         playerFocus = nil
         if reduceMotion {
-            rideEnd = .resting
+            ending = .resting
         } else {
-            withAnimation(.easeInOut(duration: rideFadeSeconds)) { rideEnd = .fading }
+            withAnimation(.easeInOut(duration: fadeSeconds)) { ending = .fading }
         }
     }
 
@@ -505,60 +912,66 @@ struct FullTimer: View {
     private var livePlayer: some View {
         // Format the fixed event instant outside the animation timelines.
         let deadline = timer.kind == .date ? "\(timer.targetLabel()), \(timer.targetClock())" : ""
+        let eventName = timer.playbackEventName
+        let scenery = timer.theme.isCastle || timer.theme.behindClockPlate != nil
+        let smoothMotion = isComplete || timer.theme == .coaster || (timer.theme.isCastle && sceneryMotion)
+        let interval = smoothMotion ? 1.0 / 30 : (scenery && sceneryMotion ? 1.0 / 15 : 0.2)
         return ZStack(alignment: .top) {
-            TimelineView(.periodic(from: .now, by: timer.theme == .coaster && !reduceMotion ? 1.0 / 30.0 : 0.2)) { clock in
-                face(at: clock.date, deadline: deadline)
+            TimelineView(.periodic(from: .now, by: reduceMotion || timer.isPaused ? 0.2 : interval)) { clock in
+                face(at: clock.date, deadline: deadline, eventName: eventName)
             }
-            if controlsVisible && !finishingRide && rideEnd == .live {
-            HStack {
-                Button("Library", systemImage: "chevron.left", action: close)
-                    .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-library")
-                    .focused($playerFocus, equals: .library)
-                if timer.kind == .duration {
-                    Button(timer.isPaused ? "Resume" : "Pause",
-                           systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: togglePause)
-                        .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-pause-resume")
-                        .focused($playerFocus, equals: .pause).disabled(isComplete)
-                    Button("Restart \(timer.minutes) min", systemImage: "arrow.counterclockwise", action: restart)
-                        .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-restart")
-                        .focused($playerFocus, equals: .restart)
-                }
-                Spacer(minLength: 20)
-                Button("Hide controls", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    hidePlayerControls()
-                }
-                .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-hide-controls")
-                .focused($playerFocus, equals: .hide)
-                Button("Edit timer", systemImage: "pencil", action: edit)
-                    .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-edit")
-                    .focused($playerFocus, equals: .edit)
-                Button("Remove timer", systemImage: "trash") { confirmRemove = true }
-                    .labelStyle(.iconOnly).buttonStyle(SoftButtonStyle())
-                    .focused($playerFocus, equals: .remove)
+            // Keep Select on the picture until the viewer navigates into the menu.
+            if !finishing {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($playerFocus, equals: .surface)
+                    .onTapGesture(perform: togglePlayerControls)
+                    .onMoveCommand(perform: move)
+                    .accessibilityElement()
+                    .accessibilityLabel(controlsVisible ? tr("Hide controls") : tr("Show controls"))
+                    .accessibilityAction { togglePlayerControls() }
             }
-            .padding(.horizontal, 64).padding(.top, 37)
-            .focusSection()
-            } else if !startsUncluttered && !finishingRide && rideEnd == .live {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        Button(action: showPlayerControls) {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 26, weight: .medium))
-                                .frame(width: 70, height: 66)
+            if controlsVisible && !finishing {
+                HStack {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if timer.kind == .duration {
+                            Button(timer.isPaused ? tr("Resume") : tr("Pause"),
+                                   systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: togglePause)
+                                .accessibilityIdentifier("timer-pause-resume")
+                                .focused($playerFocus, equals: .pause).disabled(isComplete)
+                            Button(tr("Restart") + " " + Local.duration(timer.durationSeconds), systemImage: "arrow.counterclockwise") {
+                                hidePlayerControls()
+                                restart()
+                            }
+                                .accessibilityIdentifier("timer-restart")
+                                .focused($playerFocus, equals: .restart)
                         }
-                        .buttonStyle(CinemaRevealStyle()).accessibilityIdentifier("timer-show-controls")
-                        .accessibilityLabel("Show controls")
-                        .focused($playerFocus, equals: .reveal)
-                        .onMoveCommand { _ in showPlayerControls() }
+                        Button(tr("Edit timer"), systemImage: "pencil", action: edit)
+                            .accessibilityIdentifier("timer-edit")
+                            .focused($playerFocus, equals: .edit)
+                        Button(tr("Library"), systemImage: "chevron.left", action: close)
+                            .accessibilityIdentifier("timer-library")
+                            .focused($playerFocus, equals: .library)
+                        if timer.kind == .duration && !isComplete {
+                            Text("←  +" + Local.minutes(1) + "      −" + Local.minutes(1) + "  →")
+                                .environment(\.layoutDirection, .leftToRight)
+                                .font(.system(size: 22, weight: .bold, design: .rounded))
+                                .foregroundStyle(.mint).padding(.top, 6)
+                        }
                     }
-                }.padding(.horizontal, 64).padding(.bottom, 32)
+                    .buttonStyle(SoftButtonStyle())
+                    .padding(24)
+                    .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 32))
+                    .focusSection()
+                    .onMoveCommand(perform: move)
+                    Spacer()
+                }.padding(.horizontal, 60).padding(.top, 38)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
             voiceOverRunning = UIAccessibility.isVoiceOverRunning
-            if voiceOverRunning && !startsUncluttered { showPlayerControls() }
         }
         .task(id: autoHideKey) {
             guard canAutoHide else { return }
@@ -566,30 +979,17 @@ struct FullTimer: View {
             guard !Task.isCancelled else { return }
             hidePlayerControls()
         }
-        .onChange(of: timer.isPaused) { _, paused in
-            if paused && !startsUncluttered { showPlayerControls() }
-        }
-        .defaultFocus($playerFocus, .library)
-        .task(id: timer.id) {
-            // Transfer focus after the old library/editor surface leaves the focus system.
-            try? await Task.sleep(for: .milliseconds(320))
-            guard !Task.isCancelled, playerFocus == nil, !finishingRide else { return }
-            playerFocus = timer.kind == .duration && !timer.sample(at: .now).done ? .pause : .library
-        }
-        .confirmationDialog("Remove \(timer.title)?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove timer", role: .destructive, action: remove)
-            Button("Keep timer", role: .cancel) {}
-        }
+        .defaultFocus($playerFocus, .surface)
         .onPlayPauseCommand {
-            guard !finishingRide else { return }
-            if !controlsVisible { showPlayerControls() }
-            else if timer.kind == .duration && !isComplete { togglePause() }
+            guard !finishing else { return }
+            if timer.kind == .duration && !isComplete { togglePause() }
+            showPlayerControls()
         }
     }
 
     private var canAutoHide: Bool {
-        controlsVisible && !startsUncluttered && !timer.isPaused && !isComplete
-            && !voiceOverRunning && !reduceMotion && !confirmRemove
+        controlsVisible && !timer.isPaused && !isComplete
+            && !voiceOverRunning && !reduceMotion
     }
 
     private var autoHideKey: String {
@@ -598,30 +998,87 @@ struct FullTimer: View {
 
     private func hidePlayerControls() {
         controlsVisible = false
-        playerFocus = .reveal
+        playerFocus = .surface
+    }
+
+    private func togglePlayerControls() {
+        if controlsVisible { hidePlayerControls() } else { showPlayerControls() }
     }
 
     private func showPlayerControls() {
-        guard !finishingRide else { return }
+        guard !finishing else { return }
         controlsVisible = true
-        playerFocus = .library
+        playerFocus = .surface
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        guard !finishing else { return }
+        if timer.kind == .duration && !isComplete && (direction == .left || direction == .right) {
+            adjust(direction == .left ? 60 : -60)
+            return
+        }
+        guard controlsVisible else { return }
+        guard direction == .up || direction == .down else { return }
+        var stops: [PlayerFocus] = [.edit, .library]
+        if timer.kind == .duration { stops.insert(.restart, at: 0) }
+        if timer.kind == .duration && !isComplete { stops.insert(.pause, at: 0) }
+        guard let index = playerFocus.flatMap({ stops.firstIndex(of: $0) }) else {
+            playerFocus = direction == .down ? stops.first : stops.last
+            return
+        }
+        let next = index + (direction == .down ? 1 : -1)
+        playerFocus = stops.indices.contains(next) ? stops[next] : .surface
     }
 
     private var timerEditToken: [TimeInterval] {
-        [timer.dueAt.timeIntervalSinceReferenceDate, timer.pausedAt?.timeIntervalSinceReferenceDate ?? 0]
+        [timer.beganAt.timeIntervalSinceReferenceDate, timer.dueAt.timeIntervalSinceReferenceDate, timer.pausedAt?.timeIntervalSinceReferenceDate ?? 0]
+    }
+
+    private var sceneryMotion: Bool {
+        let power = ProcessInfo.processInfo
+        return !reduceMotion && (timer.theme == .goodnight || timer.animatesLandscape)
+            && !power.isLowPowerModeEnabled && power.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
 
     @ViewBuilder private func timerWorld(progress: Double, complete: Bool, finishAge: Double?) -> some View {
-        let fuseStyle = FuseStyle(theme: timer.theme)
-        let outro = fuseStyle != nil ? FuseWorld.celebrationDuration : 3.4
+        let fuseStyle = timer.burningFuse
+        let outro = fuseStyle != nil ? FuseWorld.celebrationDuration : SceneryFall.end
         let active = playerScenePhase == .active && !timer.isPaused && !openedAfterFinish
-            && (timer.theme == .coaster ? rideEnd == .live : (!complete || (finishAge ?? 9) < outro))
-        if let style = fuseStyle {
+            && (timer.theme == .coaster ? ending == .live : (!complete || (finishAge ?? 9) < outro))
+        if timer.theme == .webSling {
+            WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
+                                animate: sceneryMotion && playerScenePhase == .active && !timer.isPaused && !complete,
+                                finished: complete, pullBack: sceneryMotion && !openedAfterFinish,
+                                finishDeadline: openedAfterFinish || reduceMotion ? nil : timer.dueAt,
+                                buildSeconds: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.pausedAt ?? Date()) : nil,
+                                buildDeadline: timer.kind == .duration ? timer.dueAt : nil,
+                                runDuration: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.beganAt) : 0)
+                .id(timer.activeWebSlingSeed)
+        } else if timer.theme.isCastle {
+            let span = timer.dueAt.timeIntervalSince(timer.beganAt)
+            let moving = sceneryMotion
+            BedtimeScene(progress: progress, seconds: moving ? progress * span : 0,
+                         seed: timer.storySeed ?? timer.fuseRun, still: !moving,
+                         finishAge: complete && openedAfterFinish ? 3.4 : finishAge)
+        } else if let style = timer.dateIllustration {
+            CalendarScene(style: style, animate: playerScenePhase == .active && !reduceMotion,
+                          finishAge: openedAfterFinish ? nil : finishAge)
+        } else if let style = fuseStyle {
             FuseWorld(style: style, progress: progress, animate: active, completeAge: openedAfterFinish && complete ? 9 : finishAge,
-                      calm: reduceMotion, span: timer.dueAt.timeIntervalSince(timer.beganAt))
+                      calm: reduceMotion, span: timer.dueAt.timeIntervalSince(timer.beganAt),
+                      seed: timer.fuseRun, soundName: timer.fuseSound == true ? timer.fuseSoundName : nil,
+                      deadline: timer.dueAt, material: timer.activeFuseMaterial)
         } else if let plate = timer.theme.behindClockPlate {
-            BehindClockBackdrop(plate: plate,
-                                animate: timer.animatesLandscape && playerScenePhase == .active && !timer.isPaused && !complete && !reduceMotion)
+            let motion = sceneryMotion
+            let elapsed = progress * timer.dueAt.timeIntervalSince(timer.beganAt)
+            if motion && !plate.supportsMotion {
+                SceneryVignette(plate: plate, seconds: elapsed, finishAge: finishAge)
+            } else {
+                BehindClockBackdrop(plate: plate, animate: motion && active, finishAge: finishAge)
+                    .overlay {
+                        if motion { SceneryVignette(plate: plate, seconds: elapsed, finishAge: finishAge) }
+                    }
+            }
         } else {
             MetalWorld(theme: timer.theme, progress: progress, animate: active,
                        completeAge: openedAfterFinish ? nil : finishAge,
@@ -633,27 +1090,16 @@ struct FullTimer: View {
         }
     }
 
-    private func face(at now: Date, deadline: String) -> some View {
+    private func face(at now: Date, deadline: String, eventName: String?) -> some View {
         let sample = timer.sample(at: now)
         return ZStack {
             let finishAge = sample.done ? now.timeIntervalSince(timer.dueAt) : nil
             timerWorld(progress: sample.elapsed, complete: sample.done, finishAge: finishAge)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
-            LinearGradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .black.opacity(0.11), location: 0.29),
-                .init(color: .black.opacity(0.32), location: 0.67),
-                .init(color: .black.opacity(0.17), location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-            if timer.readoutOpacity(at: now) > 0 {
-                CountdownReadout(timer: timer, reduceMotion: reduceMotion, deadline: deadline)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    .ignoresSafeArea()
-            }
-            if timer.showsProgressBar {
+            TVCountdownFace(timer: timer, now: now, reduceMotion: reduceMotion,
+                            deadline: deadline, eventName: eventName)
+            if timer.showsProgressBar && !sample.done {
                 GeometryReader { edge in
                     ZStack(alignment: .leading) {
                         Rectangle().fill(.black.opacity(0.42))
@@ -667,7 +1113,7 @@ struct FullTimer: View {
                 .opacity(0.2)
                 .ignoresSafeArea()
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Progress")
+                .accessibilityLabel(tr("Progress"))
                 .accessibilityValue(sample.elapsed.formatted(.percent.precision(.fractionLength(0))))
                 .accessibilityIdentifier("timer-edge-progress")
             }
@@ -675,23 +1121,26 @@ struct FullTimer: View {
     }
 }
 
-private struct CoasterRestScreen: View {
+private struct TimerRestScreen: View {
     let action: () -> Void
     @FocusState private var restartFocused: Bool
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            TimelineView(.everyMinute) { tick in
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
                 VStack {
                     HStack {
-                        Text(tick.date, format: .dateTime.hour().minute())
+                        Text(tick.date, format: .dateTime.hour().minute().second())
                             .accessibilityIdentifier("coaster-clock")
                         Spacer()
-                        Text(tick.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                        Text(tick.date, format: .dateTime.weekday(.wide).day().month(.wide).year())
                             .accessibilityIdentifier("coaster-date")
                     }
-                    .font(.system(size: 24, weight: .medium, design: .rounded))
+                    .environment(\.layoutDirection, .leftToRight)
+                    .font(.system(size: 32, weight: .medium, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.64))
                     Spacer()
@@ -700,8 +1149,8 @@ private struct CoasterRestScreen: View {
                 .padding(.top, 38)
             }.allowsHitTesting(false)
             GeometryReader { viewport in
-                Button("Start Over", action: action)
-                    .buttonStyle(CoasterRestartStyle())
+                Button(tr("Start Over"), action: action)
+                    .buttonStyle(TimerRestartStyle())
                     .focusEffectDisabled()
                     .focused($restartFocused)
                     .accessibilityIdentifier("coaster-start-over")
@@ -713,7 +1162,7 @@ private struct CoasterRestScreen: View {
     }
 }
 
-private struct CoasterRestartStyle: ButtonStyle {
+private struct TimerRestartStyle: ButtonStyle {
     @Environment(\.isFocused) var focused
 
     func makeBody(configuration: Configuration) -> some View {
@@ -733,101 +1182,148 @@ private struct CoasterRestartStyle: ButtonStyle {
     }
 }
 
-private struct CountdownReadout: View {
+private struct CountdownSizePicker: View {
     let timer: Countdown
-    let reduceMotion: Bool
-    let deadline: String
+    let finish: (CountdownTextSize?) -> Void
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: timer.isPaused)) { timeline in
-            let sample = timer.sample(at: timeline.date)
-            if timer.kind == .date {
-                HStack(spacing: 31) {
-                    DatePart(value: sample.day, label: "DAYS")
-                    DatePart(value: sample.hour, label: "HOURS")
-                    DatePart(value: sample.minute, label: "MINUTES")
-                    DatePart(value: sample.second, label: "SECONDS")
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: deadline))
-                .accessibilityValue(Text(verbatim: sample.spokenRemaining))
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityIdentifier("timer-countdown-date")
-                .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timeline.date)))
-            } else {
-                let prefix = timer.durationPrefix(at: timeline.date, reduceMotion: reduceMotion)
-                Group {
-                    if sample.seconds < 60 {
-                        HStack(spacing: 0) {
-                            FadingPrefixGlyph(presence: prefix.zero) {
-                                Text("0").opacity(prefix.zero).accessibilityHidden(true)
-                            }
-                            FadingPrefixGlyph(presence: prefix.colon) {
-                                Text(":").opacity(prefix.colon).accessibilityHidden(true)
-                            }
-                            Text(String(format: "%02d", sample.second))
+        VStack(spacing: 24) {
+            HStack {
+                Text(tr("Countdown size")).font(.title.bold())
+                Spacer()
+                Button(tr("Cancel")) { finish(nil) }.buttonStyle(SoftButtonStyle())
+            }
+            TimelineView(.periodic(from: timer.beganAt, by: 1)) { tick in
+                let sample = timer.sample(at: tick.date)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 24) {
+                    ForEach(CountdownTextSize.allCases, id: \.self) { size in
+                        Button { finish(size) } label: {
+                            Color.black.aspectRatio(16.0 / 9, contentMode: .fit)
+                                .overlay {
+                                    if timer.theme == .webSling {
+                                        LinearGradient(colors: [.teal.opacity(0.35), .black],
+                                                       startPoint: .top, endPoint: .bottom)
+                                    } else { TimerStill(key: StillKey(timer)) }
+                                }
+                                .overlay {
+                                    GeometryReader { frame in
+                                        FittedReadout(requested: size.scale) {
+                                            if timer.kind == .date {
+                                                DateRow(sample: sample)
+                                            } else {
+                                                Text(sample.clock).modifier(DurationStyle(theme: timer.theme))
+                                            }
+                                        }
+                                        .padding(.top, timer.dateIllustration == nil ? 0 : 370)
+                                        .foregroundStyle(.white)
+                                        .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timer.beganAt)))
+                                        .modifier(CastleReadoutFrame(isCastle: timer.theme.isCastle))
+                                        .frame(width: 1920, height: 1080)
+                                        .scaleEffect(frame.size.width / 1920)
+                                        .position(x: frame.size.width / 2, y: frame.size.height / 2)
+                                    }
+                                }
+                                .overlay(alignment: .topLeading) {
+                                    HStack {
+                                        Text(size.label)
+                                        if timer.textSize == size {
+                                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
+                                        }
+                                    }
+                                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                                    .padding(.horizontal, 18).padding(.vertical, 9)
+                                    .background(.black.opacity(0.72), in: Capsule()).padding(20)
+                                }
+                                .clipShape(.rect(cornerRadius: 30))
                         }
-                    } else {
-                        Text(sample.clock)
+                        .buttonStyle(CardStyle())
+                        .accessibilityLabel(size.label)
+                        .accessibilityAddTraits(timer.textSize == size ? .isSelected : [])
+                        .accessibilityIdentifier("size-\(size.rawValue)")
                     }
                 }
-                .font(.system(size: 150, weight: .black, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(sample.clock)
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityIdentifier("timer-countdown-value")
-                .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timeline.date)))
             }
         }
+        .frame(width: 1400)
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.03, green: 0.06, blue: 0.14).ignoresSafeArea())
+        .onExitCommand { finish(nil) }
     }
 }
 
-private struct CountdownFade: ViewModifier {
-    let opacity: Double
+// Only controlled vocabulary leaves the editor. The local parser owns names and timing.
+struct TimerSuggestion: Encodable, Equatable {
+    let seconds: Int
+    let cues: [String]
+    let size: Int
 
-    func body(content: Content) -> some View {
-        content
-            .shadow(color: .black.opacity(0.85), radius: 11, x: 0, y: 3)
-            .compositingGroup()
-            .opacity(opacity)
-            .accessibilityHidden(opacity == 0)
+    init?(_ request: TimerRequest, currentSize: CountdownTextSize) {
+        guard !request.random else { return nil }
+        let words = Set(request.name.lowercased().split { !$0.isLetter }.map(String.init))
+        let rules = [
+            ("dragon", "dragon dragons"), ("coaster", "coaster coasters rollercoaster"),
+            ("castle", "castle"), ("balloon", "balloons balloon"), ("lantern", "lanterns lantern"),
+            ("valley", "meadow valley spring"), ("ocean", "ocean coral aquarium fish underwater sea beach swim"),
+            ("space", "space stars planets"), ("party", "party celebration birthday"), ("bath", "bath bathtime"),
+            ("sleep", "bed bedtime sleep pajamas pyjamas sleepy goodnight nap"), ("clean", "cleanup tidy cleaning clean toys chores"),
+            ("read", "read reading story stories storytime books book"), ("focus", "study studying homework practice focus pomodoro"),
+            ("relax", "breathe breathing rest calm meditate quiet yoga"), ("play", "play playtime recess games break")
+        ]
+        cues = rules.compactMap { cue, terms in
+            words.isDisjoint(with: terms.components(separatedBy: " ")) ? nil : cue
+        }
+        guard !cues.isEmpty else { return nil }
+        guard request.minutes <= 1_440 else { return nil } // Keep the public suggestion API contract unchanged.
+        seconds = request.minutes * 60
+        size = (Self.requestedSize(words) ?? currentSize).suggestionSize
+    }
+
+    static func requestedSize(_ words: Set<String>) -> CountdownTextSize? {
+        guard !words.isDisjoint(with: ["digits", "text", "numbers", "font"]) else { return nil }
+        if words.contains("huge") || words.contains("giant") { return .huge }
+        if words.isSuperset(of: ["extra","large"]) { return .extraLarge }
+        if words.contains("big") || words.contains("large") { return .large }
+        return words.contains("small") ? .small : nil
+    }
+
+    struct Result: Decodable {
+        let mode: String
+        let theme: Theme
+        let seconds: Int
+        let size: Int
+    }
+
+    func resolve() async -> Theme? {
+        let url = URL(string: "https://countdown.nathanfennel.com/api/timer")!
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 9)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(self)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, response.url == url, data.count <= 2048,
+              let result = try? JSONDecoder().decode(Result.self, from: data),
+              result.mode == "duration", result.seconds == seconds, result.size == size else { return nil }
+        return result.theme
     }
 }
 
-/// Reserve only the visible fraction of each glyph's width so the remaining digits
-/// move smoothly toward center while the prefix fades, without clipping the glyph.
-private struct FadingPrefixGlyph: Layout {
-    let presence: Double
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let text = subviews.first else { return .zero }
-        let natural = text.sizeThatFits(.unspecified)
-        return CGSize(width: natural.width * presence, height: natural.height)
+struct SuggestionLatency {
+    let defaults: UserDefaults
+    private let key = "timer-suggestion-latency"
+    func shouldSkip(at now: Date) -> Bool {
+        defaults.double(forKey: key + "-until") > now.timeIntervalSince1970
     }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
-    }
-}
-
-private struct CinemaRevealStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.white.opacity(0.64))
-            .background(Color.black.opacity(0.45), in: Circle())
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .focusEffectDisabled()
-    }
-}
-
-private struct DatePart: View {
-    var value: Int
-    var label: String
-    var body: some View {
-        VStack(spacing: 4) {
-            Text(value.formatted()).font(.system(size: 74, weight: .black, design: .rounded)).monospacedDigit().lineLimit(1)
-            Text(label).font(.system(size: 16, weight: .heavy)).tracking(2).foregroundStyle(.white.opacity(0.7))
-        }.accessibilityElement(children: .combine)
+    func record(seconds: Double, at now: Date) {
+        var samples = defaults.array(forKey: key) as? [Double] ?? []
+        samples = Array(samples.suffix(4)) + [seconds]
+        if samples.count == 5 && samples.reduce(0, +) > 25 {
+            defaults.set(now.timeIntervalSince1970 + 1800, forKey: key + "-until")
+            samples.removeAll()
+        }
+        defaults.set(samples, forKey: key)
     }
 }

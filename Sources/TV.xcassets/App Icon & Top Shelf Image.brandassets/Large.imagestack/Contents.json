@@ -1,0 +1,17 @@
+{
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "layers" : [
+    {
+      "filename" : "Sparks.imagestacklayer"
+    },
+    {
+      "filename" : "Timer.imagestacklayer"
+    },
+    {
+      "filename" : "Sky.imagestacklayer"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10112a">
+<title>Kids Countdown Timer · A timer for your family</title>
+<meta name="description" content="Start a scene-filled timer for cleanup, reading or bedtime, or count down to a special day. Try it here in your browser.">
+<link rel="stylesheet" href="/style.css"><script src="/decision.js" defer></script><script src="/timer.js" defer></script></head>
+<body>
+<header><a class="brand" href="/"><svg width="28" height="32" viewBox="0 0 28 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 3H24M4 29H24M6 4C6 18 22 14 22 28M22 4C22 18 6 14 6 28"/><path d="M11 9H17L14 12Z M10 25L14 22L18 25Z" fill="currentColor"/></svg>Kids Countdown Timer</a><a href="/support">Help</a></header>
+<main>
+<section id="stage" aria-label="Timer preview">
+<div id="sky" aria-hidden="true"></div>
+<div id="display"><h1 id="title">Reading time</h1><div id="clock" role="timer">15:00</div><div id="state" role="status"></div></div>
+<div class="actions" id="controls" hidden>
+<button id="pause">Pause</button><button id="restart">Restart</button><button id="edit">Edit</button>
+</div>
+<button id="expand" aria-label="Expand timer" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+<div id="bar"></div>
+</section>
+<form id="builder">
+<div class="row"><h2>Make a countdown</h2><div class="switch"><button type="button" id="duration" aria-pressed="true">Duration</button><button type="button" id="event" aria-pressed="false">Date</button></div></div>
+<div id="quick">
+<label for="phrase">Describe a timer</label>
+<div class="phraseRow"><input id="phrase" maxlength="240" placeholder="18-minute bedtime timer" autocomplete="off"><button type="button" id="apply">Set up timer</button></div>
+<p id="feedback" role="status">Try “5 minutes for cleanup” or “Countdown to Christmas”.</p>
+</div>
+<dialog id="waiting" aria-labelledby="waitTitle"><h2 id="waitTitle">Preparing your timer…</h2><progress aria-label="Preparing timer"></progress><button type="button" id="skip">Skip</button></dialog>
+<div class="fields">
+<label>Timer name<input id="name" placeholder="My countdown" maxlength="42" value="Reading time" autocomplete="off"></label>
+<div class="times" id="times"><label>Hours<input type="number" id="hours" min="0" max="99" value="0" required></label><label>Minutes<input type="number" id="minutes" min="0" max="59" value="15" required></label><label>Seconds<input type="number" id="seconds" min="0" max="59" value="0" required></label></div>
+<label id="dateLabel" hidden>Local date and time<input type="datetime-local" required disabled id="date"></label>
+<button class="primary" type="submit"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1L15 8L2 15Z"/></svg>Start timer</button>
+</div>
+<div class="row"><h3>Scenery</h3><span id="sceneName">Moon Castle</span></div>
+<div id="scenes"></div>
+</form>
+<noscript>Enable JavaScript to start your timer.</noscript>
+<p class="note">Keep this tab open to see the finish. Your timer stays in this browser.</p>
+<aside><h2>For the big screen</h2><p>Kids Countdown Timer for Apple TV brings family routines to life with roller coaster rides, sparkling fuses and a quiet bedtime story in the castle windows.</p></aside>
+</main>
+<footer><span>© Nathan Fennel</span><a href="/privacy">Privacy</a><a href="/support">Support</a></footer>
+</body></html>

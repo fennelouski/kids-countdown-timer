@@ -1,4 +1,4 @@
-#if os(tvOS)
+#if os(tvOS) || os(iOS)
 import MetalKit
 import UIKit
 import SwiftUI
@@ -6,19 +6,98 @@ import SwiftUI
 // Exact plate IDs from Behind The Clock’s ClockMotionSource MSL. A plate ID
 // cannot be reused with a different painting because its motion mask is authored.
 enum BehindClockPlate: Int, CaseIterable {
-    case redwoods = 3, nebula = 7, tide = 9
+    case valley = 2, redwoods = 3, atolls = 4, nebula = 7, solstice = 8, tide = 9, glacier = 11
+
+    // Stills have no Metal motion mask. Keep them outside the shader IDs.
+    case balloonValley = 100, windmillHills, fireflyMeadow, moonCastle
+    case beaconBay, paperFleet, lotusPond, coralGarden
+    case jellyfishDrift, starObservatory, midnightExpress, skyLanterns
+
+    var supportsMotion: Bool {
+        switch self {
+        case .valley, .redwoods, .atolls, .nebula, .solstice, .tide, .glacier: true
+        default: false
+        }
+    }
 
     var imageName: String {
         switch self {
         case .redwoods: "StandbyRedwoods"
         case .nebula: "StandbyNebula"
+        case .solstice: "StandbySolstice"
         case .tide: "StandbyTide"
+        case .glacier: "StandbyGlacier"
+        case .atolls: "StandbyAtolls"
+        case .valley: "StandbyValley"
+        case .balloonValley: "StandbyBalloonValley"
+        case .windmillHills: "StandbyWindmillHills"
+        case .fireflyMeadow: "StandbyFireflyMeadow"
+        case .moonCastle: "StandbyMoonCastle"
+        case .beaconBay: "StandbyBeaconBay"
+        case .paperFleet: "StandbyPaperFleet"
+        case .lotusPond: "StandbyLotusPond"
+        case .coralGarden: "StandbyCoralGarden"
+        case .jellyfishDrift: "StandbyJellyfishDrift"
+        case .starObservatory: "StandbyStarObservatory"
+        case .midnightExpress: "StandbyMidnightExpress"
+        case .skyLanterns: "StandbySkyLanterns"
         }
     }
 
     func load() -> UIImage? {
         guard let data = NSDataAsset(name: imageName)?.data else { return nil }
         return UIImage(data: data)?.preparingForDisplay()
+    }
+}
+
+/// Valley uses its own precompiled geometry passes. The shared imported
+/// landscape shader remains untouched for the other six paintings.
+private struct SpringMeadow {
+    private let ground, turf, grass, oats, stems, poppies: MTLRenderPipelineState
+
+    init(device: MTLDevice, library: MTLLibrary) throws {
+        func pass(_ vertex: String, _ fragment: String) throws -> MTLRenderPipelineState {
+            let desc = MTLRenderPipelineDescriptor()
+            desc.label = vertex
+            desc.vertexFunction = library.makeFunction(name: "Spring::" + vertex)
+            desc.fragmentFunction = library.makeFunction(name: "Spring::" + fragment)
+            guard desc.vertexFunction != nil, desc.fragmentFunction != nil else {
+                throw LandscapeProgram.Failure.missingShader
+            }
+            let color = desc.colorAttachments[0]!
+            color.pixelFormat = .bgra8Unorm
+            color.isBlendingEnabled = vertex != "springPlate"
+            color.sourceRGBBlendFactor = .sourceAlpha
+            color.destinationRGBBlendFactor = .oneMinusSourceAlpha
+            color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            return try device.makeRenderPipelineState(descriptor: desc)
+        }
+        ground = try pass("springPlate", "springGround")
+        turf = try pass("springTurf", "springFill")
+        grass = try pass("springGrass", "springFiber")
+        oats = try pass("springOats", "springFiber")
+        stems = try pass("springStem", "springFiber")
+        poppies = try pass("springPoppy", "springPetal")
+    }
+
+    func encode(_ encoder: MTLRenderCommandEncoder, settings: SIMD4<Float>) {
+        var uniforms = settings
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        encoder.setRenderPipelineState(ground)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        func strips(_ pipeline: MTLRenderPipelineState, _ vertices: Int, _ count: Int, base: Int = 0) {
+            encoder.setRenderPipelineState(pipeline)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: vertices,
+                                   instanceCount: count, baseInstance: base)
+        }
+        let cutouts = 21
+        let blooms = cutouts + 7 * 7
+        strips(turf, 4, cutouts)
+        strips(grass, 10, 8200)
+        strips(oats, 12, 450 * 9)
+        strips(stems, 14, blooms)
+        strips(poppies, 4, blooms)
+        strips(grass, 10, 670, base: 8200)
     }
 }
 
@@ -31,8 +110,9 @@ final class LandscapeProgram {
     let device: MTLDevice
     let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
+    private let meadow: SpringMeadow?
 
-    enum Failure: Error { case noDevice, missingShader }
+    enum Failure: Error { case noDevice, missingShader, missingSky }
 
     init() throws {
         guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue() else {
@@ -47,6 +127,7 @@ final class LandscapeProgram {
         desc.fragmentFunction = library.makeFunction(name: "landscapeFragment")
         desc.colorAttachments[0].pixelFormat = .bgra8Unorm
         pipeline = try gpu.makeRenderPipelineState(descriptor: desc)
+        meadow = gpu.makeDefaultLibrary().flatMap { try? SpringMeadow(device: gpu, library: $0) }
         self.queue = queue
         device = gpu
     }
@@ -57,18 +138,33 @@ final class LandscapeProgram {
         ])
     }
 
+    func cloudTexture(for plate: BehindClockPlate) throws -> MTLTexture? {
+        guard plate == .atolls else { return nil }
+        guard let data = NSDataAsset(name: "AtollSky")?.data,
+              let sky = UIImage(data: data)?.cgImage else { throw Failure.missingSky }
+        return try upload(sky)
+    }
+
     func frame(_ pass: MTLRenderPassDescriptor, source: MTLTexture,
-               plate: BehindClockPlate, seconds: Float) -> MTLCommandBuffer? {
-        guard let target = pass.colorAttachments[0].texture,
+               plate: BehindClockPlate, seconds: Float, clouds: MTLTexture? = nil, fall: Float = 0) -> MTLCommandBuffer? {
+        guard plate.supportsMotion, plate != .atolls || clouds != nil, plate != .valley || meadow != nil, let target = pass.colorAttachments[0].texture,
               let buffer = queue.makeCommandBuffer(),
               let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
         // Match UIImageView's aspect fill, including when the TV scales the drawable.
         let ratio = Float(target.width * source.height) / Float(target.height * source.width)
         var uniforms = SIMD4<Float>(seconds, Float(plate.rawValue), min(1, ratio), min(1, 1 / ratio))
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
         encoder.setFragmentTexture(source, index: 0)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        if plate == .valley, let meadow {
+            uniforms.y = Float(source.width) * uniforms.z / Float(target.width)
+            var phase = fall
+            encoder.setVertexBytes(&phase, length: MemoryLayout<Float>.stride, index: 1)
+            meadow.encode(encoder, settings: uniforms)
+        } else {
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setFragmentTexture(clouds ?? source, index: 1)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
         encoder.endEncoding()
         return buffer
     }
@@ -79,14 +175,17 @@ final class LandscapeProgram {
 /// resolution. A slow shader compile, interrupted upload, or missing GPU
 /// therefore leaves exactly the existing instant-on static painting visible.
 final class BehindClockMetalView: UIView, MTKViewDelegate {
+    var fall: Float = 0
     private let painting = UIImageView(frame: .zero)
     private var currentPlate: BehindClockPlate?
     private var source: (plate: BehindClockPlate, image: CGImage)?
     private var program: LandscapeProgram?
     private var texture: MTLTexture?
+    private var clouds: MTLTexture?
     private var screen: MTKView?
     private var revision = 0
     private var startedAt: CFTimeInterval = 0
+    private var frozenAt: CFTimeInterval?
     private var firstFramePending = false
     private var active = false
     private var applicationActive = false
@@ -100,6 +199,7 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        clipsToBounds = true
         painting.contentMode = .scaleAspectFill
         painting.clipsToBounds = true
         addSubview(painting)
@@ -132,7 +232,14 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        painting.frame = bounds
+        // Match the meadow shader's crop so the poppies stay in frame before
+        // Metal starts and when Reduce Motion keeps the painting static.
+        if currentPlate == .valley, let image = painting.image {
+            let excess = max(0, bounds.height * image.size.width / image.size.height - bounds.width)
+            painting.frame = CGRect(x: -0.84 * excess, y: 0, width: bounds.width + excess, height: bounds.height)
+        } else {
+            painting.frame = bounds
+        }
         guard let screen else { return }
         screen.frame = bounds
         let fair = ProcessInfo.processInfo.thermalState == .fair
@@ -147,6 +254,22 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
     func setActive(_ value: Bool) {
         guard value != active else { return }
         active = value
+        // Keep the current sky on screen while paused. Reverting to the
+        // fallback illustration would jump back to a different cloud bank.
+        if currentPlate == .atolls, let screen, screen.alpha == 1, clouds != nil {
+            let now = CACurrentMediaTime()
+            if !value {
+                frozenAt = now
+                screen.isPaused = true
+                return
+            }
+            if canAnimate, let frozenAt {
+                startedAt += now - frozenAt
+                self.frozenAt = nil
+                screen.isPaused = false
+                return
+            }
+        }
         reconcile()
     }
 
@@ -155,13 +278,14 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
         currentPlate = plate
         let image = plate.load()
         painting.image = image
+        setNeedsLayout()
         source = (image?.cgImage).map { (plate, $0) }
         reconcile()
     }
 
     private var canAnimate: Bool {
         let power = ProcessInfo.processInfo
-        return active && window != nil && applicationActive && !UIAccessibility.isReduceMotionEnabled
+        return currentPlate?.supportsMotion == true && active && window != nil && applicationActive && !UIAccessibility.isReduceMotionEnabled
             && !power.isLowPowerModeEnabled && power.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
 
@@ -172,11 +296,14 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
         guard canAnimate, source != nil else { return }
         // Rapid changes invalidate queued uploads without retaining stale plates.
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.revision == expected, self.canAnimate, let image = self.source?.image else { return }
+            guard let self, self.revision == expected, self.canAnimate, let source = self.source else { return }
             LandscapeProgram.work.async { [weak self] in
-                guard let pipeline = LandscapeProgram.shared, let texture = try? pipeline.upload(image) else { return }
+                guard let pipeline = LandscapeProgram.shared, let texture = try? pipeline.upload(source.image) else { return }
+                let clouds = try? pipeline.cloudTexture(for: source.plate)
+                guard source.plate != .atolls || clouds != nil else { return }
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.revision == expected, self.canAnimate else { return }
+                    self.clouds = clouds
                     self.begin(pipeline, texture: texture)
                 }
             }
@@ -189,6 +316,8 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
         screen?.alpha = 0
         screen?.releaseDrawables()
         texture = nil
+        clouds = nil
+        frozenAt = nil
         firstFramePending = false
     }
 
@@ -218,7 +347,7 @@ final class BehindClockMetalView: UIView, MTKViewDelegate {
         guard canAnimate, let program, let texture, let source, slots.wait(timeout: .now()) == .success else { return }
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let frame = program.frame(pass, source: texture, plate: source.plate,
-                                        seconds: Float(CACurrentMediaTime() - startedAt)) else {
+                                        seconds: Float(CACurrentMediaTime() - startedAt), clouds: clouds, fall: fall) else {
             slots.signal()
             return
         }
@@ -248,6 +377,22 @@ extension Theme {
         case .clockRedwoods: .redwoods
         case .clockNebula: .nebula
         case .clockTide: .tide
+        case .clockSolstice: .solstice
+        case .clockGlacier: .glacier
+        case .clockAtolls: .atolls
+        case .clockValley: .valley
+        case .clockBalloonValley: .balloonValley
+        case .clockWindmillHills: .windmillHills
+        case .clockFireflyMeadow: .fireflyMeadow
+        case .clockMoonCastle: .moonCastle
+        case .clockBeaconBay: .beaconBay
+        case .clockPaperFleet: .paperFleet
+        case .clockLotusPond: .lotusPond
+        case .clockCoralGarden: .coralGarden
+        case .clockJellyfishDrift: .jellyfishDrift
+        case .clockStarObservatory: .starObservatory
+        case .clockMidnightExpress: .midnightExpress
+        case .clockSkyLanterns: .skyLanterns
         default: nil
         }
     }
@@ -256,10 +401,12 @@ extension Theme {
 struct BehindClockBackdrop: UIViewRepresentable {
     let plate: BehindClockPlate
     let animate: Bool
+    var finishAge: Double? = nil
 
     func makeUIView(context: Context) -> BehindClockMetalView { BehindClockMetalView(frame: .zero) }
 
     func updateUIView(_ view: BehindClockMetalView, context: Context) {
+        view.fall = Float(max(0, (finishAge ?? 0) - SceneryFall.start))
         view.show(plate)
         view.setActive(animate)
     }

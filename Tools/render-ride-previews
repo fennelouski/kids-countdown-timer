@@ -1,0 +1,85 @@
+#!/bin/bash
+# Run from a Mac with Metal. Render the actual player offscreen, one ride at a time.
+set -eu
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+cat Sources/{WorldScene,CoasterCourse,FuseCatalog,TimerModel}.swift > "$d/main.swift"
+sed -e '/^struct MetalWorld:/,/^}/d' -e 's/let camera = activeRide.flatMap/let camera = detailCamera ?? activeRide.flatMap/' -e 's/device.makeDefaultLibrary(bundle: .main)/device.makeLibrary(source: shaderSource, options: nil)/g' Sources/MetalWorld.swift >> "$d/main.swift"
+cat >> "$d/main.swift" <<'SWIFT'
+import AppKit
+let shaderSource = try String(contentsOfFile: "Sources/CountdownWorld.metal", encoding: .utf8)
+var detailCamera: WorldCamera?
+let renderer = WorldRenderer()
+let gpu = renderer.device!
+let width = 640, height = 360
+let pass = MTLRenderPassDescriptor()
+func target(_ format: MTLPixelFormat) -> MTLTexture {
+    let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
+    desc.usage = .renderTarget
+    desc.storageMode = format == .depth32Float ? .private : .shared
+    return gpu.makeTexture(descriptor: desc)!
+}
+let texture = target(.bgra8Unorm)
+pass.colorAttachments[0].texture = texture
+pass.colorAttachments[0].storeAction = .store
+pass.depthAttachment.texture = target(.depth32Float)
+pass.depthAttachment.loadAction = .clear
+pass.depthAttachment.clearDepth = 1
+let output = URL(fileURLWithPath: "Sources/TV.xcassets/RidePreviews")
+try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+try #"{"info":{"author":"xcode","version":1}}"#.write(to: output.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+
+func render(_ name: String, _ look: RideAppearance, _ times: [Double]) throws {
+    for (i, seconds) in times.enumerated() {
+        // Compare finishes at rail height so the grain and paint are legible at card size.
+        if name.hasPrefix("paint-") || name.hasPrefix("texture-") {
+            let track = CoasterTrack(layout: look.layout)
+            let f = track.frame(at: track.station(for: RideTiming(signedSecondsRemaining: seconds)))
+            let eye = f.position + f.up * (i == 0 ? 0.58 : 1.35) + f.right * (i == 0 ? 0.91 : -0.2)
+            detailCamera = WorldCamera(eye: eye, target: eye + f.forward * 2 - f.up * (i == 0 ? 0.95 : 0.67))
+        } else { detailCamera = nil }
+        let sample = Date(timeIntervalSinceReferenceDate: 0)
+        renderer.update(theme: .coaster, progress: 0, animate: false, completeAge: nil, calm: false,
+                        span: 180, ride: look, deadline: sample.addingTimeInterval(seconds), pausedAt: sample,
+                        skipOutro: false, onRideCollapseFinished: nil)
+        let command = renderer.render(pass, size: CGSize(width: width, height: height), drawable: nil)!
+        command.waitUntilCompleted()
+        precondition(command.status == .completed)
+        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                     bitmapFormat: [], bytesPerRow: width*4, bitsPerPixel: 32)!
+        texture.getBytes(image.bitmapData!, bytesPerRow: width*4, from: MTLRegionMake2D(0,0,width,height), mipmapLevel: 0)
+        let bytes = image.bitmapData!
+        for pixel in stride(from: 0, to: width*height*4, by: 4) {
+            let blue = bytes[pixel]
+            bytes[pixel] = bytes[pixel+2]
+            bytes[pixel+2] = blue
+            bytes[pixel+3] = 255
+        }
+        let folder = output.appendingPathComponent("ride-\(name)-\(i).imageset")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try image.representation(using: .jpeg, properties: [.compressionFactor: 0.88])!.write(to: folder.appendingPathComponent("view.jpg"))
+        let json = #"{"images":[{"filename":"view.jpg","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}"#
+        try json.write(to: folder.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+    }
+}
+let base = RideAppearance(seed: 992)
+for (index, layout) in RideLayout.allCases.enumerated() {
+    let times = [[69.0, 38.46], [28.6, 78.0], [22.3, 57.0], [92.0, 34.55]]
+    try render("layout-" + layout.rawValue, RideAppearance(layout: layout, scenery: [.sandstone,.alpine,.lanterns,.crystal][index], seed: 992), times[index])
+}
+for scenery in RideScenery.allCases {
+    try render("scenery-" + scenery.rawValue, RideAppearance(scenery: scenery, seed: 992), [38.46, 12])
+}
+for paint in RidePaint.allCases {
+    try render("paint-" + paint.rawValue, RideAppearance(scenery: .alpine, paint: paint, seed: 992), [36.26, 65])
+}
+for texture in RideTexture.allCases {
+    var ride = base
+    ride.texture = texture
+    try render("texture-" + texture.rawValue, ride, [36.26, 12])
+}
+SWIFT
+nice -n 18 swiftc -O -j 1 "$d/main.swift" -o "$d/render"
+nice -n 18 "$d/render"

@@ -67,9 +67,138 @@ final class PlaybackDisplayTests: XCTestCase {
                                   beganAt: start, dueAt: start.addingTimeInterval(60))
             for (offset, opacity) in [(-1.0, 0.5), (0, 0.5), (0.25, 0.375),
                                       (0.5, 0.25), (0.75, 0.125), (1, 0), (4, 0)] {
-                XCTAssertEqual(timer.readoutOpacity(at: timer.dueAt.addingTimeInterval(offset)), opacity)
+                XCTAssertEqual(timer.readoutOpacity(at: timer.dueAt.addingTimeInterval(offset)),
+                               kind == .date ? opacity * 1.7 : opacity, accuracy: 0.00001)
             }
         }
     }
 
 }
+
+extension PlaybackDisplayTests {
+    func testFinalTenAccelerateAndFadeWithoutMovingDeadline() throws {
+        XCTAssertNil(FinaleDigit(remaining: 10.001, reduceMotion: false))
+        XCTAssertNil(FinaleDigit(remaining: -1, reduceMotion: false))
+        var lastPeak = 0.0
+        for number in (0...10).reversed() {
+            let frames = try (0..<60).map { frame in
+                try XCTUnwrap(FinaleDigit(remaining: Double(number) - Double(frame) / 60, reduceMotion: false))
+            }
+            XCTAssertTrue(frames.allSatisfy { $0.number == number && $0.height > 0 && $0.height < 0.6 })
+            let peak = try XCTUnwrap(frames.map(\.height).max())
+            XCTAssertGreaterThan(peak, lastPeak)
+            XCTAssertGreaterThan(peak, frames[0].height)
+            XCTAssertLessThan(frames[59].height, frames[0].height)
+            XCTAssertLessThan(frames[59].opacity, 0.02)
+            lastPeak = peak
+            let calm = try XCTUnwrap(FinaleDigit(remaining: Double(number) - 0.5, reduceMotion: true))
+            XCTAssertEqual(calm.number, number)
+            XCTAssertEqual(calm.burst, 0)
+            XCTAssertEqual(calm.height, 0.32)
+        }
+    }
+}
+
+extension PlaybackDisplayTests {
+    func testDateIllustrationsNeverBurnEvenWithLegacyFusePreferences() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        for style in FuseStyle.allCases {
+            var timer = Countdown.duration(title: "Event", minutes: 5, theme: style.theme, now: start)
+            timer.fuseMaterial = .jade
+            timer.fuseSound = true
+            timer.showProgressBarOverride = true
+            XCTAssertEqual(timer.burningFuse, style)
+            XCTAssertNil(timer.dateIllustration)
+            XCTAssertTrue(timer.showsProgressBar)
+            timer.kind = .date
+            let saved = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+            XCTAssertEqual(saved.dateIllustration, style)
+            XCTAssertNil(saved.burningFuse)
+            XCTAssertFalse(saved.showsProgressBar)
+            XCTAssertEqual(saved.readoutOpacity(at: start), 0.85)
+            let key = StillKey(saved)
+            XCTAssertEqual(key.dateIllustration, style)
+            timer.fuseSeed = 17
+            timer.fuseMaterial = .rose
+            XCTAssertEqual(key, StillKey(timer))
+        }
+        XCTAssertEqual(Theme.suggest(for: "Christmas", kind: .date), .fuseChristmasTree)
+        XCTAssertEqual(Theme.suggest(for: "New Year’s Eve", kind: .date), .fuseDisco)
+        XCTAssertEqual(Theme.suggest(for: "Valentine’s Day", kind: .date), .fuseFireflyHeart)
+    }
+}
+
+#if os(tvOS)
+import SwiftUI
+import UIKit
+
+extension PlaybackDisplayTests {
+    @MainActor
+    func testPlayerKeepsTVAwakeOnlyDuringVisiblePlayback() async throws {
+        let app = UIApplication.shared
+        let scene = try XCTUnwrap(app.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: TestPlayer())
+        window.rootViewController = host
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        func check(_ expected: Bool, _ step: String) async throws {
+            // Allow the hosting controller to apply the new SwiftUI tree.
+            try await Task.sleep(for: .milliseconds(100))
+            for _ in 0..<30 where app.isIdleTimerDisabled != expected {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            XCTAssertEqual(app.isIdleTimerDisabled, expected, step)
+        }
+
+        try await check(false, "library")
+        let timer = Countdown.duration(title: "Cleanup", minutes: 5, theme: .blocks, now: .now)
+        host.rootView = TestPlayer(timer: timer)
+        try await check(true, "duration")
+        let paused = timer.toggledPause(at: .now)
+        host.rootView = TestPlayer(timer: paused)
+        try await check(false, "pause")
+        let resumed = paused.toggledPause(at: .now)
+        host.rootView = TestPlayer(timer: resumed)
+        try await check(true, "resume")
+        host.rootView = TestPlayer(timer: resumed, phase: .inactive)
+        try await check(false, "inactive")
+        host.rootView = TestPlayer(timer: resumed, phase: .background)
+        try await check(false, "background")
+        host.rootView = TestPlayer(timer: resumed)
+        try await check(true, "foreground")
+        let event = Countdown(title: "Christmas", theme: .fuseChristmasTree, kind: .date,
+                              minutes: 1, beganAt: .now, dueAt: .now.addingTimeInterval(86400))
+        host.rootView = TestPlayer(timer: event)
+        try await check(true, "switch directly to a date countdown")
+        host.rootView = TestPlayer()
+        try await check(false, "back to library")
+        var short = timer
+        short.dueAt = .now.addingTimeInterval(0.75)
+        host.rootView = TestPlayer(timer: short)
+        try await check(true, "final second")
+        try await check(false, "automatic completion")
+        host.rootView = TestPlayer(timer: short.restarted(at: .now))
+        try await check(true, "restart")
+        host.rootView = TestPlayer()
+        try await check(false, "dismiss")
+    }
+}
+
+private struct TestPlayer: View {
+    var timer: Countdown?
+    var phase: ScenePhase = .active
+
+    var body: some View {
+        if let timer {
+            FullTimer(timer: timer, close: {}, restart: {}, togglePause: {}, edit: {})
+                .id(timer.id)
+                .environment(\.scenePhase, phase)
+        }
+    }
+}
+#endif

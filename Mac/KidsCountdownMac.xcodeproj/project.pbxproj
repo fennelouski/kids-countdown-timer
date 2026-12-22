@@ -1,0 +1,577 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		280F7BA835FFE65AB08A22FE /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87574730B3A4C9F789C47885 /* FuseCatalog.swift */; };
+		37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D735CC7CF1F674D921FD71C /* MacWorld.swift */; };
+		58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C144A024EF6780D21FBC5D78 /* MacCountdownApp.swift */; };
+		62316397296B183544937D41 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */; };
+		6AA26EAAA739F091E46A48BF /* DesktopSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27B37252F5D9A0B86C9057F /* DesktopSessionTests.swift */; };
+		8322506D038C6ABCD9932A30 /* DesktopEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC7BBD0E9C8C8156C2936B0B /* DesktopEditor.swift */; };
+		8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F538521B7E0AFC33211E9E /* TimerModel.swift */; };
+		918F4047E5CCB547C6B950DE /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */; };
+		971E39E286E01BF6005275F1 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */; };
+		979AF4403DD939CD3BBE8BA3 /* CoasterCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058C3A150CE821AB1AD2845B /* CoasterCourse.swift */; };
+		9910781B965FFEB0793FB227 /* DesktopFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 972BC43D0D759D135ECB63C9 /* DesktopFlowTests.swift */; };
+		AFD950A1D65C25D123C5215E /* WorldScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C024DEB8E2F997B5807765B9 /* WorldScene.swift */; };
+		B748992B65307BD476BC36E2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */; };
+		B8547B72C9E8944409E2BCA2 /* Atmosphere.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C195D77F6660D6136774CD /* Atmosphere.swift */; };
+		BA6575033FBD781B9BD4F0EC /* PhotoSlides.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED933D2995EFA92B15C3A13E /* PhotoSlides.swift */; };
+		CAF0C858759D166EF557FBEE /* CountdownWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = CE701B545359C463372CC461 /* CountdownWorld.metal */; };
+		CE2B22DA6BA2E062B445DA63 /* DesktopExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97B40021AE7EEDD13A06F8C8 /* DesktopExport.swift */; };
+		CEB18676577354350070FDEB /* DesktopVideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F50788CF978D83748A5ADC4 /* DesktopVideoExporter.swift */; };
+		F9F84E44B8CEC1523BCCE1D9 /* MetalWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BF8EF953C57949841F20AE /* MetalWorld.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0296DE782441182028AABC2F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 67A7D429EF47DF0D7F97FE65 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CA510146C4096F27FD44AB13;
+			remoteInfo = KidsCountdownMac;
+		};
+		3424A7D70DC8D03E52C5363D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 67A7D429EF47DF0D7F97FE65 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CA510146C4096F27FD44AB13;
+			remoteInfo = KidsCountdownMac;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = FuseArt.xcassets; sourceTree = "<group>"; };
+		058C3A150CE821AB1AD2845B /* CoasterCourse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoasterCourse.swift; sourceTree = "<group>"; };
+		2D735CC7CF1F674D921FD71C /* MacWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWorld.swift; sourceTree = "<group>"; };
+		3F50788CF978D83748A5ADC4 /* DesktopVideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopVideoExporter.swift; sourceTree = "<group>"; };
+		43F538521B7E0AFC33211E9E /* TimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModel.swift; sourceTree = "<group>"; };
+		68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BehindClock.xcassets; sourceTree = "<group>"; };
+		702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		87574730B3A4C9F789C47885 /* FuseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseCatalog.swift; sourceTree = "<group>"; };
+		972BC43D0D759D135ECB63C9 /* DesktopFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFlowTests.swift; sourceTree = "<group>"; };
+		9737DB9C3098A89012A72B1B /* KidsCountdownMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KidsCountdownMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		97B40021AE7EEDD13A06F8C8 /* DesktopExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopExport.swift; sourceTree = "<group>"; };
+		A9BF8EF953C57949841F20AE /* MetalWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalWorld.swift; sourceTree = "<group>"; };
+		B7C195D77F6660D6136774CD /* Atmosphere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Atmosphere.swift; sourceTree = "<group>"; };
+		C024DEB8E2F997B5807765B9 /* WorldScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldScene.swift; sourceTree = "<group>"; };
+		C144A024EF6780D21FBC5D78 /* MacCountdownApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCountdownApp.swift; sourceTree = "<group>"; };
+		CE701B545359C463372CC461 /* CountdownWorld.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = CountdownWorld.metal; sourceTree = "<group>"; };
+		D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		DA6FEACE6F40DFA411532C79 /* KidsCountdownMacUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KidsCountdownMacUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E27B37252F5D9A0B86C9057F /* DesktopSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSessionTests.swift; sourceTree = "<group>"; };
+		EA69D6132F3133CF491CE33E /* KidsCountdownMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KidsCountdownMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EC7BBD0E9C8C8156C2936B0B /* DesktopEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopEditor.swift; sourceTree = "<group>"; };
+		ED933D2995EFA92B15C3A13E /* PhotoSlides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSlides.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		35545722246AA38ED2188BB5 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				972BC43D0D759D135ECB63C9 /* DesktopFlowTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		364A08476B8E4B5816526C0B = {
+			isa = PBXGroup;
+			children = (
+				B0AD71381FF13739B4C4FB44 /* Sources */,
+				EB80E59963FA3F205BDFF0EF /* Sources */,
+				4256B768232E7415585BB634 /* Tests */,
+				35545722246AA38ED2188BB5 /* UITests */,
+				FCD7952E385CBBB2E911597C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4256B768232E7415585BB634 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				E27B37252F5D9A0B86C9057F /* DesktopSessionTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		B0AD71381FF13739B4C4FB44 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				EC7BBD0E9C8C8156C2936B0B /* DesktopEditor.swift */,
+				97B40021AE7EEDD13A06F8C8 /* DesktopExport.swift */,
+				3F50788CF978D83748A5ADC4 /* DesktopVideoExporter.swift */,
+				C144A024EF6780D21FBC5D78 /* MacCountdownApp.swift */,
+				2D735CC7CF1F674D921FD71C /* MacWorld.swift */,
+				ED933D2995EFA92B15C3A13E /* PhotoSlides.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		EB80E59963FA3F205BDFF0EF /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				B7C195D77F6660D6136774CD /* Atmosphere.swift */,
+				68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */,
+				058C3A150CE821AB1AD2845B /* CoasterCourse.swift */,
+				CE701B545359C463372CC461 /* CountdownWorld.metal */,
+				007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */,
+				87574730B3A4C9F789C47885 /* FuseCatalog.swift */,
+				702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */,
+				A9BF8EF953C57949841F20AE /* MetalWorld.swift */,
+				D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */,
+				43F538521B7E0AFC33211E9E /* TimerModel.swift */,
+				C024DEB8E2F997B5807765B9 /* WorldScene.swift */,
+			);
+			name = Sources;
+			path = ../Sources;
+			sourceTree = "<group>";
+		};
+		FCD7952E385CBBB2E911597C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EA69D6132F3133CF491CE33E /* KidsCountdownMac.app */,
+				9737DB9C3098A89012A72B1B /* KidsCountdownMacTests.xctest */,
+				DA6FEACE6F40DFA411532C79 /* KidsCountdownMacUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		469C4CB2B176E8C90DE74A4C /* KidsCountdownMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6FAF4648CFC36427730E1565 /* Build configuration list for PBXNativeTarget "KidsCountdownMacTests" */;
+			buildPhases = (
+				E7C6D90FDE1C1006451CA7A5 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B4E827AA2BDE2A03ADC2D712 /* PBXTargetDependency */,
+			);
+			name = KidsCountdownMacTests;
+			packageProductDependencies = (
+			);
+			productName = KidsCountdownMacTests;
+			productReference = 9737DB9C3098A89012A72B1B /* KidsCountdownMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BC0D527AB1370049B65CEE09 /* KidsCountdownMacUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C4C3C1DE58ED3CDED6512C3C /* Build configuration list for PBXNativeTarget "KidsCountdownMacUITests" */;
+			buildPhases = (
+				A9BAF2473B4901593ED68636 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3A90B5F53BD0C894AFF813FC /* PBXTargetDependency */,
+			);
+			name = KidsCountdownMacUITests;
+			packageProductDependencies = (
+			);
+			productName = KidsCountdownMacUITests;
+			productReference = DA6FEACE6F40DFA411532C79 /* KidsCountdownMacUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		CA510146C4096F27FD44AB13 /* KidsCountdownMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7BB13DC1A1AC03D187A05650 /* Build configuration list for PBXNativeTarget "KidsCountdownMac" */;
+			buildPhases = (
+				5F761378D80101F401970C76 /* Sources */,
+				75E31825376CA8BE3D8E26C3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KidsCountdownMac;
+			packageProductDependencies = (
+			);
+			productName = KidsCountdownMac;
+			productReference = EA69D6132F3133CF491CE33E /* KidsCountdownMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		67A7D429EF47DF0D7F97FE65 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					BC0D527AB1370049B65CEE09 = {
+						TestTargetID = CA510146C4096F27FD44AB13;
+					};
+				};
+			};
+			buildConfigurationList = 876FC31072D0DF58635BF73B /* Build configuration list for PBXProject "KidsCountdownMac" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 364A08476B8E4B5816526C0B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CA510146C4096F27FD44AB13 /* KidsCountdownMac */,
+				469C4CB2B176E8C90DE74A4C /* KidsCountdownMacTests */,
+				BC0D527AB1370049B65CEE09 /* KidsCountdownMacUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		75E31825376CA8BE3D8E26C3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				62316397296B183544937D41 /* BehindClock.xcassets in Resources */,
+				971E39E286E01BF6005275F1 /* FuseArt.xcassets in Resources */,
+				918F4047E5CCB547C6B950DE /* Localizable.xcstrings in Resources */,
+				B748992B65307BD476BC36E2 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5F761378D80101F401970C76 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B8547B72C9E8944409E2BCA2 /* Atmosphere.swift in Sources */,
+				979AF4403DD939CD3BBE8BA3 /* CoasterCourse.swift in Sources */,
+				CAF0C858759D166EF557FBEE /* CountdownWorld.metal in Sources */,
+				8322506D038C6ABCD9932A30 /* DesktopEditor.swift in Sources */,
+				CE2B22DA6BA2E062B445DA63 /* DesktopExport.swift in Sources */,
+				CEB18676577354350070FDEB /* DesktopVideoExporter.swift in Sources */,
+				280F7BA835FFE65AB08A22FE /* FuseCatalog.swift in Sources */,
+				58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */,
+				37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */,
+				F9F84E44B8CEC1523BCCE1D9 /* MetalWorld.swift in Sources */,
+				BA6575033FBD781B9BD4F0EC /* PhotoSlides.swift in Sources */,
+				8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */,
+				AFD950A1D65C25D123C5215E /* WorldScene.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A9BAF2473B4901593ED68636 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9910781B965FFEB0793FB227 /* DesktopFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E7C6D90FDE1C1006451CA7A5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6AA26EAAA739F091E46A48BF /* DesktopSessionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3A90B5F53BD0C894AFF813FC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CA510146C4096F27FD44AB13 /* KidsCountdownMac */;
+			targetProxy = 3424A7D70DC8D03E52C5363D /* PBXContainerItemProxy */;
+		};
+		B4E827AA2BDE2A03ADC2D712 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CA510146C4096F27FD44AB13 /* KidsCountdownMac */;
+			targetProxy = 0296DE782441182028AABC2F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0995C865759F0C53266C3433 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.Timer.MacTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kids Countdown Timer.app/Contents/MacOS/Kids Countdown Timer";
+			};
+			name = Release;
+		};
+		26E115FE974A2426482A84F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.Timer.MacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = KidsCountdownMac;
+			};
+			name = Release;
+		};
+		38F69DEA6C9492F8A027CB8F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.Timer.MacTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kids Countdown Timer.app/Contents/MacOS/Kids Countdown Timer";
+			};
+			name = Debug;
+		};
+		41F63811A7F374FD7351654E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		57E03A2DD0F7C54653E83646 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/KidsCountdownMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.Timer;
+				PRODUCT_MODULE_NAME = KidsCountdownMac;
+				PRODUCT_NAME = "Kids Countdown Timer";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		58DE171D475BEA07B843F101 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.Timer.MacUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = KidsCountdownMac;
+			};
+			name = Debug;
+		};
+		65E14DE8A53C0CD3A12E82B0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F81145A6DED759F49D5EB8E9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Resources/KidsCountdownMac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nathanfennel.KidsCountdown.Timer;
+				PRODUCT_MODULE_NAME = KidsCountdownMac;
+				PRODUCT_NAME = "Kids Countdown Timer";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6FAF4648CFC36427730E1565 /* Build configuration list for PBXNativeTarget "KidsCountdownMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				38F69DEA6C9492F8A027CB8F /* Debug */,
+				0995C865759F0C53266C3433 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7BB13DC1A1AC03D187A05650 /* Build configuration list for PBXNativeTarget "KidsCountdownMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F81145A6DED759F49D5EB8E9 /* Debug */,
+				57E03A2DD0F7C54653E83646 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		876FC31072D0DF58635BF73B /* Build configuration list for PBXProject "KidsCountdownMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				65E14DE8A53C0CD3A12E82B0 /* Debug */,
+				41F63811A7F374FD7351654E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C4C3C1DE58ED3CDED6512C3C /* Build configuration list for PBXNativeTarget "KidsCountdownMacUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				58DE171D475BEA07B843F101 /* Debug */,
+				26E115FE974A2426482A84F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 67A7D429EF47DF0D7F97FE65 /* Project object */;
+}

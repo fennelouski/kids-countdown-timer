@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 390" width="1280" height="390" role="img" aria-labelledby="title desc">
+ <title id="title">Kids Countdown Timer</title>
+ <desc id="desc">A smiling gold stopwatch floats over a glowing roller coaster at twilight.</desc>
+ <defs>
+  <radialGradient id="sky" cx="78%" cy="57%" r="82%">
+   <stop stop-color="#2987ce"/><stop offset=".36" stop-color="#373d9c"/><stop offset=".72" stop-color="#211f58"/><stop offset="1" stop-color="#121334"/>
+  </radialGradient>
+  <linearGradient id="gold" x2="0" y2="1">
+   <stop stop-color="#fff7a6"/><stop offset=".48" stop-color="#ffcd48"/><stop offset="1" stop-color="#ff812e"/>
+  </linearGradient>
+  <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#354b9a"/><stop offset="1" stop-color="#161840"/></linearGradient>
+  <path id="track" d="M550 415 C725 414 691 235 810 235 S985 478 1099 269 S1224 105 1320 172"/>
+  <path id="star" d="M0 -19 Q3 -4 16 0 Q3 3 0 19 Q-3 4 -16 0 Q-3 -4 0 -19Z"/>
+  <path id="badge" stroke-linejoin="round" stroke-width="4" d="M0 -20 6 -7 20 -6 10 4 12 18 0 11 -12 18 -10 4 -20 -6 -6 -7Z"/>
+  <g id="eye"><ellipse rx="10" ry="16" fill="#1d1c49"/><circle r="3.6" cx="-2" cy="-5" fill="white"/></g>
+  <clipPath id="frame"><rect width="1280" height="390" rx="32"/></clipPath>
+  <style>
+   @media (prefers-reduced-motion: no-preference) {
+    .float {animation:float 5s ease-in-out infinite}
+    .lights {animation:ride 3s linear infinite}
+    .shine {animation:twinkle 3s ease-in-out infinite}
+   }
+   @keyframes float {0%,100% {transform:translateY(0)} 50% {transform:translateY(-8px)}}
+   @keyframes ride {to {stroke-dashoffset:-84}}
+   @keyframes twinkle {50% {opacity:0.36}}
+  </style>
+ </defs>
+ <g clip-path="url(#frame)">
+  <rect width="1280" height="390" fill="url(#sky)"/>
+  <g fill="#98deff" opacity=".78">
+   <circle cx="52" cy="48" r="3"/><circle cx="224" cy="40" r="2"/><circle cx="354" cy="93" r="2"/>
+   <circle cx="467" cy="49" r="3"/><circle cx="605" cy="86" r="2"/><circle cx="751" cy="34" r="2"/>
+   <circle cx="681" cy="151" r="3"/><circle cx="822" cy="134" r="3"/><circle cx="908" cy="40" r="2"/>
+   <circle cx="1129" cy="41" r="3"/><circle cx="1244" cy="78" r="2"/><circle cx="960" cy="338" r="3"/>
+   <circle cx="34" cy="269" r="2"/><circle cx="510" cy="339" r="2"/><circle cx="295" cy="350" r="3"/>
+  </g>
+  <path fill="#6464bf" opacity=".63" d="M530 401Q740 353 812 298T980 308T1148 256T1330 264V420Z"/>
+  <path fill="none" stroke="#20235f" stroke-width="10" d="M690 352V392L738 285V390L786 238V390L834 238V390L882 270V390L930 312V390M1092 280V390L1140 194V390L1188 140V390L1236 126V390L1284 147"/>
+  <g fill="none">
+   <use xlink:href="#track" stroke="#191745" stroke-width="26"/>
+   <use xlink:href="#track" stroke="#ff7155" stroke-width="15"/>
+   <use xlink:href="#track" stroke="#ffb75c" stroke-width="6"/>
+   <use xlink:href="#track" stroke="#fff4a7" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 20" class="lights"/>
+  </g>
+  <path fill="url(#hill)" d="M458 412Q617 301 752 380Q818 329 915 385Q1042 311 1144 363Q1209 303 1300 312V403Z"/>
+  <path fill="#111638" d="M-30 371Q95 321 212 386Q341 348 450 382Q605 346 695 398Q866 327 990 387Q1200 338 1320 379V421H-30Z"/>
+  <g class="shine" fill="#fff8c8"><use xlink:href="#star" x="568" y="42"/><use xlink:href="#star" x="850" y="190"/><use xlink:href="#star" x="1195" y="68"/><use xlink:href="#star" transform="translate(564 298) scale(.64)"/></g>
+  <g stroke-linecap="round" stroke-width="12" fill="none">
+   <path stroke="#69ffda" d="M845 86l18 11M1130 226l12 8"/>
+   <path stroke="#ff8d85" d="M817 168l-18 -9M1091 63l16 -15"/>
+  </g>
+  <use xlink:href="#badge" fill="#ffda64" stroke="#ffda64" transform="translate(750 94) rotate(18)"/>
+  <use xlink:href="#badge" fill="#fff7c5" stroke="#fff7c5" transform="translate(1152 124) rotate(-14) scale(.66)"/>
+  <g class="float">
+   <g transform="translate(989 200) rotate(10)" stroke="#191745">
+    <path stroke-width="30" d="M0 -114V-148M82 -86l18 -19"/>
+    <rect x="-37" y="-157" width="74" height="27" rx="13" stroke-width="7" fill="#ff9c38"/>
+    <rect x="80" y="-113" width="40" height="19" rx="9" stroke-width="6" transform="rotate(40 100 -104)" fill="#49f1d5"/>
+    <circle r="128" fill="#ff613b" stroke-width="8"/>
+    <circle cy="-6" r="120" fill="url(#gold)" stroke="none"/>
+    <circle cy="-5" r="99" fill="#fff9e6" stroke="#da7a32" stroke-width="6"/>
+    <circle cy="-5" r="82" fill="none" stroke="#ffda9c" stroke-width="13"/>
+    <circle r="82" transform="translate(0 -5) rotate(-90)" fill="none" stroke="#05bcb5" stroke-width="13" stroke-linecap="round" stroke-dasharray="378 520"/>
+    <use xlink:href="#badge" fill="#242251" stroke="#242251" transform="translate(0 -87) scale(.67)"/>
+    <g stroke="none">
+     <use xlink:href="#eye" x="-31" y="-9"/><use xlink:href="#eye" x="31" y="-9"/>
+     <ellipse cx="-47" cy="12" rx="12" ry="6" fill="#ff8b84"/><ellipse cx="47" cy="12" rx="12" ry="6" fill="#ff8b84"/>
+    </g>
+    <path d="M-18 14Q0 43 18 14" fill="none" stroke-width="8" stroke-linecap="round"/>
+   </g>
+  </g>
+  <g font-family="'Arial Rounded MT Bold', ui-rounded, 'Trebuchet MS', sans-serif" font-weight="900">
+   <text fill="#63f3d6" x="70" y="136" font-size="89" letter-spacing="-4">Kids</text>
+   <text fill="#fffaf0" x="68" y="222" font-size="80" letter-spacing="-3">Countdown Timer</text>
+   <text fill="#d1d8ff" x="74" y="287" font-size="25" letter-spacing="1">Apple TV  ·  iPhone  ·  iPad  ·  Mac</text>
+  </g>
+ </g>
+</svg>

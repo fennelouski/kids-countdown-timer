@@ -1,9 +1,33 @@
+import AVFoundation
 import MetalKit
 import UIKit
 import XCTest
 @testable import KidsCountdown
 
 final class FuseBurstSpriteTests: XCTestCase {
+    func testFuseAdvancesContinuouslyBetweenOneSecondSamples() {
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        let end = start.addingTimeInterval(30)
+        var clock = FusePlaybackClock()
+        clock.sync(deadline: end, wall: start, now: 0)
+        for index in 0...960 {
+            let t = Double(index) / 30
+            if index.isMultiple(of: 30), index > 0, index != 900 {
+                // A late readout update and no sample at zero.
+                clock.sync(deadline: end, wall: start.addingTimeInterval(t - 0.05), now: t)
+            }
+            let frame = clock.frame(at: t, span: 30, progress: floor(t) / 30, completeAge: nil)
+            XCTAssertEqual(frame.progress, min(1, t / 30), accuracy: 1e-8)
+            XCTAssertEqual(frame.age, t < 30 ? -1 : t - 30, accuracy: 1e-8)
+        }
+        clock.sync(deadline: nil, wall: start, now: 33)
+        XCTAssertEqual(clock.frame(at: 40, span: 30, progress: 0.5, completeAge: nil).progress, 0.5)
+        clock.sync(deadline: end, wall: start.addingTimeInterval(15), now: 40)
+        XCTAssertEqual(clock.frame(at: 43, span: 30, progress: 0.5, completeAge: nil).progress, 0.6, accuracy: 1e-8)
+        clock.sync(deadline: end.addingTimeInterval(15), wall: start.addingTimeInterval(18), now: 43)
+        XCTAssertEqual(clock.frame(at: 43, span: 30, progress: 0, completeAge: nil).progress, 0.1, accuracy: 1e-8)
+    }
+
     func testAllBundledArtistCutoutsAndAtlasesAreTransparentAndAvailable() throws {
         let heroes = FuseStyle.allCases.map(\.artworkName)
         let atlases = (1...3).map { String(format: "fuse-burst-atlas-%02d", $0) }
@@ -106,7 +130,85 @@ final class FuseBurstSpriteTests: XCTestCase {
 }
 
 extension FuseBurstSpriteTests {
+    func testSeasonalThemeArtworkAndProps() throws {
+        let cases: [(Theme, String, [FuseBurstProp])] = [
+            (.pumpkin, "hero-01", [.wrappedCandy, .jellyBeans, .miniCandyCane, .leaf]),
+            (.candyCane, "hero-02", [.miniCandyCane, .peppermint, .snowflakeCookie, .snowflake]),
+            (.fuseSantaSleigh, "hero-31", [.bell, .redPresent, .tealPresent, .tinsel]),
+            (.fuseSpringEggs, "hero-29", [.paintedEgg, .chocolateBunny, .chick, .jellyBeans]),
+            (.fuseChristmasTree, "hero-32", [.ornament, .redBulb, .greenBulb, .tinsel])
+        ]
+        XCTAssertEqual(FuseWorld.celebrationDuration, 7)
+        let zero = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        for (theme, hero, props) in cases {
+            let style = try XCTUnwrap(FuseStyle(theme: theme))
+            XCTAssertEqual(style.artworkName, hero)
+            XCTAssertEqual(FuseBurstPalette.props(styleID: style.rawValue), props)
+            let timer = Countdown.duration(title: hero, minutes: 1, theme: theme, now: zero.addingTimeInterval(-60))
+            XCTAssertFalse(timer.sample(at: zero.addingTimeInterval(-0.001)).done)
+            XCTAssertTrue(timer.sample(at: zero).done)
+            XCTAssertEqual(timer.readoutOpacity(at: zero.addingTimeInterval(-1)), 0.5)
+            XCTAssertEqual(timer.readoutOpacity(at: zero), 0.5)
+            XCTAssertEqual(timer.readoutOpacity(at: zero.addingTimeInterval(0.5)), 0.25)
+            XCTAssertEqual(timer.readoutOpacity(at: zero.addingTimeInterval(1)), 0)
+        }
+    }
+
     func testSeasonalFinalesRenderTwoReleasesAndSettle() throws {
+        try checkFinales([.pumpkin, .candy, .christmasTree])
+    }
+
+    func testSantaFinaleRendersTwoReleasesAndSettles() throws {
+        try checkFinales([.santaSleigh])
+    }
+
+    func testEasterFinaleRendersTwoReleasesAndSettles() throws {
+        try checkFinales([.springEggs])
+    }
+
+    func testRemainingCatalogFinalesAndRestart() throws {
+        let seasonal: Set<FuseStyle> = [.pumpkin, .candy, .springEggs, .santaSleigh, .christmasTree]
+        let remaining = FuseStyle.allCases.filter { !seasonal.contains($0) }
+        XCTAssertEqual(remaining.count, 27)
+        try checkFinales(remaining, seasonal: false)
+    }
+
+    func testUnburnedPileIsPresentBeforeTheEmberMoves() throws {
+        let renderer = FuseRenderer()
+        let device = try XCTUnwrap(renderer.device)
+        let width = 640, height = 360
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
+            width: width, height: height, mipmapped: false)
+        desc.storageMode = .shared
+        desc.usage = .renderTarget
+        let target = try XCTUnwrap(device.makeTexture(descriptor: desc))
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].storeAction = .store
+        func coverage(_ span: Double, _ elapsed: Double) throws -> Int {
+            renderer.sample(FuseWorld(style: .dragon, progress: elapsed / span, animate: false,
+                                      completeAge: nil, calm: true, span: span, seed: 172))
+            let command = try XCTUnwrap(renderer.frame(pass, size: CGSize(width: width, height: height)))
+            command.commit()
+            command.waitUntilCompleted()
+            XCTAssertEqual(command.status, .completed)
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            target.getBytes(&pixels, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            // Count warm honey braid pixels outside the central artwork.
+            return (0..<(width * height)).reduce(0) { total, i in
+                let edge = abs(i % width - width/2) > 155 || abs(i / width - height/2) > 120
+                return total + (edge && pixels[i*4+2] > 110 && pixels[i*4+2] > pixels[i*4] ? 1 : 0)
+            }
+        }
+        let pair = try coverage(360, 0)
+        let pile = try coverage(1800, 0)
+        XCTAssertGreaterThan(pile, pair * 2)
+        XCTAssertEqual(try coverage(1800, 0), pile)
+        XCTAssertEqual(try coverage(1800, 1440), pair, accuracy: 100)
+        XCTAssertGreaterThan(try coverage(86400, 0), pile)
+    }
+
+    private func checkFinales(_ styles: [FuseStyle], seasonal: Bool = true) throws {
         let renderer = FuseRenderer()
         let gpu = try XCTUnwrap(renderer.device)
         let width = 640, height = 360
@@ -119,10 +221,10 @@ extension FuseBurstSpriteTests {
         pass.colorAttachments[0].texture = texture
         pass.colorAttachments[0].storeAction = .store
         let size = CGSize(width: width, height: height)
-        for style in [FuseStyle.pumpkin, .candy, .christmasTree] {
-            func frame(_ age: Double) throws -> [UInt8] {
+        for style in styles {
+            func frame(_ age: Double?, capture: Bool = true) throws -> [UInt8] {
                 // Freeze the sampling clock, keeping the ordinary illustrated effects enabled.
-                renderer.sample(FuseWorld(style: style, progress: 1, animate: false,
+                renderer.sample(FuseWorld(style: style, progress: age == nil ? 0 : 1, animate: false,
                                           completeAge: age, calm: false, span: 12))
                 let command = try XCTUnwrap(renderer.frame(pass, size: size))
                 command.commit()
@@ -131,6 +233,7 @@ extension FuseBurstSpriteTests {
                 var bytes = [UInt8](repeating: 0, count: width * height * 4)
                 texture.getBytes(&bytes, bytesPerRow: width * 4,
                                  from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+                guard capture, let age else { return bytes }
                 let provider = try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData))
                 let image = try XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: 8,
                     bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
@@ -143,6 +246,7 @@ extension FuseBurstSpriteTests {
                 return bytes
             }
 
+            let start = seasonal ? [] : try frame(nil)
             let rest = try frame(7)
             // The asymptotic wake light can straddle an 8-bit rounding boundary.
             let settled = try frame(8)
@@ -150,6 +254,19 @@ extension FuseBurstSpriteTests {
                           "Late burst in \(style)")
             for age in [0.26, 1.1, 2.55, 3.4, 5.4, 6.45] {
                 let pixels = try frame(age)
+                if !seasonal {
+                    // Trails include vertical launches, narrow hearts and broad arcs.
+                    // Compare RGB activity without imposing a horizontal flight path.
+                    let active = stride(from: 0, to: pixels.count, by: 4).reduce(0) { count, i in
+                        let delta = max(abs(Int(pixels[i]) - Int(rest[i])),
+                                        abs(Int(pixels[i+1]) - Int(rest[i+1])),
+                                        abs(Int(pixels[i+2]) - Int(rest[i+2])))
+                        return count + (delta > 24 ? 1 : 0)
+                    }
+                    print("Fuse pixels \(style) \(age) \(active)")
+                    XCTAssertGreaterThan(active, age < 4 ? 500 : 10, "\(style) at \(age)")
+                    continue
+                }
                 var center = 0, outside = 0
                 for i in stride(from: 0, to: pixels.count, by: 4) {
                     guard abs(Int(pixels[i+1]) - Int(rest[i+1])) > 24 else { continue }
@@ -166,6 +283,85 @@ extension FuseBurstSpriteTests {
                     XCTAssertLessThan(center, 100, "\(style) at \(age)")
                     XCTAssertGreaterThan(outside, 15, "\(style) at \(age)")
                 }
+            }
+            if !seasonal {
+                let reset = try frame(nil)
+                XCTAssertTrue(start == reset, "Residual effects on restart for \(style)")
+                XCTAssertTrue(start != rest, "Missing initial trail for \(style)")
+            }
+        }
+    }
+}
+
+extension FuseBurstSpriteTests {
+    func testImpactOnlyArmsForActiveDurationFuses() throws {
+        let now = Date.now
+        var timer = Countdown.duration(title: "Party", minutes: 1, theme: .fusePinata, now: now)
+        let initial = try XCTUnwrap(FuseImpact(timer, active: true))
+        XCTAssertNil(FuseImpact(timer, active: false))
+        XCTAssertNil(FuseImpact(timer.toggledPause(at: now), active: true))
+        XCTAssertNotEqual(initial, FuseImpact(timer.adjustingRemaining(by: 60, at: now), active: true))
+        XCTAssertNotEqual(initial, FuseImpact(timer.restarted(at: now + 10), active: true))
+        timer.fuseSound = true
+        XCTAssertEqual(initial, FuseImpact(timer, active: true))
+        timer.kind = .date
+        XCTAssertNil(FuseImpact(timer, active: true))
+        timer.kind = .duration
+        timer.theme = .coaster
+        XCTAssertNil(FuseImpact(timer, active: true))
+    }
+
+    @MainActor
+    func testImpactStartsAtDeadlineAndCancelsSilently() async throws {
+        let data = try XCTUnwrap(NSDataAsset(name: "FuseBoom")?.data)
+        let player = try AVAudioPlayer(data: data)
+        player.volume = 0
+        XCTAssertEqual(player.numberOfLoops, 0)
+        XCTAssertEqual(player.duration, 1.45, accuracy: 0.01)
+        var timer = Countdown.duration(title: "Party", minutes: 1, theme: .fusePinata, now: .now)
+        timer.dueAt = .now + 0.6
+        let impact = try XCTUnwrap(FuseImpact(timer, active: true))
+        let task = Task { try await impact.schedule(player) }
+        try await Task.sleep(for: .milliseconds(180))
+        XCTAssertEqual(player.currentTime, 0, accuracy: 0.02)
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertTrue(player.isPlaying)
+        XCTAssertGreaterThan(player.currentTime, 0)
+        task.cancel()
+        _ = await task.result
+        XCTAssertFalse(player.isPlaying)
+
+        timer.dueAt = .now + 0.6
+        let next = try XCTUnwrap(FuseImpact(timer, active: true))
+        let pending = Task { try await next.schedule(player) }
+        try await Task.sleep(for: .milliseconds(100))
+        pending.cancel()
+        _ = await pending.result
+        try await Task.sleep(for: .milliseconds(650))
+        XCTAssertFalse(player.isPlaying)
+    }
+
+    func testBundledFuseLoopsDecodeWithoutPlayback() throws {
+        for name in ["FuseHiss", "FuseCrackle", "FuseFizz"] {
+            let data = try XCTUnwrap(NSDataAsset(name: name)?.data)
+            let player = try AVAudioPlayer(data: data)
+            XCTAssertEqual(player.numberOfChannels, 1)
+            XCTAssertGreaterThan(player.duration, 10)
+            XCTAssertFalse(player.isPlaying)
+        }
+    }
+}
+
+extension FuseBurstSpriteTests {
+    func testPropsLaunchFromRecoilPositionInBothWaves() {
+        for style in FuseStyle.allCases {
+            let launches = FuseBurstSprites.launches[style.rawValue]
+            XCTAssertEqual(launches.count, 22)
+            for launch in launches {
+                let pose = FuseFinishPose.explosion(style: style, age: Double(launch.z), calm: false)
+                XCTAssertEqual(launch.x, pose.offset.x, accuracy: 0.00001)
+                XCTAssertEqual(launch.y, pose.offset.y, accuracy: 0.00001)
+                XCTAssertEqual(launch.w, launch.z >= 1.85 ? 1 : 0)
             }
         }
     }

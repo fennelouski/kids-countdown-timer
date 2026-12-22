@@ -1,0 +1,166 @@
+diff --git a/src/engine/mesh/greedyMesher.ts b/src/engine/mesh/greedyMesher.ts
+--- a/src/engine/mesh/greedyMesher.ts
++++ b/src/engine/mesh/greedyMesher.ts
+@@ -310,4 +310,5 @@
+   }
+
++  input.emitDetails?.(opaque);
+   return {
+     opaque: freeze(opaque),
+diff --git a/src/engine/mesh/index.ts b/src/engine/mesh/index.ts
+--- a/src/engine/mesh/index.ts
++++ b/src/engine/mesh/index.ts
+@@ -1,2 +1,3 @@
++import { furnished } from "./scenery";
+ import { flags } from "@/config";
+ import { meshChunk } from "@/engine/mesh/naiveMesher";
+@@ -21,2 +22,9 @@
+
+ export type { MeshData, MeshInput, MeshOutput } from "@/engine/mesh/types";
++
++// Only the native viewer and individual falling pieces use this visual mesh.
++// All collision consumers continue to use the unmodified mesh and world.
++export function sceneryMesh(input: MeshInput): Pick<MeshOutput, "opaque" | "transparent"> {
++  const { opaque, transparent } = mesh(furnished(input));
++  return { opaque, transparent };
++}
+diff --git a/src/engine/mesh/naiveMesher.ts b/src/engine/mesh/naiveMesher.ts
+--- a/src/engine/mesh/naiveMesher.ts
++++ b/src/engine/mesh/naiveMesher.ts
+@@ -155,4 +155,5 @@
+   }
+
++  input.emitDetails?.(opaque);
+   return {
+     opaque: freeze(opaque),
+diff --git a/src/engine/mesh/types.ts b/src/engine/mesh/types.ts
+--- a/src/engine/mesh/types.ts
++++ b/src/engine/mesh/types.ts
+@@ -34,4 +34,5 @@
+
+ export interface MeshInput {
++  emitDetails?: (opaque: Bucket) => void;
+   blocks: Uint8Array; // the chunk
+   neighbors: NeighborBlocks; // adjacent chunks' blocks, or null (treated as Air)
+diff --git a/src/native-tv/core.ts b/src/native-tv/core.ts
+--- a/src/native-tv/core.ts
++++ b/src/native-tv/core.ts
+@@ -9,5 +9,5 @@
+ import { seedFromRoomId } from "@/engine/gen/seed";
+ import { woodSeed } from "@/engine/gen/wood";
+-import { mesh, type MeshData, type MeshInput } from "@/engine/mesh";
++import { sceneryMesh as mesh, type MeshData, type MeshInput } from "@/engine/mesh";
+ import { boxesAt, type Box } from "@/engine/mesh/boxShapes";
+ import { cellBounds } from "@/engine/mesh/shapes";
+diff --git a/src/engine/mesh/scenery.ts b/src/engine/mesh/scenery.ts
+new file mode 100644
+--- /dev/null
++++ b/src/engine/mesh/scenery.ts
+@@ -0,0 +1,107 @@
++import { BLOCKS } from "@/config";
++import { BlockType as B } from "@/types/game";
++import { blockIndex, CHUNK } from "@/engine/chunk";
++import { FACES } from "./faces";
++import type { Bucket, MeshInput, NeighborBlocks } from "./types";
++import { variantTile } from "@/engine/blocks/variants";
++
++// Rendering layer only. Never change the world, save data, physics or block registry.
++// Furnishings uncover the floor and walls around them, including across chunk edges.
++export function furnished(input: MeshInput): MeshInput {
++  const cells: number[] = [];
++  function mask(source: Uint8Array | null, local = false) {
++    if (!source) return null;
++    let copy: Uint8Array | undefined;
++    for (const id of [B.Bed, B.Chest, B.Fence, B.Fence2]) {
++      for (let i=source.indexOf(id); i>=0; i=source.indexOf(id,i+1)) {
++        (copy ??= source.slice())[i]=B.Air;
++        if (local) cells.push(i);
++      }
++    }
++    return copy ?? source;
++  }
++  const blocks=mask(input.blocks,true)!;
++  const neighbors={...input.neighbors};
++  for (const key of Object.keys(neighbors) as (keyof NeighborBlocks)[]) neighbors[key]=mask(neighbors[key]);
++  return { ...input, blocks, neighbors, emitDetails: target => {
++    for (const i of cells) draw(target,input,i);
++  }};
++}
++
++function draw(out: Bucket, input: MeshInput, i: number) {
++  const x=i%CHUNK, z=Math.floor(i/CHUNK)%CHUNK, y=Math.floor(i/(CHUNK*CHUNK));
++  const type=input.blocks[i] as B;
++  const def=BLOCKS[type], {side,top,bottom}=def.textures;
++  const facing=input.facings?.get(i) ?? "pz";
++  function at(dx:number,dy:number,dz:number): B {
++    const a=x+dx,b=y+dy,c=z+dz;
++    const key=a<0?"nx":a>=CHUNK?"px":b<0?"ny":b>=CHUNK?"py":c<0?"nz":c>=CHUNK?"pz":null;
++    const volume=key ? input.neighbors[key] : input.blocks;
++    return (volume?.[blockIndex((a+CHUNK)%CHUNK,(b+CHUNK)%CHUNK,(c+CHUNK)%CHUNK)] ?? B.Air) as B;
++  }
++  const wood=BLOCKS[B.Planks].textures.side;
++  // Parts use sixteenths of a cell. Omit each contact face hidden by a larger
++  // part. Crop UVs at the original texel density rather than shrinking a whole
++  // plank onto a tiny leg. +Z is the authored front.
++  function part(X:number,Y:number,Z:number,W:number,H:number,D:number,
++                tile:number, omit:string, cap=tile) {
++    for (const {dir:[nx,ny,nz],neighbor,corners} of FACES) {
++      if (omit.includes(neighbor)) continue;
++      const base=out.positions.length/3;
++      const shade=ny<0 ? .68 : nx ? .86 : nz ? .95 : 1;
++      for(const [cx,cy,cz] of corners) {
++        const a=(X+cx*W)/16,b=(Y+cy*H)/16,c=(Z+cz*D)/16;
++        if (type===B.Chest && facing==="px") {
++          out.positions.push(x+c,y+b,z+1-a); out.normals.push(nz,ny,-nx);
++        } else if (type===B.Chest && facing==="nx") {
++          out.positions.push(x+1-c,y+b,z+a); out.normals.push(-nz,ny,nx);
++        } else if (type===B.Chest && facing==="nz") {
++          out.positions.push(x+1-a,y+b,z+1-c); out.normals.push(-nx,ny,-nz);
++        } else {
++          out.positions.push(x+a,y+b,z+c); out.normals.push(nx,ny,nz);
++        }
++        out.uvs.push(nx ? (nx>0?1-c:c) : (nz<0?1-a:a),ny ? (ny>0?1-c:c) : b);
++        out.layers.push(ny>0 ? cap : tile);
++        out.colors.push(shade,shade,shade); out.alight.push(1,0,0); out.anims.push(1);
++      }
++      out.indices.push(base,base+1,base+2,base,base+2,base+3);
++    }
++  }
++  const full=(id:B)=>id!==B.Bed && id!==B.Chest && BLOCKS[id].solid && BLOCKS[id].shape==="cube";
++  const onFloor=full(at(0,-1,0)) ? "ny" : "";
++  if (type===B.Bed) {
++    const head=at(0,0,-1)!==B.Bed, foot=at(0,0,1)!==B.Bed;
++    const join=(head?"":"nz")+(foot?"":"pz");
++    for(const p of [1,12]) {
++      if (head) part(p,0,1,3,3,3,wood,"py"+onFloor);
++      if (foot) part(p,0,12,3,3,3,wood,"py"+onFloor);
++    }
++    // Keep the outside edges inside the cell so wall faces never coincide.
++    const start=head ? .25 : 0, depth=(foot ? 15.75 : 16)-start;
++    part(.25,3,start,15.5,2,depth,bottom,"py"+join);
++    part(.25,5,start,15.5,4,depth,side,join,top);
++    if (head) part(2,9,1,12,1,5,BLOCKS[B.Wool].textures.top,"ny");
++    return;
++  }
++  if (type===B.Chest) {
++    // Recessed base, shadow seam, inset lid, metal latch and two hinges.
++    const iron=BLOCKS[B.IronBlock].textures.side;
++    part(1,0,1,14,9,14,side,onFloor);
++    part(2,9,2,12,1,12,wood,"nypy");
++    part(1,10,1,14,3,14,side,"",top);
++    part(2,13,2,12,1,12,top,"ny");
++    part(7,7,15,2,5,.75,iron,"nz");
++    part(7.5,8,15.75,1,2,.25,BLOCKS[B.GoldBlock].textures.side,"nz");
++    for (const p of [3,11]) part(p,8,.25,2,3,.75,iron,"pz");
++    return;
++  }
++  const grain=variantTile(def,input.variants?.get(i) ?? 0) ?? side;
++  const above=at(0,1,0), below=at(0,-1,0);
++  const fence=(id:B)=>id===B.Fence || id===B.Fence2;
++  const joins=(id:B)=>fence(id) || full(id);
++  part(6,0,6,4,16,4,grain,(joins(above)?"py":"")+(joins(below)?"ny":""),type===B.Fence?top:grain);
++  for (const h of [6,12]) for (const sign of [-1,1]) {
++    if (joins(at(sign,0,0))) part(sign<0?0:10,h,7,6,3,2,grain,"nxpx");
++    if (joins(at(0,0,sign))) part(7,h,sign<0?0:10,2,3,6,grain,"nzpz");
++  }
++}

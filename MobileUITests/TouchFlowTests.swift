@@ -1,0 +1,351 @@
+import XCTest
+
+final class TouchFlowTests: XCTestCase {
+    func testWebSlingLandscapeOnPhoneOnly() {
+        let app = XCUIApplication()
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_WEB_ORIENTATION"] = "1"
+        app.launch()
+        let tile = app.buttons.matching(identifier: "mobile-preset")
+            .matching(NSPredicate(format: "label CONTAINS %@", "WebSling QA")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 6))
+        tile.tap()
+        let back = app.buttons["mobile-player-library"]
+        XCTAssertTrue(back.waitForExistence(timeout: 6))
+        func waitForLandscape(_ landscape: Bool) {
+            let match = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (app.frame.width > app.frame.height) == landscape
+            }, object: app)
+            XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 6), .completed)
+        }
+        let phone = UIDevice.current.userInterfaceIdiom == .phone && !app.otherElements["mobile-duo-playback"].exists
+        waitForLandscape(phone)
+        device.orientation = .landscapeRight
+        waitForLandscape(true)
+        device.orientation = .portrait
+        if phone {
+            let portrait = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                app.frame.height > app.frame.width
+            }, object: app)
+            portrait.isInverted = true
+            XCTAssertEqual(XCTWaiter.wait(for: [portrait], timeout: 1.5), .completed)
+        } else {
+            waitForLandscape(false)
+        }
+        back.tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 6))
+        waitForLandscape(false)
+    }
+
+    func testCleanSecondScreen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_DISPLAY"] = "1"
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width > app.frame.height
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 6), .completed)
+        XCTAssertTrue(app.descendants(matching: .any)["timer-countdown-date"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["timer-event-name"].exists)
+        XCTAssertEqual(app.buttons.count, 0)
+        XCTAssertEqual(app.progressIndicators.count, 0)
+        Thread.sleep(forTimeInterval: 1.5)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Spring TV output"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testSceneryCatalogAndPlayback() {
+        checkScenes("KIDS_COUNTDOWN_QA_SCENERY", names: ["Spring", "Beacon", "Castle", "Atoll"])
+    }
+
+    func testHolidayScenes() {
+        checkScenes("KIDS_COUNTDOWN_QA_HOLIDAYS", names: ["Christmas QA", "NYE QA"])
+    }
+
+    private func checkScenes(_ fixture: String, names: [String]) {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchEnvironment[fixture] = "1"
+        app.launch()
+        for name in names {
+            let tile = app.buttons.matching(identifier: "mobile-preset")
+                .matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(tile.waitForExistence(timeout: 6))
+            tile.tap()
+            let row = app.descendants(matching: .any)["mobile-readout"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertEqual(row.frame.midX, app.frame.midX, accuracy: 2)
+            XCTAssertEqual(row.frame.midY, app.frame.height * 5 / 6, accuracy: 2)
+            // Allow the landscape pipeline to replace the initial still.
+            if fixture == "KIDS_COUNTDOWN_QA_SCENERY" { Thread.sleep(forTimeInterval: 1.5) }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name + " iPhone"
+            shot.lifetime = .keepAlways
+            add(shot)
+            if name == "NYE QA" {
+                defer { XCUIDevice.shared.orientation = .portrait }
+                XCUIDevice.shared.orientation = .landscapeLeft
+                let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    app.frame.width > app.frame.height && row.frame.maxY <= app.frame.height
+                }, object: app)
+                XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 6), .completed)
+                XCTAssertEqual(row.frame.midX, app.frame.midX, accuracy: 2)
+                XCTAssertEqual(row.frame.midY, app.frame.height * 5 / 6, accuracy: 2)
+                let wide = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                wide.name = "NYE landscape"
+                wide.lifetime = .keepAlways
+                add(wide)
+            }
+            app.buttons["mobile-player-library"].tap()
+        }
+    }
+
+    private func showMenu(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.55)).tap()
+        XCTAssertTrue(app.buttons["mobile-player-restart"].waitForExistence(timeout: 3))
+    }
+
+    func testEdgeProgressInLandscape() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons["mobile-start"].tap()
+        let edge = app.descendants(matching: .any)["mobile-edge-progress"].firstMatch
+        XCTAssertTrue(edge.waitForExistence(timeout: 8))
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width > app.frame.height && abs(edge.frame.width - app.frame.width) < 1
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 6), .completed)
+        XCTAssertEqual(edge.frame.maxY, app.frame.maxY, accuracy: 1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Landscape"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testThirtySecondPreset() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons["mobile-seconds-30"].tap()
+        app.buttons["mobile-start"].tap()
+        let time = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 8))
+        XCTAssertTrue(time.label.hasPrefix("0:2") || time.label == "0:30", time.label)
+        XCTAssertFalse(app.buttons["mobile-player-pause"].exists)
+        XCTAssertFalse(app.buttons["mobile-player-restart"].exists)
+        let edge = app.descendants(matching: .any)["mobile-edge-progress"].firstMatch
+        XCTAssertTrue(edge.exists)
+        XCTAssertEqual(edge.frame.maxY, app.frame.maxY, accuracy: 1)
+        XCTAssertEqual(edge.frame.width, app.frame.width, accuracy: 1)
+        for name in ["Playback", "Menu"] {
+            if name == "Menu" { showMenu(app) }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        XCTAssertEqual(app.buttons["mobile-player-pause"].label, "Pause")
+        app.buttons["mobile-player-restart"].tap()
+        XCTAssertFalse(app.buttons["mobile-player-restart"].exists)
+        XCTAssertTrue(time.label.hasPrefix("0:2") || time.label == "0:30", time.label)
+    }
+
+    func testCreatePauseResumeRestartAndReopen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        let name = app.textFields["mobile-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 8))
+        app.buttons["mobile-duration-10"].tap()
+        name.tap()
+        name.typeText("Quiet time")
+        app.buttons["mobile-start"].tap()
+
+        let time = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 8))
+        XCTAssertTrue(time.label == "10:00" || time.label.hasPrefix("9:"), time.label)
+
+        showMenu(app)
+        let pause = app.buttons["mobile-player-pause"]
+        pause.tap()
+        XCTAssertEqual(pause.label, "Resume")
+        let frozen = time.label
+        sleep(2)
+        XCTAssertEqual(time.label, frozen)
+        pause.tap()
+        XCTAssertEqual(pause.label, "Pause")
+        app.buttons["mobile-player-restart"].tap()
+        XCTAssertTrue(time.label == "10:00" || time.label.hasPrefix("9:"), time.label)
+        app.buttons["mobile-player-library"].tap()
+        XCTAssertTrue(app.buttons["mobile-new-timer"].waitForExistence(timeout: 8))
+        let saved = app.buttons.matching(identifier: "mobile-preset").matching(NSPredicate(format: "label CONTAINS %@", "Quiet time")).firstMatch
+        XCTAssertTrue(saved.exists)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        saved.tap()
+        XCTAssertTrue(time.waitForExistence(timeout: 8))
+    }
+
+    func testSurfaceGesturesCorrespondToRemote() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons["mobile-duration-10"].tap()
+        app.buttons["mobile-start"].tap()
+        let readout = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(readout.waitForExistence(timeout: 8))
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.55))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.20, dy: 0.55))
+        center.press(forDuration: 0.05, thenDragTo: left)
+        XCTAssertTrue(["10:", "11:"].contains { readout.label.hasPrefix($0) }, readout.label)
+        left.press(forDuration: 0.05, thenDragTo: center)
+        XCTAssertTrue(["9:", "10:"].contains { readout.label.hasPrefix($0) }, readout.label)
+        center.doubleTap()
+        let options = app.buttons["mobile-player-options"]
+        XCTAssertEqual(options.label, "Hide controls")
+        XCTAssertEqual(app.buttons["mobile-player-pause"].label, "Pause")
+        center.press(forDuration: 0.7)
+        XCTAssertEqual(options.label, "Show controls")
+        XCTAssertFalse(app.buttons["mobile-player-pause"].exists)
+        center.tap()
+        // Single tap waits out the double-tap window before it dispatches.
+        XCTAssertTrue(options.wait(for: \.label, toEqual: "Hide controls", timeout: 3))
+        let pause = app.buttons["mobile-player-pause"]
+        XCTAssertEqual(pause.label, "Pause")
+        pause.tap()
+        XCTAssertTrue(pause.wait(for: \.label, toEqual: "Resume", timeout: 3))
+        let down = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.79))
+        center.press(forDuration: 0.05, thenDragTo: down)
+        XCTAssertTrue(pause.wait(for: \.isSelected, toEqual: true, timeout: 3))
+        down.press(forDuration: 0.05, thenDragTo: center)
+        XCTAssertTrue(pause.wait(for: \.isSelected, toEqual: false, timeout: 3))
+        center.press(forDuration: 0.05, thenDragTo: down)
+        center.doubleTap()
+        XCTAssertTrue(pause.wait(for: \.label, toEqual: "Pause", timeout: 3))
+    }
+
+    func testKeyboardShortcutsRespectEditorAndPlayback() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.buttons["mobile-new-timer"].waitForExistence(timeout: 8))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        app.typeKey("n", modifierFlags: .command)
+        let name = app.textFields["mobile-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 8))
+        name.tap()
+        name.typeText("Read together")
+        XCTAssertEqual(name.value as? String, "Read together")
+        app.buttons["mobile-start"].tap()
+        let pause = app.buttons["mobile-player-pause"]
+        XCTAssertTrue(app.buttons["mobile-player-options"].waitForExistence(timeout: 8))
+        XCTAssertFalse(pause.exists)
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(pause.wait(for: \.label, toEqual: "Resume", timeout: 4))
+        app.typeKey("r", modifierFlags: .command)
+        XCTAssertTrue(pause.waitForNonExistence(timeout: 4))
+        showMenu(app)
+        XCTAssertEqual(pause.label, "Pause")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.buttons["mobile-new-timer"].waitForExistence(timeout: 6))
+    }
+
+    func testLongestCountdownFitsAtLargestSize() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Countdown size")).firstMatch.tap()
+        app.buttons["8×"].tap()
+        let minutes = app.buttons["mobile-minutes"]
+        XCTAssertTrue(minutes.waitForExistence(timeout: 8))
+        minutes.tap()
+        let apply = app.buttons["mobile-apply-minutes"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 8))
+        for digit in "1000000" { app.buttons["mobile-minute-key-\(digit)"].tap() }
+        XCTAssertFalse(apply.isEnabled)
+        app.buttons["mobile-minute-key-clear"].tap()
+        for digit in "999999" { app.buttons["mobile-minute-key-\(digit)"].tap() }
+        XCTAssertTrue(app.staticTexts["mobile-minute-draft"].exists)
+        XCTAssertEqual(app.staticTexts["mobile-minute-draft"].label, "999999")
+        apply.tap()
+        XCTAssertTrue(app.buttons["mobile-start"].waitForExistence(timeout: 8))
+        app.buttons["mobile-start"].tap()
+        let time = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 8))
+        XCTAssertTrue(time.label.hasPrefix("16666:39:") || time.label.hasPrefix("16666:38:"), time.label)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Longest countdown at 8x"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+}
+
+extension TouchFlowTests {
+    func testWebSlingFromNewTimer() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons["mobile-duration-1"].tap()
+        app.buttons["mobile-background"].tap()
+        app.buttons["WebSling"].firstMatch.tap()
+        func snap(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        snap("Builder setup")
+        app.buttons["mobile-start"].tap()
+        let clock = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 8))
+        sleep(5)
+        snap("Builder early")
+        sleep(12)
+        snap("Builder progress")
+        for _ in 0..<50 where clock.label != "0:00" && clock.label != "00:00" { sleep(1) }
+        sleep(3)
+        snap("Builder reveal")
+        XCTAssertFalse(app.buttons["mobile-player-pause"].exists)
+    }
+}
+
+extension TouchFlowTests {
+    func testFuseCompletesAndRestarts() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons["mobile-seconds-30"].tap()
+        app.buttons["mobile-background"].tap()
+        app.buttons["Pumpkin Glow"].firstMatch.tap()
+        app.buttons["mobile-start"].tap()
+        let clock = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 8))
+        let zero = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == '0:00'"), object: clock)
+        XCTAssertEqual(XCTWaiter.wait(for: [zero], timeout: 36), .completed)
+        Thread.sleep(forTimeInterval: 1.6)
+        showMenu(app)
+        XCTAssertFalse(app.buttons["mobile-player-pause"].exists)
+        app.buttons["mobile-player-restart"].tap()
+        XCTAssertTrue(clock.label == "0:30" || clock.label.hasPrefix("0:2"), clock.label)
+    }
+}

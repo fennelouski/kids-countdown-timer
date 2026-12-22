@@ -56,6 +56,18 @@ enum FuseBurstPalette {
 }
 
 struct FuseBurstSprites {
+    // Freeze each launch point in world space at birth. Even a skipped frame
+    // or a resumed timer gets the same flight, independent of later recoil.
+    static let launches: [[SIMD4<Float>]] = FuseStyle.allCases.map { style in
+        (0..<22).map { index in
+            let echo = index >= 12
+            let lane = echo ? index - 12 : index
+            let age = (echo ? 1.85 : 0) + 0.09 + Double((lane * 7) % (echo ? 10 : 12)) * 0.026
+            let pose = FuseFinishPose.explosion(style: style, age: age, calm: false)
+            return SIMD4<Float>(pose.offset.x, pose.offset.y, Float(age), echo ? 1 : 0)
+        }
+    }
+
     private let state: MTLRenderPipelineState
     private let atlases: [MTLTexture?]
 
@@ -94,6 +106,10 @@ struct FuseBurstSprites {
         encoder.setVertexBytes(&timing, length: MemoryLayout.size(ofValue: timing), index: 0)
         encoder.setVertexBytes(&cells, length: MemoryLayout.size(ofValue: cells), index: 1)
         for (i, texture) in atlases.enumerated() { encoder.setFragmentTexture(texture ?? missing, index: i) }
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: 9)
+        let launches = Self.launches[styleID]
+        launches.withUnsafeBytes { bytes in
+            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 2)
+        }
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: launches.count)
     }
 }

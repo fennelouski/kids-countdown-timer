@@ -1,9 +1,94 @@
 import Foundation
 import Observation
 
+func tr(_ key: String) -> String {
+    NSLocalizedString(key, comment: "")
+}
+
+enum TimerName {
+    private static let minor: Set<String> = [
+        "a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"
+    ]
+
+    // Keep punctuation, possessives and intentional casing such as LEGO or iPad.
+    static func titleCase(_ input: String, locale: Locale = .current) -> String {
+        let words = input.matches(of: #/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/#)
+        var result = input
+        for (index, match) in words.enumerated().reversed() {
+            let word = String(match.output)
+            guard let first = word.first, first.isLowercase, !word.contains(where: \.isUppercase) else { continue }
+            if locale.language.languageCode?.identifier == "en", index > 0, index < words.count - 1,
+               minor.contains(word) { continue }
+            result.replaceSubrange(match.range, with: String(first).capitalized(with: locale) + word.dropFirst())
+        }
+        return result
+    }
+}
+
+/// Relative to the timer deadline, never to a view's appearance. The first
+/// beats belong to the existing celebration, star flight or camera pullback.
+enum SceneryFall {
+    static let start = 3.4
+    static let stagger = 1.15
+    static let travel = 0.95
+    static let end = start + stagger + travel
+
+    static func fraction(age: Double?, item: Int) -> Double {
+        guard let age, age > start else { return 0 }
+        let phase = Double((item &* 613 &+ 151) % 997) / 997
+        let t = min(1, max(0, (age - start - phase * stagger) / travel))
+        return t*t
+    }
+}
+
+enum Local {
+    static let english = Bundle.main.preferredLocalizations.first?.hasPrefix("en") ?? true
+
+    static func digits(_ number: Int, _ width: Int = 1) -> String {
+        number.formatted(.number.grouping(.never).precision(.integerLength(width...)))
+    }
+
+    static func minutes(_ count: Int, full: Bool = false) -> String {
+        unit(count, .minute, full: full)
+    }
+
+    static func duration(_ seconds: Int, full: Bool = false) -> String {
+        if seconds.isMultiple(of: 60) { return minutes(seconds / 60, full: full) }
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = full ? .full : .short
+        formatter.zeroFormattingBehavior = .dropAll
+        return formatter.string(from: TimeInterval(seconds)) ?? digits(seconds)
+    }
+
+    static func unit(_ count: Int, _ unit: NSCalendar.Unit, full: Bool = true) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = unit
+        formatter.unitsStyle = full ? .full : .short
+        var parts = DateComponents()
+        switch unit {
+        case .year: parts.year = count
+        case .month: parts.month = count
+        case .weekOfMonth: parts.weekOfMonth = count
+        case .day: parts.day = count
+        case .hour: parts.hour = count
+        default: parts.minute = count
+        }
+        return formatter.string(from: parts) ?? digits(count)
+    }
+}
+
+
 enum Theme: String, Codable, CaseIterable, Identifiable {
+    var isCastle: Bool { self == .goodnight || self == .clockMoonCastle }
+    case goodnight, webSling
     case dusk, beams, coaster, blocks, snow, pumpkin, confetti, ocean, launch, candyCane, lantern
-    case clockRedwoods, clockNebula, clockTide
+    case clockRedwoods, clockNebula, clockTide, clockSolstice
+    case clockValley, clockAtolls, clockGlacier
+    case clockBalloonValley, clockWindmillHills, clockFireflyMeadow
+    case clockMoonCastle, clockBeaconBay, clockPaperFleet
+    case clockLotusPond, clockCoralGarden, clockJellyfishDrift
+    case clockStarObservatory, clockMidnightExpress, clockSkyLanterns
     case fusePinball, fuseDragon, fusePinata, fuseRocket, fuseCarnival, fuseDisco
     case fuseMoonflower, fuseFireflyHeart, fuseCampfire, fuseFox, fuseNorthStar, fusePaperBoat
     case fusePopcorn, fuseBubbleBath, fusePancakes, fuseRobotWake, fuseGoose, fuseSockMonster
@@ -13,27 +98,46 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dusk: "Moon Garden"
-        case .beams: "Light Show"
-        case .coaster: "Coaster Ride"
-        case .blocks: "Cleanup Blocks"
-        case .snow: "Winter Sky"
-        case .pumpkin: "Pumpkin Glow"
-        case .confetti: "Birthday Burst"
-        case .ocean: "Under the Sea"
-        case .launch: "Rocket Trail"
-        case .clockRedwoods: "Redwoods"
-        case .clockNebula: "Nebula"
-        case .clockTide: "Tide"
-        case .candyCane: "Candy Cane Snow"
-        case .lantern: "Lantern Trail"
-        default: FuseStyle(theme: self)?.title ?? "Countdown"
+        case .goodnight: tr("Goodnight Castle")
+        case .webSling: tr("WebSling Autoplay")
+        case .dusk: tr("Moon Garden")
+        case .beams: tr("Light Show")
+        case .coaster: tr("Coaster Ride")
+        case .blocks: tr("Cleanup Blocks")
+        case .snow: tr("Winter Sky")
+        case .pumpkin: tr("Pumpkin Glow")
+        case .confetti: tr("Birthday Burst")
+        case .ocean: tr("Under the Sea")
+        case .launch: tr("Rocket Trail")
+        case .clockRedwoods: tr("Redwoods")
+        case .clockNebula: tr("Nebula")
+        case .clockTide: tr("Tide")
+        case .clockSolstice: tr("Solstice")
+        case .clockGlacier: tr("Glacier")
+        case .clockAtolls: tr("Atolls")
+        case .clockValley: tr("Valley")
+        case .clockBalloonValley: tr("Balloon Valley")
+        case .clockWindmillHills: tr("Windmill Hills")
+        case .clockFireflyMeadow: tr("Firefly Meadow")
+        case .clockMoonCastle: tr("Moon Castle")
+        case .clockBeaconBay: tr("Beacon Bay")
+        case .clockPaperFleet: tr("Paper Fleet")
+        case .clockLotusPond: tr("Lotus Pond")
+        case .clockCoralGarden: tr("Coral Garden")
+        case .clockJellyfishDrift: tr("Jellyfish Drift")
+        case .clockStarObservatory: tr("Star Observatory")
+        case .clockMidnightExpress: tr("Midnight Express")
+        case .clockSkyLanterns: tr("Sky Lanterns")
+        case .candyCane: tr("Candy Cane Snow")
+        case .lantern: tr("Lantern Trail")
+        default: FuseStyle(theme: self)?.title ?? tr("Timer")
         }
     }
 
     var icon: String {
         switch self {
-        case .dusk: "moon.stars.fill"
+        case .goodnight, .dusk: "moon.stars.fill"
+        case .webSling: "cube.transparent"
         case .beams: "sparkles"
         case .coaster: "point.topleft.down.to.point.bottomright.curvepath"
         case .blocks: "square.stack.3d.up.fill"
@@ -45,15 +149,50 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
         case .clockRedwoods: "tree.fill"
         case .clockNebula: "sparkles"
         case .clockTide: "water.waves"
+        case .clockSolstice: "moon.haze.fill"
+        case .clockGlacier: "mountain.2.fill"
+        case .clockAtolls: "water.waves"
+        case .clockValley: "sun.horizon.fill"
+        case .clockBalloonValley: "balloon.fill"
+        case .clockWindmillHills: "wind"
+        case .clockFireflyMeadow: "sparkles"
+        case .clockMoonCastle: "moon.stars.fill"
+        case .clockBeaconBay: "light.beacon.max.fill"
+        case .clockPaperFleet: "sailboat.fill"
+        case .clockLotusPond: "leaf.fill"
+        case .clockCoralGarden: "fish.fill"
+        case .clockJellyfishDrift: "water.waves"
+        case .clockStarObservatory: "telescope"
+        case .clockMidnightExpress: "tram.fill"
+        case .clockSkyLanterns: "flame.fill"
         case .candyCane: "snowflake.circle.fill"
         case .lantern: "lamp.table.fill"
         default: FuseStyle(theme: self)?.icon ?? "sparkles"
         }
     }
 
+    // Older Christmas timers used Winter Sky before the illustrated tree existed.
+    var calendarArt: FuseStyle? { self == .snow ? .christmasTree : FuseStyle(theme: self) }
+
     static func suggest(for title: String, kind: Kind) -> Self {
+        if !Local.english {
+            let activities: [(String, Theme)] = [("Bedtime", .dusk), ("Get Ready for Bed", .goodnight),
+                ("Cleanup", .blocks), ("Coaster Ride", .coaster), ("Birthday", .confetti),
+                ("Christmas", .fuseChristmasTree), ("Halloween", .pumpkin), ("Easter", .fuseSpringEggs)]
+            if let match = activities.first(where: { title.localizedCaseInsensitiveContains(tr($0.0)) }) {
+                return match.1
+            }
+            if let match = allCases.first(where: { $0 != .webSling && title.localizedCaseInsensitiveCompare($0.title) == .orderedSame }) {
+                return match
+            }
+        }
         let words = Set(title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        if kind == .date {
+            if words.contains("christmas") && !words.contains("sleigh") { return .fuseChristmasTree }
+            if words.contains("valentine") || words.contains("valentines") { return .fuseFireflyHeart }
+            if words.contains("new") && !words.isDisjoint(with: ["year", "years"]) { return .fuseDisco }
+        }
         if words.contains("sleigh") { return .fuseSantaSleigh }
         if words.contains("christmas") && words.contains("tree") { return .fuseChristmasTree }
         let matches: [(Self, [String])] = [
@@ -88,37 +227,166 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
 enum Kind: String, Codable, CaseIterable, Identifiable {
     case duration, date
     var id: Self { self }
-    var title: String { self == .duration ? "Minutes" : "Date" }
+    var title: String { self == .duration ? tr("Minutes") : tr("Date") }
+}
+
+struct WebSlingLook: Codable, Equatable, Hashable {
+    enum World: String, Codable, CaseIterable {
+        case surprise, meadow, snowfield, desert
+        var title: String {
+            switch self {
+            case .surprise: tr("Surprise Me")
+            case .meadow: tr("Meadow")
+            case .snowfield: tr("Snowfield")
+            case .desert: tr("Desert")
+            }
+        }
+    }
+
+    enum Activity: String, Codable, CaseIterable {
+        case surprise, explore, cabin, tower, barter
+        var title: String {
+            switch self {
+            case .surprise: tr("Surprise Me")
+            case .explore: tr("Explore")
+            case .cabin: tr("Build a Cabin")
+            case .tower: tr("Build a Tower")
+            case .barter: tr("Barter")
+            }
+        }
+    }
+
+    var world: World = .surprise
+    var activity: Activity = .surprise
+}
+
+enum CountdownTextSize: Int, Codable, CaseIterable {
+    case small = 50, standard = 100, large = 200, extraLarge = 400, huge = 800
+
+    var scale: Double { Double(rawValue) / 100 }
+    var label: String { scale.formatted(.number.precision(.fractionLength(0...1))) + "×" }
+
+    // The optional suggestion service still speaks the old size vocabulary.
+    var suggestionSize: Int {
+        switch self {
+        case .small: 75
+        case .standard: 100
+        case .large: 125
+        case .extraLarge, .huge: 150
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.singleValueContainer()
+        let stored = try values.decode(Int.self)
+        switch stored {
+        case 75: self = .small
+        case 125: self = .large
+        case 150: self = .extraLarge
+        default:
+            guard let size = Self(rawValue: stored) else {
+                throw DecodingError.dataCorruptedError(in: values, debugDescription: "Unknown countdown size")
+            }
+            self = size
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.singleValueContainer()
+        try values.encode(rawValue)
+    }
+}
+
+enum CountdownReadoutFit {
+    static func scale(requested: CGFloat, content: CGSize, available: CGSize) -> CGFloat {
+        guard content.width > 0, content.height > 0 else { return 1 }
+        return max(0, min(requested, available.width / content.width, available.height / content.height))
+    }
 }
 
 struct Countdown: Codable, Identifiable, Equatable {
+    static let maximumMinutes = 999_999
     let id: UUID
     var title: String
     var theme: Theme
     var kind: Kind
     var minutes: Int
+    // Existing saved timers have only whole minutes. Keep the configured
+    // remainder independent of changes to the live deadline.
+    private(set) var extraSeconds: Int?
+    var durationSeconds: Int { minutes * 60 + (extraSeconds ?? 0) }
     var beganAt: Date
     var dueAt: Date
     var pausedAt: Date?
     var targetTimeZone: String?
     var ride: RideAppearance?
+    var webSlingLook: WebSlingLook?
+    var webSlingSeed: UInt32?
+    var activeWebSlingSeed: UInt32 { webSlingSeed ?? withUnsafeBytes(of: id.uuid) { $0.loadUnaligned(as: UInt32.self) } }
+    var textSizeOverride: CountdownTextSize?
+    var textSize: CountdownTextSize { textSizeOverride ?? .standard }
     var showProgressBarOverride: Bool?
     var landscapeMotionOverride: Bool?
+    var fuseSound: Bool?
+    var storySeed: UInt32?
+    var fuseSeed: UInt32?
+    var fuseMaterial: FuseMaterial?
+    var activeFuseMaterial: FuseMaterial { fuseMaterial ?? .shuffled(seed: fuseRun) }
+
+    // The UUID supplies stable randomness for previously saved timers.
+    var fuseRun: UInt32 {
+        fuseSeed ?? withUnsafeBytes(of: id.uuid) { $0.loadUnaligned(as: UInt32.self) }
+    }
+    var fuseSoundName: String { ["FuseHiss", "FuseCrackle", "FuseFizz"][Int(fuseRun % 3)] }
+    // Optional fields keep libraries written by earlier builds readable.
+    var starterKey: String?
+    var randomLook: Bool?
+    var automaticTitle: Bool?
+    var ready: Bool?
+    var eventPreset: EventPreset?
+
+    var displayTitle: String {
+        if starterKey != nil { return tr(title) }
+        guard automaticTitle == true else { return title }
+        let look = randomLook == true ? tr("Random") : theme == .coaster ? rideLook.layout.title : theme.title
+        if kind == .duration { return Local.duration(durationSeconds) + " · " + look }
+        return [eventPreset.map { tr($0.rawValue) }, targetLabel(), targetClock(), look]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    // Library titles can include the target time and look. Playback needs only the event.
+    var playbackEventName: String? {
+        guard kind == .date else { return nil }
+        if let starterKey {
+            return starterKey.hasPrefix("christmas-") ? tr("Christmas Day") : tr(title)
+        }
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if automaticTitle != true && !name.isEmpty { return name }
+        if let eventPreset, eventPreset != .custom {
+            return eventPreset == .christmas ? tr("Christmas Day") : tr(eventPreset.rawValue)
+        }
+        return targetLabel(compact: true)
+    }
 
     var animatesLandscape: Bool { landscapeMotionOverride ?? true }
 
-    var showsProgressBar: Bool { showProgressBarOverride ?? true }
+    var showsProgressBar: Bool { kind == .duration && (showProgressBarOverride ?? true) }
+
+    var dateIllustration: FuseStyle? { kind == .date ? theme.calendarArt : nil }
+    var burningFuse: FuseStyle? { kind == .duration ? FuseStyle(theme: theme) : nil }
 
     init(id: UUID = UUID(), title: String, theme: Theme, kind: Kind,
-         minutes: Int, beganAt: Date, dueAt: Date, targetTimeZone: String? = nil,
+         minutes: Int, extraSeconds: Int = 0, beganAt: Date, dueAt: Date, targetTimeZone: String? = nil,
          ride: RideAppearance? = nil, showProgressBar: Bool? = nil, landscapeMotion: Bool? = nil) {
         self.id = id
         self.title = title
         self.theme = theme
         self.kind = kind
-        self.minutes = max(1, min(1_440, minutes))
+        let half = kind == .duration && extraSeconds == 30 && minutes < Self.maximumMinutes
+        self.minutes = max(half ? 0 : 1, min(Self.maximumMinutes, minutes))
+        self.extraSeconds = half ? 30 : nil
         self.beganAt = beganAt
-        self.dueAt = dueAt
+        self.dueAt = kind == .duration ? min(dueAt, beganAt.addingTimeInterval(Double(Self.maximumMinutes) * 60)) : dueAt
         self.targetTimeZone = targetTimeZone
         self.showProgressBarOverride = showProgressBar
         self.landscapeMotionOverride = landscapeMotion
@@ -126,17 +394,42 @@ struct Countdown: Codable, Identifiable, Equatable {
     }
 
     static func duration(title: String, minutes: Int, theme: Theme, now: Date) -> Self {
-        let minutes = max(1, min(1_440, minutes))
+        let minutes = max(1, min(Self.maximumMinutes, minutes))
         return .init(title: title, theme: theme, kind: .duration, minutes: minutes,
                      beganAt: now, dueAt: now.addingTimeInterval(TimeInterval(minutes) * 60))
     }
 
     func restarted(at now: Date) -> Self {
         guard kind == .duration else { return self }
-        return .init(id: id, title: title, theme: theme, kind: .duration, minutes: minutes,
-                     beganAt: now, dueAt: now.addingTimeInterval(TimeInterval(minutes) * 60),
-                     ride: theme == .coaster ? rideLook.rerolled() : ride,
-                     showProgressBar: showProgressBarOverride, landscapeMotion: landscapeMotionOverride)
+        var next = self
+        next.beganAt = now
+        next.dueAt = now.addingTimeInterval(TimeInterval(durationSeconds))
+        next.pausedAt = nil
+        next.ready = nil
+        if randomLook == true {
+            next.theme = Theme.allCases.filter { $0 != theme && $0 != .webSling }.randomElement() ?? .beams
+        }
+        if next.theme == .webSling { next.webSlingSeed = .random(in: .min ... .max) }
+        if next.theme.isCastle { next.storySeed = .random(in: .min ... .max) }
+        if FuseStyle(theme: next.theme) != nil { next.fuseSeed = UInt32.random(in: .min ... .max) }
+        if next.theme == .coaster { next.ride = rideLook.rerolled() }
+        return next
+    }
+
+    func adjustingRemaining(by seconds: TimeInterval, at now: Date) -> Self {
+        let clock = pausedAt ?? now
+        guard kind == .duration, dueAt > clock else { return self }
+        var next = self
+        next.dueAt = min(clock.addingTimeInterval(Double(Self.maximumMinutes) * 60),
+                         max(clock.addingTimeInterval(10), dueAt.addingTimeInterval(seconds)))
+        return next
+    }
+
+    func finalBeat(at now: Date) -> (intensity: Double, pulse: Double) {
+        let remaining = dueAt.timeIntervalSince(pausedAt ?? now)
+        guard theme != .goodnight, remaining > 0 && remaining <= 10 else { return (0, 0) }
+        let beat = ceil(remaining) - remaining
+        return ((11 - ceil(remaining)) / 10, pow(max(0, 1 - beat * 2.4), 3))
     }
 
     var rideLook: RideAppearance { ride ?? .legacy(id: id) }
@@ -185,10 +478,10 @@ struct Countdown: Codable, Identifiable, Equatable {
         return DurationPrefix(zero: visibility(from: 7), colon: visibility(from: 9))
     }
 
-    /// Keep the normal 50% readout through the deadline, then fade to zero in one second.
+    /// Fade from the appropriate contrast for each clock over the same one-second interval.
     func readoutOpacity(at now: Date) -> Double {
         let age = (pausedAt ?? now).timeIntervalSince(dueAt)
-        return 0.5 * (1 - min(1, max(0, age)))
+        return (kind == .date ? 0.85 : 0.5) * (1 - min(1, max(0, age)))
     }
 
     func sample(at now: Date) -> TimerSample {
@@ -203,15 +496,68 @@ struct DurationPrefix {
     let colon: Double
 }
 
+/// One second per number, including one second for zero after the deadline.
+struct FinaleDigit: Equatable {
+    static let start = 10
+    let number: Int
+    let phase: Double
+    let intensity: Double
+    let height: Double
+    let opacity: Double
+    let burst: Double
+
+    init?(remaining: TimeInterval, reduceMotion: Bool) {
+        guard remaining <= Double(Self.start), remaining > -1 else { return nil }
+        let digit = Int(ceil(remaining))
+        let t = Double(digit) - remaining
+        number = digit
+        phase = t
+        let power = Double(Self.start - digit) / Double(Self.start)
+        intensity = power
+        if reduceMotion {
+            height = 0.32
+            opacity = digit == 0 ? 1 - t : 1
+            burst = 0
+            return
+        }
+        func ease(_ start: Double, _ end: Double) -> Double {
+            let x = min(1, max(0, (t - start) / (end - start)))
+            return x * x * (3 - 2 * x)
+        }
+        // Strike, recoil, second pulse, then pull back into the center.
+        let rise = ease(0, 0.24 - 0.08 * power)
+        let recoil = ease(0.24, 0.41) - ease(0.41, 0.59)
+        let exit = ease(digit == 0 ? 0.29 : 0.63, digit == 0 ? 0.77 : 1)
+        let peak = 0.29 + 0.25 * power
+        height = peak * (0.54 + 0.46 * rise - (0.09 + 0.09 * power) * recoil - 0.73 * exit)
+        opacity = (0.52 + 0.48 * ease(0, 0.09)) * (1 - ease(digit == 0 ? 0.24 : 0.76, digit == 0 ? 0.78 : 1))
+        burst = ease(0.04, 0.19) * (1 - ease(0.29, 0.88))
+    }
+}
+
 struct TimerSample {
     let seconds: Int
     let elapsed: Double
     var done: Bool { seconds == 0 }
     var clock: String {
         let h = seconds / 3_600, m = (seconds / 60) % 60, s = seconds % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+        return (h > 0 ? [Local.digits(h), Local.digits(m, 2)] : [Local.digits(m)])
+            .joined(separator: ":") + ":" + Local.digits(s, 2)
     }
+    private static let remainingFormatter: DateComponentsFormatter = {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.day, .hour, .minute, .second]
+        formatter.unitsStyle = .full
+        formatter.includesTimeRemainingPhrase = true
+        formatter.zeroFormattingBehavior = .dropAll
+        return formatter
+    }()
+
     var spokenRemaining: String {
+        if !Local.english {
+            let value = Self.remainingFormatter.string(from: TimeInterval(seconds)) ?? ""
+            return value.isEmpty ? Local.digits(seconds) + " " + tr("SECONDS") : value
+        }
         let parts = [(day, "day"), (hour, "hour"), (minute, "minute"), (second, "second")]
         let units = parts.filter { $0.0 > 0 }.map { count, unit in
             "\(count) \(unit)" + (count == 1 ? "" : "s")
@@ -224,7 +570,7 @@ struct TimerSample {
     var second: Int { seconds % 60 }
 }
 
-enum EventPreset: String, CaseIterable, Identifiable {
+enum EventPreset: String, Codable, CaseIterable, Identifiable {
     case halloween = "Halloween", christmas = "Christmas", vacation = "Vacation", birthday = "Birthday", custom = "My own event"
     var id: Self { self }
 
@@ -236,6 +582,9 @@ enum EventPreset: String, CaseIterable, Identifiable {
         case .vacation: return calendar.date(byAdding: .day, value: 14, to: now) ?? now.addingTimeInterval(1_209_600)
         case .birthday, .custom: return calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86_400)
         }
+        let zone = calendar.timeZone
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
         let midnight = calendar.startOfDay(for: now)
         return calendar.nextDate(after: midnight, matching: DateComponents(month: monthDay.0, day: monthDay.1, hour: 0, minute: 0),
                                  matchingPolicy: .nextTime) ?? now.addingTimeInterval(86_400)
@@ -255,17 +604,376 @@ final class Library {
         }
     }
 
+    private func persist() {
+        if let encoded = try? JSONEncoder().encode(timers) { defaults.set(encoded, forKey: Self.key) }
+    }
+
     func save(_ timer: Countdown) {
         if let index = timers.firstIndex(where: { $0.id == timer.id }) {
             timers[index] = timer
         } else {
             timers.insert(timer, at: 0)
         }
-        if let encoded = try? JSONEncoder().encode(timers) { defaults.set(encoded, forKey: Self.key) }
+        persist()
     }
 
     func remove(_ id: UUID) {
         timers.removeAll { $0.id == id }
-        if let encoded = try? JSONEncoder().encode(timers) { defaults.set(encoded, forKey: Self.key) }
+        persist()
+    }
+
+    func move(_ id: UUID, to destination: Int) {
+        guard let index = timers.firstIndex(where: { $0.id == id }),
+              timers.indices.contains(destination), destination != index else { return }
+        let timer = timers.remove(at: index)
+        timers.insert(timer, at: destination)
+        persist()
+    }
+
+    func refreshStarters(at now: Date, zone: TimeZone = .current) {
+        let options = StarterTimers.make(at: now, zone: zone)
+        let eligible = Set(options.compactMap(\.starterKey))
+        var offered = Set(defaults.stringArray(forKey: "offered-starters") ?? [])
+        var next = timers.filter { timer in
+            guard let key = timer.starterKey else { return true }
+            offered.insert(key)
+            return eligible.contains(key)
+        }
+        // Edited timers lose their starter key. Preserve their chosen artwork,
+        // along with the original starter's ID, ordering and running deadline.
+        for i in next.indices where next[i].starterKey == "bedtime" && next[i].theme == .dusk {
+            next[i].theme = .goodnight
+        }
+        for timer in options {
+            guard let key = timer.starterKey, offered.insert(key).inserted else { continue }
+            // A matching timer created before the upgrade already serves this purpose.
+            guard !next.contains(where: { $0.title == timer.title && $0.kind == timer.kind &&
+                (timer.kind == .duration ? $0.durationSeconds == timer.durationSeconds : $0.dueAt == timer.dueAt) }) else { continue }
+            next.append(timer)
+        }
+        if next != timers { timers = next; persist() }
+        defaults.set(offered.sorted(), forKey: "offered-starters")
+    }
+
+    func remember(_ id: UUID, at now: Date) {
+        defaults.set(id.uuidString, forKey: "last-played")
+        defaults.set(now, forKey: "last-active")
+    }
+
+    func lastActiveAge(at now: Date) -> TimeInterval? {
+        (defaults.object(forKey: "last-active") as? Date).map { now.timeIntervalSince($0) }
+    }
+
+    func canResume(_ item: Countdown, at now: Date) -> Bool {
+        guard item.kind == .duration, item.ready != true, !item.sample(at: now).done,
+              defaults.string(forKey: "last-played") == item.id.uuidString,
+              let last = defaults.object(forKey: "last-active") as? Date else { return false }
+        return (0...1200).contains(now.timeIntervalSince(last))
+    }
+
+    func open(_ item: Countdown, at now: Date) -> Countdown {
+        let result = item.kind == .duration && !canResume(item, at: now) ? item.restarted(at: now) : item
+        if result != item { save(result) }
+        remember(item.id, at: now)
+        return result
+    }
+}
+
+enum StarterTimers {
+    static func make(at now: Date, zone: TimeZone) -> [Countdown] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let year = calendar.component(.year, from: now)
+        let day = calendar.startOfDay(for: now)
+        func date(_ month: Int, _ day: Int, nextYear: Bool = false) -> Date {
+            calendar.date(from: DateComponents(year: year + (nextYear ? 1 : 0), month: month, day: day))!
+        }
+        var items: [Countdown] = []
+        func quick(_ key: String, _ title: String, _ minutes: Int, _ theme: Theme) {
+            var item = Countdown.duration(title: title, minutes: minutes, theme: theme, now: now)
+            item.starterKey = key
+            item.ready = true
+            if key == "random" { item.randomLook = true }
+            items.append(item)
+        }
+        quick("cleanup", "Cleanup", 5, .blocks)
+        quick("ride", "Coaster Ride", 15, .coaster)
+        quick("bedtime", "Get Ready for Bed", 20, .goodnight)
+        quick("random", "Random", 30, .beams)
+
+        func event(_ key: String, _ name: String, _ theme: Theme, _ target: Date) {
+            var item = Countdown(title: name, theme: theme, kind: .date, minutes: 1,
+                                 beganAt: now, dueAt: target, targetTimeZone: zone.identifier)
+            item.starterKey = "\(key)-\(calendar.component(.year, from: target))"
+            items.append(item)
+        }
+        if (date(9, 1)..<date(12, 25)).contains(day) {
+            event("christmas", "Christmas", .fuseChristmasTree, date(12, 25))
+        }
+        if day >= date(11, 1) { event("eve", "New Year’s Eve", .fuseDisco, date(12, 31)) }
+        if day < date(2, 14) { event("valentine", "Valentine’s Day", .fuseFireflyHeart, date(2, 14)) }
+        let easter = easterSunday(year: year, calendar: calendar)
+        if (date(2, 10)...easter).contains(day) { event("easter", "Easter", .fuseSpringEggs, easter) }
+        if (date(10, 1)..<date(11, 1)).contains(day) { event("halloween", "Halloween", .pumpkin, date(10, 31)) }
+
+        let seasons: [(Int, String, Theme)] = [(3, "Spring", .clockValley), (6, "Summer", .clockAtolls),
+                                                (9, "Fall", .clockRedwoods), (12, "Winter", .clockGlacier)]
+        let season = seasons.first { date($0.0, 1) > day } ?? seasons[0]
+        event("season-\(season.0)", "First Day of \(season.1)", season.2,
+              date(season.0, 1, nextYear: day >= date(12, 1)))
+        return items
+    }
+
+    // Gregorian computus (Meeus/Jones/Butcher).
+    private static func easterSunday(year: Int, calendar: Calendar) -> Date {
+        let a = year % 19, b = year / 100, c = year % 100
+        let d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3
+        let h = (19 * a + b - d - g + 15) % 30
+        let i = c / 4, k = c % 4
+        let l = (32 + 2 * e + 2 * i - h - k) % 7
+        let m = (a + 11 * h + 22 * l) / 451
+        let n = h + l - 7 * m + 114
+        return calendar.date(from: DateComponents(year: year, month: n / 31, day: n % 31 + 1))!
+    }
+}
+
+struct StillKey: Hashable {
+    let theme: Theme
+    let ride: RideAppearance?
+    let seed: UInt32
+    let material: FuseMaterial
+    let dateIllustration: FuseStyle?
+    let fuseSpan: TimeInterval
+
+    init(_ timer: Countdown, previewTheme: Theme? = nil) {
+        theme = previewTheme ?? (timer.theme == .goodnight ? .clockMoonCastle : timer.theme)
+        ride = theme == .coaster ? timer.rideLook : nil
+        dateIllustration = timer.dateIllustration
+        let fuse = timer.kind == .duration && FuseStyle(theme: theme) != nil
+        fuseSpan = fuse ? Double(timer.durationSeconds) : 0
+        seed = fuse ? timer.fuseRun : 0
+        material = fuse ? timer.activeFuseMaterial : .honey
+    }
+}
+
+/// Calendar requests stay on device, including personal names and dates.
+struct EventRequest {
+    let name: String
+    let target: Date
+    let preset: EventPreset
+
+    private static let months: [String: Int] = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        var names = ["sept": 9]
+        for symbols in [calendar.monthSymbols, calendar.shortMonthSymbols] {
+            for (index, symbol) in symbols.enumerated() { names[symbol.lowercased()] = index + 1 }
+        }
+        return names
+    }()
+    private static let ordinals = """
+        first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth
+        fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth twenty-first
+        twenty-second twenty-third twenty-fourth twenty-fifth twenty-sixth twenty-seventh
+        twenty-eighth twenty-ninth thirtieth thirty-first
+        """.split(whereSeparator: \.isWhitespace).map(String.init)
+
+    private static let pattern: NSRegularExpression = {
+        let month = "(?:" + months.keys.joined(separator: "|") + ")\\.?"
+        let day = #"(?:[0-9]{1,2}(?:st|nd|rd|th)?|"# + ordinals.joined(separator: "|").replacingOccurrences(of: "-", with: "[- ]") + ")"
+        let date = "(?:(" + month + ")\\s+(?:the\\s+)?(" + day + ")|(" + day + ")\\s+(?:of\\s+)?(" + month + "))"
+        let time = #"(?:,?\s+([0-9]{4}))?(?:,?\s+(?:at\s+)?([0-9]{1,2})(?::([0-9]{2}))?\s*(am|pm)?)?"#
+        return try! NSRegularExpression(pattern: #"\b"# + date + time + #"[.!?]?$"#, options: .caseInsensitive)
+    }()
+
+    init?(_ input: String, now: Date = .now, calendar: Calendar = .current) {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= 240,
+              let match = Self.pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range, in: text) else { return nil }
+        func part(_ index: Int) -> String? {
+            Range(match.range(at: index), in: text).map { text[$0].lowercased() }
+        }
+        guard let monthName = part(1) ?? part(4),
+              let month = Self.months[monthName.trimmingCharacters(in: .punctuationCharacters)],
+              let token = part(2) ?? part(3),
+              let day = Int(token.prefix(while: \.isNumber)) ??
+                Self.ordinals.firstIndex(of: token.replacingOccurrences(of: " ", with: "-")).map({ $0 + 1 }) else { return nil }
+        let year = part(5).flatMap(Int.init)
+        var hour = Int(part(6) ?? "0") ?? 0
+        let minute = Int(part(7) ?? "0") ?? 0
+        if let period = part(8) {
+            guard (1...12).contains(hour) else { return nil }
+            hour = hour % 12 + (period == "pm" ? 12 : 0)
+        } else if part(6) != nil && part(7) == nil { return nil }
+
+        var civil = Calendar(identifier: .gregorian)
+        civil.timeZone = calendar.timeZone
+        let first = year ?? civil.component(.year, from: now)
+        // Round-trip to reject normalized dates such as February 30 and skipped hours.
+        // Eight years covers a leap day across a non-leap century.
+        let candidates = first...(year ?? (first + 8))
+        guard let date = candidates.lazy.compactMap({ y -> Date? in
+            let parts = DateComponents(year: y, month: month, day: day, hour: hour, minute: minute)
+            guard let date = civil.date(from: parts), date > now, civil.date(date, matchesComponents: parts) else { return nil }
+            return date
+        }).first else { return nil }
+        target = date
+        let eventName = String(text[..<range.lowerBound])
+            .replacingOccurrences(of: #"(?i)^(?:(?:please )?(?:make|create|set|start|build) (?:me )?)?(?:a )?count\s*down(?: timer)? (?:to|until|for)\s+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\b(?:on|for|by|until)\s+(?:the\s+)?$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",:–-")))
+        name = TimerName.titleCase(eventName)
+        preset = name.lowercased().split(whereSeparator: { !$0.isLetter }).contains("birthday") ? .birthday : .custom
+    }
+}
+
+/// Interpret the text returned by the system keyboard, whether typed or dictated.
+struct TimerRequest: Equatable {
+    let minutes: Int
+    let name: String
+    let random: Bool
+    var theme: Theme { Theme.suggest(for: name, kind: .duration) }
+
+    private static let numbers: [String: Int] = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.numberStyle = .spellOut
+        var values = ["a": 1, "an": 1]
+        for n in 0...99 {
+            if let text = formatter.string(from: NSNumber(value: n)) {
+                values[text.replacingOccurrences(of: "-", with: " ")] = n
+            }
+        }
+        return values
+    }()
+
+    // Normalize complete duration phrases before passing them to the bounded
+    // parser. Keep the activity in its original language, including diacritics.
+    static func normalize(_ phrase: String, locale: Locale, minutes: String, hours: String) -> String {
+        var source = phrase.lowercased(with: locale)
+        switch locale.language.languageCode?.identifier {
+        case "ar":
+            for (term, equivalent) in [("دقيقتان", "2 دقيقة"), ("دقيقتين", "2 دقيقة"),
+                                       ("ساعتان", "2 ساعة"), ("ساعتين", "2 ساعة")] {
+                source = source.replacingOccurrences(of: term, with: equivalent)
+            }
+            if source == "دقيقة" || source == "ساعة" { source = "1 " + source }
+        case "he":
+            source = source.replacingOccurrences(of: "שתי דקות", with: "2 דקות")
+                .replacingOccurrences(of: "שעתיים", with: "2 שעות")
+            if source == "דקה" || source == "שעה" { source = "1 " + source }
+        default: break
+        }
+        let text = source.map { char in
+            char.isNumber && char.unicodeScalars.allSatisfy(CharacterSet.decimalDigits.contains)
+                ? String(char.wholeNumberValue ?? 0) : String(char)
+        }.joined()
+        let minuteWords = minutes.components(separatedBy: " ")
+        let units = (minuteWords + hours.components(separatedBy: " ")).sorted { $0.count > $1.count }
+        let choices = units.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        let compact = ["ja", "ko", "zh", "th"].contains(locale.language.languageCode?.identifier ?? "")
+        let end = compact ? "" : #"(?![\p{L}\p{M}])"#
+        guard let expression = try? NSRegularExpression(pattern:
+            #"([0-9]+|[\p{L}\p{M}]+)\s*-?\s*("# + choices + ")" + end) else { return text }
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .spellOut
+        var result = text
+        for match in expression.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            let amount = (text as NSString).substring(with: match.range(at: 1))
+            let unit = (text as NSString).substring(with: match.range(at: 2))
+            guard let n = Int(amount) ?? formatter.number(from: amount)?.intValue, (0...Countdown.maximumMinutes).contains(n),
+                  let range = Range(match.range, in: result) else { continue }
+            result.replaceSubrange(range, with: " \(n) " + (minuteWords.contains(unit) ? "minutes " : "hours "))
+        }
+        return result
+    }
+
+    init?(_ phrase: String) {
+        let input = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard input.count <= 240,
+              input.range(of: #"\d[.:,/٫]\d"#, options: .regularExpression) == nil else { return nil }
+        let text = Local.english ? input.lowercased() : Self.normalize(input, locale: .current,
+            minutes: tr("minute minutes"), hours: tr("hour hours"))
+        guard !text.isEmpty, text.count <= 240,
+              text.range(of: #"(?:^|\s)[−-]\s*\d|\d[.:,/]\d"#, options: .regularExpression) == nil else { return nil }
+        let words = text.replacingOccurrences(of: #"([0-9])([a-z])"#, with: "$1 $2", options: .regularExpression)
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let hours = ["hour", "hours", "hr", "hrs", "h"]
+        let mins = ["minute", "minutes", "min", "mins", "m"]
+        var used = Set<Int>()
+        var hour: Int?
+        var minute: Int?
+        for i in words.indices where hours.contains(words[i]) || mins.contains(words[i]) {
+            guard i > 0 else { return nil }
+            let pair = i >= 2 ? Self.numbers[words[i-2] + " " + words[i-1]] : nil
+            guard let amount = pair ?? Int(words[i-1]) ?? Self.numbers[words[i-1]],
+                  (0...Countdown.maximumMinutes).contains(amount) else { return nil }
+            used.formUnion((i - (pair == nil ? 1 : 2))...i)
+            if hours.contains(words[i]) {
+                guard hour == nil else { return nil }
+                hour = amount
+            } else {
+                guard minute == nil else { return nil }
+                minute = amount
+            }
+        }
+        minutes = (hour ?? 0) * 60 + (minute ?? 0)
+        guard (1...Countdown.maximumMinutes).contains(minutes) else { return nil }
+        var rest = words.indices.filter { !used.contains($0) }.map { words[$0] }
+        let unsupported = ["second", "seconds", "sec", "secs", "half", "quarter", "minus", "negative", "point", "or"]
+        guard !rest.contains(where: { word in
+            unsupported.contains(word) || word.contains(where: \.isNumber)
+                || (Self.numbers[word] != nil && word != "a" && word != "an")
+        }) else { return nil }
+        let filler = [tr("Timer").lowercased(), "a", "an", "the", "for", "of", "to", "and", "timer", "countdown", "please"]
+        let commands = ["set", "start", "make", "create", "me", "called", "named"]
+        while let first = rest.first, filler.contains(first) || commands.contains(first) { rest.removeFirst() }
+        while let last = rest.last, filler.contains(last) { rest.removeLast() }
+        random = rest == ["random"] || rest.joined(separator: " ") == tr("Random").lowercased()
+        // Parse normalized words, but keep the original spelling of the name.
+        let tokens = input.matches(of: #/\p{L}+|\p{N}+/#)
+        if random || rest.isEmpty {
+            name = ""
+        } else if tokens.count == words.count,
+                  let start = words.indices.first(where: { !used.contains($0) && words[$0...].starts(with: rest) }) {
+            let end = start + rest.count - 1
+            name = TimerName.titleCase(String(input[tokens[start].range.lowerBound..<tokens[end].range.upperBound]))
+        } else {
+            name = TimerName.titleCase(rest.joined(separator: " "))
+        }
+    }
+}
+
+struct BedtimeLights {
+    static let count = 20
+    let rooms: [Int]
+    let slot: Int
+    let phase: Double
+    var chapter: Int { slot }
+    let progress: Double
+
+    init(progress: Double, seed: UInt32) {
+        var order = Array(0..<Self.count)
+        var state = UInt64(seed)
+        for i in stride(from: Self.count-1, through: 1, by: -1) {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            order.swapAt(i, Int((state >> 32) % UInt64(i + 1)))
+        }
+        rooms = order
+        self.progress = min(1, max(0, progress))
+        // TimerSample computes 1 - remaining/span. Snap round-off at each
+        // twentieth so the chapter change and the light going out agree.
+        let chapters = self.progress * Double(Self.count)
+        let time = abs(chapters-chapters.rounded()) < 1e-12 ? chapters.rounded() : chapters
+        slot = min(Self.count-1, Int(time))
+        phase = time - Double(slot)
+    }
+
+    func light(at rank: Int) -> Double {
+        if rank != slot { return rank < slot ? 0 : 1 }
+        let remaining = min(1, (1-phase)/0.18)
+        return remaining*remaining*(3-2*remaining)
     }
 }

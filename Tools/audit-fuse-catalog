@@ -1,0 +1,90 @@
+#!/bin/bash
+# Run from the repo root on macOS. Standard output is the validated catalog TSV.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+{
+  cat Sources/{WorldScene,CoasterCourse,FuseCatalog,TimerModel}.swift
+  sed '/^struct FuseBurstSprites {/,$d' Sources/FuseBurstSprites.swift
+  grep 'private var fuses:' Sources/SceneLookPicker.swift
+  cat <<'SWIFT'
+import CryptoKit
+struct Asset: Decodable {
+    let id, subject, sha256: String
+    let width, height: Int
+}
+struct ImageSet: Decodable {
+    struct File: Decodable { let filename: String }
+    let images: [File]
+}
+func data(_ file: String) throws -> Data { try Data(contentsOf: URL(fileURLWithPath: file)) }
+func check(_ ok: Bool, _ context: String) {
+    if !ok { fputs("Catalog check failed: "+context+"\n", stderr); exit(1) }
+}
+func slug(_ string: String) -> String {
+    string.replacingOccurrences(of: "’s ", with: " ").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        .filter { $0.isLetter || $0.isNumber }
+}
+let decoder = JSONDecoder()
+let records = try decoder.decode([Asset].self, from: data("docs/fuse-artwork-manifest.json"))
+let assets = Dictionary(uniqueKeysWithValues: records.map { ($0.id,$0) })
+let root = "Sources/FuseArt.xcassets"
+let sets = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".imageset") }
+check(Set(sets) == Set(assets.keys.map { $0+".imageset" }), "Catalog/manifest mismatch")
+var hashes = Set<String>()
+for asset in records {
+    let folder = root + "/" + asset.id + ".imageset/"
+    let info = try decoder.decode(ImageSet.self, from: data(folder+"Contents.json"))
+    check(info.images.count == 1, asset.id)
+    let png = try data(folder+info.images[0].filename)
+    let hash = SHA256.hash(data: png).map { String(format: "%02x",$0) }.joined()
+    check(hash == asset.sha256 && hashes.insert(hash).inserted, asset.id + " hash")
+    let image = NSBitmapImageRep(data: png)
+    check(image?.pixelsWide == asset.width && image?.pixelsHigh == asset.height && image?.hasAlpha == true, asset.id)
+}
+let styles = FuseStyle.allCases
+check(styles.count == 32 && fuses.count == 32 && Set(fuses) == Set(styles.map(\.theme)), "Selector")
+let suite = "FuseCatalog-" + UUID().uuidString
+let defaults = UserDefaults(suiteName: suite)!
+defer { defaults.removePersistentDomain(forName: suite) }
+let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+var setsOfProps = Set<Set<FuseBurstProp>>()
+var heroes = Set<String>()
+var rows = ["selector\ttitle\tstyleID\tartwork\tmanifest\tprops (zero-based atlas/cell)\tstarts"]
+for theme in fuses {
+    let style = FuseStyle(theme: theme)!
+    let hero = assets[style.artworkName]!
+    check(heroes.insert(hero.id).inserted && style.theme == theme && theme.title == style.title, theme.rawValue)
+    check(slug(String(hero.subject.dropFirst(3))) == slug(theme.title), hero.subject + " vs " + theme.title)
+    let props = FuseBurstPalette.props(styleID: style.rawValue)
+    check(props.count == 4 && Set(props).count == 4 && setsOfProps.insert(Set(props)).inserted, theme.rawValue+" props")
+    for prop in props {
+        check(assets[String(format:"fuse-burst-atlas-%02d", prop.atlas+1)] != nil && (0...15).contains(prop.cell), theme.rawValue)
+    }
+    for bar in [false,true] {
+        let timer = Countdown(title: theme.title, theme: theme, kind: .duration, minutes: 1,
+                              beganAt: start, dueAt: start.addingTimeInterval(60), showProgressBar: bar)
+        var current = timer
+        for cycle in 0...2 {
+            let t = start.addingTimeInterval(Double(cycle)*80)
+            Library(defaults: defaults).save(current)
+            let loaded = Library(defaults: defaults).timers
+            check(loaded == [current] && current.id == timer.id && current.showsProgressBar == bar, theme.rawValue+" persistence")
+            let item = loaded[0]
+            check(item.theme == theme && item.beganAt == t && item.dueAt == t.addingTimeInterval(60), theme.rawValue+" deadline")
+            check(item.sample(at: t).elapsed == 0 && !item.sample(at: t.addingTimeInterval(59.999)).done && item.sample(at: item.dueAt).done, theme.rawValue+" zero")
+            check(item.readoutOpacity(at: t) == 0.5 && item.readoutOpacity(at: item.dueAt) == 0.5 &&
+                  item.readoutOpacity(at: item.dueAt.addingTimeInterval(1)) == 0, theme.rawValue+" fade")
+            current = item.restarted(at: t.addingTimeInterval(80))
+        }
+        Library(defaults: defaults).remove(timer.id)
+    }
+    let slots = props.map { "\($0) \($0.atlas)/\($0.cell)" }.joined(separator: ", ")
+    rows.append("look-\(theme.rawValue)\t\(theme.title)\t\(style.rawValue)\t\(hero.id)\t\(hero.subject)\t\(slots)\t6")
+}
+check(assets.count == 35, "Expected 32 paintings and 3 atlases")
+print(rows.joined(separator: "\n"))
+SWIFT
+} > "$tmp/audit.swift"
+swift "$tmp/audit.swift"

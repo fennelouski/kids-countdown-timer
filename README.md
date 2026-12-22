@@ -1,61 +1,62 @@
-# Kids Countdown Timer (tvOS)
+<p align="center">
+  <a href="https://countdown.nathanfennel.com/"><img src="docs/countdown.svg" width="100%" alt="Kids Countdown Timer for Apple TV, iPhone, iPad and Mac"></a>
+</p>
 
-Native SwiftUI prototype for Apple TV. New timer opens a Remote-friendly editor. Choose Minutes or Date, optionally name it and pick a look, then choose Save and start. The timer becomes full screen and is available in the local library. No account, network call, media download, or external content is required.
+<p align="center">
+  <strong>Race a roller coaster to the finish line. Watch a castle fall asleep, one window at a time.</strong>
+</p>
+<p align="center">
+  <a href="https://countdown.nathanfennel.com/"><strong>Start a web timer ↗</strong></a>
+  &nbsp; · &nbsp; <a href="#pick-a-world">Explore the scenes</a>
+  &nbsp; · &nbsp; <a href="#run-the-app">Run the app</a>
+  &nbsp; · &nbsp; <a href="https://countdown.nathanfennel.com/support">Get help</a>
+</p>
 
-- **Minutes:** presets from 1 to 30 minutes and one- or ten-minute adjustments up to 24 hours. Running timers are anchored to absolute deadlines. Pause/resume and restart persist; opening an expired quick timer starts it again.
-- **Date:** choose a preset or set a custom date; adjust the hour and minutes with the Remote. Saves the absolute deadline and the chosen time-zone identifier. The editor shows the local date, time and zone. In full screen, the countdown exposes the saved deadline and remaining time as one VoiceOver element. Date timers cannot be paused or restarted.
-- **Looks:** nine original procedural looks. Names suggest a look using deterministic on-device keywords. Any look can be picked manually; there is no AI API or remote inference in this prototype.
-- **Visual progress:** calm textured skies and water, smooth non-strobing light beams, animated coaster track, building blocks, and themed glowing ribbons with a short celebratory particle burst. System Reduce Motion keeps the still backdrop, numeric timer, and progress.
-- **Local persistence:** creation, pause, resume, edits, and deletion stay in tvOS preferences. No cross-device sync. Navigation uses the Siri Remote and the system TV keyboard.
-- **Not a public release:** brand assets, a larger production media catalog, a semantic model, sound/physical-device QA, signing, and App Store submission are outside this development build.
+Kids Countdown gives children a way to see how much time is left. Set 30 seconds for a quick game, five minutes for cleanup, or a date for the next birthday. The scenery follows the clock, even when you pause or change the time.
 
-## Reproduce
+## Pick a world
 
-On the Studio with XcodeGen and the tvOS 26.4 simulator runtime:
+| [![A gold three over the finish line in a red rock canyon](docs/gallery/canyon-finish.png)](docs/gallery/canyon-finish.png) | [![A moonlit castle with silhouettes in the windows](Shelf/Artwork/shelf-clockMoonCastle.jpg)](Shelf/Artwork/shelf-clockMoonCastle.jpg) |
+| :--- | :--- |
+| **Canyon Bend** · Pick a track, speed and number of inversions. The coaster crosses the finish line at zero. | **Moon Castle** · Follow the little stories in 20 windows. One light goes out every 5% of the way to bedtime. |
+| [![A builder with shears and two foxes near a cactus](docs/gallery/websling.png)](docs/gallery/websling.png) | [![A braided fuse winding around a red and gold dragon](Shelf/Artwork/shelf-fuseDragon.jpg)](Shelf/Artwork/shelf-fuseDragon.jpg) |
+| **WebSling** · Watch a builder clear the land, trade tools and finish a project sized to the timer. Stay for sunset on runs of 21 minutes or more. | **Dragon Parade** · Follow the spark around a winding rope until the dragon springs to life. Choose from 32 illustrated fuse themes. |
+| [![Hot air balloons drifting over layers of hills at dusk](Shelf/Artwork/shelf-clockBalloonValley.jpg)](Shelf/Artwork/shelf-clockBalloonValley.jpg) | [![Days, hours, minutes and seconds until Christmas Day](docs/gallery/christmas.png)](docs/gallery/christmas.png) |
+| **Balloon Valley** · Take the slow way across the hills with a sky full of hot air balloons. | **Christmas Day** · Count down to a date in days, hours, minutes and seconds. Snow and twinkling lights keep the tree company. |
 
-```sh
-xcodegen generate
-SIM_ID=$(xcrun simctl create 'Kids Countdown Isolated QA' \
-  'com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-1080p' \
-  'com.apple.CoreSimulator.SimRuntime.tvOS-26-4')
-xcrun simctl boot "$SIM_ID"
-xcodebuild -project KidsCountdown.xcodeproj -scheme KidsCountdown \
-  -destination "platform=tvOS Simulator,id=$SIM_ID" \
-  -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
-```
+*Gallery images include native playback captures, a WebSling development render and Apple TV Top Shelf artwork. Select any image for a closer look.*
 
-Use a new simulator for clean library data. The UI tests press the native remote instead of invoking view actions or pre-seeding the library.
+## Try it with your family
 
-## Metal visual revision
+- **Apple TV** — Put the app in the top row to open recent timers from the Home Screen. Hold Select on a timer to edit, move or delete it. During playback, press Select for controls or Play/Pause to pause. Left adds a minute and Right takes one away.
+- **iPhone and iPad** — Tap for playback controls. Send the countdown to a second screen while keeping the buttons on your device. WebSling plays in landscape on conventional iPhones. On iPhone Duo, partially fold the display to put the scene and clock on separate panels.
+- **Mac** — Add your own photos, pick a transition and export a 1080p countdown video. See the [Mac guide](Mac/README.md) for shortcuts and export details.
+- **Web** — [Make a timer in a browser](https://countdown.nathanfennel.com/). Try “18-minute bedtime timer” or choose a duration and scene yourself. The browser has its own set of backgrounds.
 
-Full-screen playback uses a bundled, native Metal render pipeline: indexed world geometry, hardware depth testing, a perspective camera, shaded steel and rock, layered distant fog, moving light, and spatial finish particles. The first original worlds are **Canyon Run** (a ride through a sunset canyon and finish checkpoint) and **Moon Garden** (a mirrored lake, glass archway, and a spark that approaches a central lantern). The other look presets use the garden scene and vary its color direction in this first pass, not nine authored 3D worlds. Playback centers the countdown at 50% opacity without scene names, status captions, or celebration text. Duration playback holds a leading minute zero for seven seconds, fades it over two seconds, then fades the now-leading colon over the next two seconds. Optional progress uses a five-point line at 20% opacity flush with the bottom edge. The Remote restores controls when hidden. Pause freezes both time and ambient phase; Reduce Motion uses a fixed camera and no moving particle burst.
+Timer libraries stay on each device. Names of recent timers can appear on the Apple TV Home Screen. Read about [privacy and timer suggestions](https://countdown.nathanfennel.com/privacy).
 
-For a private, isolated-simulator capture, the Debug app accepts `SIMCTL_CHILD_KIDS_METAL_PREVIEW=coaster` or `garden` as a launch environment variable. `SIMCTL_CHILD_KIDS_METAL_PREVIEW_SECONDS=22` makes a short real-time demo countdown; it does not speed up the clock. Both conditions use the actual production playback and renderer; Release has no demo entry.
+## Run the app
 
-### Glowing trail countdown worlds
+Open a checked-in Xcode project, choose a scheme and select a compatible destination. Use Xcode 27.1 or newer to compile the iPhone Duo layout APIs.
 
-- **Pumpkin Glow**: the spark runs along the amber trail; at zero it lights up the pumpkin's smile and warm star confetti drifts away.
-- **Candy Cane Snow**: an icy ribbon shortens toward the striped candy cane; snowflakes fall across the scene at zero.
-- **Lantern Trail**: a golden spark follows a meandering trail; the lantern lights and fireflies drift out and upward at zero.
+| Platform | Project | Scheme | Deployment target |
+| --- | --- | --- | --- |
+| Apple TV | [KidsCountdown.xcodeproj](KidsCountdown.xcodeproj) | `KidsCountdown` | tvOS 17+ |
+| iPhone and iPad | [KidsCountdown.xcodeproj](KidsCountdown.xcodeproj) | `KidsCountdownMobile` | iOS 17+ |
+| Mac | [KidsCountdownMac.xcodeproj](Mac/KidsCountdownMac.xcodeproj) | `KidsCountdownMac` | macOS 14+ |
 
-Each scene is generated in Metal from the same elapsed fraction and deadline as the clock. Pause freezes the spark. With Reduce Motion the numeric clock and progress remain, the trail updates at the timer cadence, and the zero pose lights up without particle motion.
+Press **⌘R** to run or **⌘U** to test. For a physical device, choose your development team and matching identifiers for the app and its extensions. The Apple TV app and Top Shelf extension share a keychain access group.
 
-## Roller coaster courses
+For a local web preview, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory Website` and open [localhost:8000](http://localhost:8000). This serves the browser timer with local parsing. The optional [suggestion endpoint](Website/api) runs separately.
 
-Pick a layout, its scenery, and a rail color independently in the timer editor. Canyon Bend, Ridge Runner, Cloud Figure Eight, and Island Rings are separate arc-length-sampled 3D tracks. The finish cloth appears only on the final approach; the driver's viewpoint crosses the real banner plane at the deadline and coasts to a full stop over four seconds. Long timers add complete laps at the same cruise speed instead of slowing the whole ride down or accelerating the last part. Pausing and reopening keep the current course phase and scenery seed; a deliberate restart rerolls prop placement, cloud phase and lighting within the chosen palette. In **Track, setting & paint**, enable **Change each run** independently for scenery and rail paint. Each enabled choice changes on restart or **Remix scenery**. Picking a specific option pins that column again. The track stays fixed. The editor shows a frozen frame of the actual Metal route. An expired coaster reopens on the Start Over screen. System Reduce Motion uses fixed views and no moving finish. This is a simulator iteration, not a physical-hardware performance test.
+## Inside the countdown
 
-Each world has three original landmarks. Sandstone Sunset has a rock arch, wind pump and water tower. Alpine Morning has a chalet, ski gondola and snowman. Lantern Lagoon has a lighthouse, sailboat and pagoda. Candy Dunes has a sundae, frosted doughnut and wrapped sweet. Crystal Night has an orrery, star spire and crescent moon.
+| Explore | Start here |
+| --- | --- |
+| How a ride reaches the banner on time | [Course geometry](Sources/CoasterCourse.swift) · [Metal renderer](Sources/CountdownWorld.metal) |
+| How the spark and finale work | [Fuse catalog](Sources/FuseCatalog.swift) · [Fuse shader](Sources/FuseWorld.metal) · [Artwork manifest](docs/fuse-artwork-manifest.json) |
+| How the builder chooses a project | [Autoplay guide](Tools/WebSlingAutoplay/README.md) · [Planner](Tools/WebSlingAutoplay/entry.ts) · [Wildlife and daylight](Sources/WebSlingAmbience.swift) |
+| How the clock survives pauses | [Timer model](Sources/TimerModel.swift) · [Model tests](Tests/TimerModelTests.swift) |
+| How to change a translation | [41 tvOS language tables](Localization/README.md) |
 
-Restarting a pinned world or choosing **Remix scenery** cycles the landmark on the last bend, visible with about 11 seconds remaining. Reopening the same saved ride preserves the design. Rides saved before the three-design library retain their original two-design sequence until a restart or remix. The 15 landmark designs share the track with six procedural shape families. The families have eight profiles and eight ornament options each, for 384 mesh combinations. Color, orientation and placement do not add to the inventory. Landmark clusters alternate sides of the route, with smaller companions, a separate distant layer, and clearance for the track, banner and braking area. Layout and colors are still predictable even when the specific objects vary. Existing timer designs load without migration through backward-compatible defaults.
-
-Debug capture can set `KIDS_METAL_RIDE_LAYOUT`, `KIDS_METAL_RIDE_SCENERY`, `KIDS_METAL_RIDE_PAINT`, and `KIDS_METAL_RIDE_SEED` as simulator app environment values (prefix with `SIMCTL_CHILD_` when launching from the command line).
-
-## Centered Magic Trail collection
-
-The 32 themes in `FuseCatalog.swift` are separately selectable and persist by theme identifier. The original 30 are joined by Santa’s Sleigh and Christmas Tree. Each centerpiece is its own original, transparent ImageGen PNG. Source artwork and the three original prop atlases live in `Sources/FuseArt.xcassets`; `docs/fuse-artwork-manifest.json` records every image and its source hash. The generator prompts specify detailed miniature product photography, original materials, a clean transparent silhouette, and no UI elements; the subject names are listed in the manifest. The app fits the visible artwork without changing its proportions; there is no code-drawn centerpiece fallback.
-
-The spark winds around the artwork and reaches it at zero. Seven seconds of original themed particle effects are accompanied by two bursts of recognizable raster props, not just confetti recolors. For example, Halloween has wrapped candy, the candy cane has peppermints, the sleigh scatters gifts, the Christmas tree has ornaments/tinsel/bulbs, and the Easter egg has jelly beans, a sugared marshmallow chick, and a chocolate rabbit. Reduce Motion skips particle and illustration motion without changing timing. Completed timers show the resting image on reopen instead of replaying the burst.
-
-## Coaster finale
-
-All four routes enter a horizontal straight section at the exact zero banner crossing, brake physically for four seconds, then park for ten seconds. Visible scenery and track parts begin dropping every 150 ms with a seeded duration between one and four seconds per part. Terrain and sky remain until the final fade; the only action on black is Start Over, beside a small live local time and date in the upper corners. An already-ended coaster opens directly to that screen. Date timers open their editor to choose a fresh date. System Reduce Motion skips falling movement.
+See the [developer guide](docs/development.md) for checks and capture instructions, [scenery credits](Behind-Clock-Provenance.md) for artwork and star data, and [runtime notices](Resources/native-tv/licenses/runtime) for bundled dependencies.

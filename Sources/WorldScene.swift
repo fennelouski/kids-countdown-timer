@@ -10,6 +10,8 @@ struct WorldVertex {
     var pigment: V4
     // roughness, metalness, emissive strength, procedural material
     var surface: V4
+    // Rest coordinates and RideSurface ID. Zero protects authored artwork.
+    var material = V4.zero
 }
 
 struct WorldMesh {
@@ -74,6 +76,11 @@ struct WorldMesh {
 }
 
 struct WorldCamera {
+    static func horizontal(for forward: V3) -> V3 {
+        let right = simd_cross(V3(0,1,0), forward)
+        return simd_length_squared(right) < 1e-12 ? V3(1,0,0) : simd_normalize(right)
+    }
+
     var eye: V3
     var target: V3
     var roll: Float = 0
@@ -248,6 +255,16 @@ enum WorldScene {
 
     private static func moonGarden() -> WorldMesh {
         var m=WorldMesh()
+        // normal.w is unused by lighting. Stamp one release time on all
+        // triangles of each authored object, including its decorative trim.
+        var piece = 0
+        func release(_ first: Int) {
+            #if os(tvOS)
+            let time = Float(SceneryFall.start) + noise(piece)*Float(SceneryFall.stagger)
+            for i in first..<m.vertices.count { m.vertices[i].normal.w = time }
+            piece += 1
+            #endif
+        }
         let dark=V4(0.049,0.13,0.11,1)
         let sea=V4(0.04,0.19,0.24,1)
         let aqua=V4(0.24,0.84,0.82,1)
@@ -264,14 +281,20 @@ enum WorldScene {
             let p=V3(cos(angle)*r,0,sin(angle)*r)
             let w=1.4+noise(i*103)*4.9
             let high=3.0+noise(i*28)*15.8
+            let ridge = m.vertices.count
             mesa(&m,p,w,high,0.72,i+385)
+            release(ridge)
             if i%2==0 {
+                let trunk = m.vertices.count
                 let q=p*0.96
                 tree(&m,q,high*0.85,noise(i*2)*2.1+0.82,dark)
+                release(trunk)
             }
         }
         // Glowing glass arch aligned with the camera and backed by tall mountains.
         for i in 0..<13 {
+            let first = m.vertices.count
+            defer { release(first) }
             let p=V3(sin(Float(i)*0.50)*8,0,Float(i)*3.3-14)
             let radius=2.20+noise(i+12)*1.1
             for j in 0..<18 {
@@ -285,6 +308,8 @@ enum WorldScene {
         // The spark travels around the mirror lake and eventually climbs the central light.
         let center = V3(0,0,5)
         for i in 0..<2 {
+            let first = m.vertices.count
+            defer { release(first) }
             let r: Float = i == 0 ? 2.7 : 1.89
             let y: Float = i == 0 ? 0.28 : 0.69
             for j in 0..<12 {
@@ -295,8 +320,12 @@ enum WorldScene {
                 m.tube(v,w,0.07,aqua,V4(0.38,0.24,0.94,1),sides:6)
             }
         }
+        let crystal = m.vertices.count
         m.gem(center+V3(0,2.21,0),V3(0.85,1.31,0.85),aqua,V4(0.22,0.55,0.86,1),sides:8)
+        release(crystal)
         for i in 0..<180 {
+            let first = m.vertices.count
+            defer { release(first) }
             let path=Float(i)/179
             let a = path*5.8*Float.pi
             let r = 16 * pow(1-path,0.72)
@@ -305,12 +334,16 @@ enum WorldScene {
             m.gem(p,V3(repeating:s),aqua,V4(path,0.0,1.45,4),sides:5)
         }
         for i in 0..<94 {
+            let first = m.vertices.count
+            defer { release(first) }
             let p=V3((noise(i*832)-0.5)*68,1.5+noise(i*77)*14,(noise(i*613)-0.45)*51)
             let s=0.027+noise(i*84)*0.062
             let c=i%3==0 ? V4(1.0,0.51,0.27,1) : aqua
             m.gem(p,V3(repeating:s),c,V4(0.55,0.0,1.1,5),sides:5)
         }
         for i in 0..<18 {
+            let first = m.vertices.count
+            defer { release(first) }
             let a = Float(i) * .pi/9
             let p=V3(cos(a)*12.5,0,sin(a)*11.7)
             m.gem(p+V3(0,0.65,0),V3(0.39,0.96+noise(i*99)*1.8,0.39),aqua,V4(0.4,0.57,0.27,1))

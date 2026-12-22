@@ -1,0 +1,65 @@
+name: KidsCountdownMac
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    GENERATE_INFOPLIST_FILE: YES
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "1.0"
+targets:
+  KidsCountdownMac:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      - ../Sources/TimerModel.swift
+      - ../Sources/CoasterCourse.swift
+      - ../Sources/FuseCatalog.swift
+      - ../Sources/Atmosphere.swift
+      - ../Sources/WorldScene.swift
+      - ../Sources/MetalWorld.swift
+      - ../Sources/CountdownWorld.metal
+      - ../Sources/BehindClock.xcassets
+      - ../Sources/FuseArt.xcassets
+      - ../Sources/PrivacyInfo.xcprivacy
+      - ../Sources/Localizable.xcstrings
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.Timer
+        PRODUCT_NAME: Kids Countdown Timer
+        PRODUCT_MODULE_NAME: KidsCountdownMac
+        INFOPLIST_KEY_CFBundleDisplayName: Kids Countdown Timer
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ENABLE_APP_SANDBOX: YES
+        CODE_SIGN_ENTITLEMENTS: Resources/KidsCountdownMac.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+  KidsCountdownMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: KidsCountdownMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.Timer.MacTests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Kids Countdown Timer.app/Contents/MacOS/Kids Countdown Timer
+        BUNDLE_LOADER: $(TEST_HOST)
+  KidsCountdownMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: KidsCountdownMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.Timer.MacUITests
+schemes:
+  KidsCountdownMac:
+    build:
+      targets:
+        KidsCountdownMac: all
+    test:
+      targets: [KidsCountdownMacTests, KidsCountdownMacUITests]

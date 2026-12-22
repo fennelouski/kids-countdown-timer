@@ -1,0 +1,26 @@
+[
+  {
+    "name": "simplex-noise",
+    "version": "4.0.3",
+    "declaredLicense": "MIT",
+    "files": [
+      {
+        "filename": "simplex-noise-4.0.3-LICENSE",
+        "sha256": "01951c4f7d8e7ce92540c4f575a2aec39738b39d25a06a96059d82ed83fb594e",
+        "byteCount": 1069
+      }
+    ]
+  },
+  {
+    "name": "three",
+    "version": "0.185.1",
+    "declaredLicense": "MIT",
+    "files": [
+      {
+        "filename": "three-0.185.1-LICENSE",
+        "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+        "byteCount": 1081
+      }
+    ]
+  }
+]

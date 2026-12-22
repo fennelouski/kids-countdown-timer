@@ -1,0 +1,224 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct DesktopEditor: View {
+    private let original: Countdown?
+    let photos: DesktopPhotos
+    let finish: (Countdown, PhotoSlides) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var kind: Kind
+    @State private var minutes: String
+    @State private var date: Date
+    @State private var theme: Theme
+    @State private var size: CountdownTextSize
+    @State private var showsProgress: Bool
+    @State private var motion: Bool
+    @State private var draft: PhotoSlides
+    @State private var addingPhotos = false
+    @State private var staged: [CountdownPhoto] = []
+    @State private var pending: Task<Void, Never>?
+    @State private var importError: String?
+    @State private var preview = false
+    @State private var previewStart = Date.now
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(timer: Countdown?, photos: DesktopPhotos, finish: @escaping (Countdown, PhotoSlides) -> Void) {
+        original = timer
+        self.photos = photos
+        self.finish = finish
+        _draft = State(initialValue: photos.sequence(for: timer?.id))
+        _title = State(initialValue: timer?.automaticTitle == true ? "" : timer?.title ?? "")
+        _kind = State(initialValue: timer?.kind ?? .duration)
+        _minutes = State(initialValue: String(timer?.minutes ?? 5))
+        _date = State(initialValue: timer?.kind == .date ? timer?.dueAt ?? .now : .now.addingTimeInterval(86_400))
+        _theme = State(initialValue: timer?.theme ?? .dusk)
+        _size = State(initialValue: timer?.textSize ?? .standard)
+        _showsProgress = State(initialValue: timer?.showProgressBarOverride ?? true)
+        _motion = State(initialValue: timer?.animatesLandscape ?? true)
+    }
+
+    private var value: Int? {
+        guard let result = Int(minutes.trimmingCharacters(in: .whitespaces)),
+              (1...Countdown.maximumMinutes).contains(result) else { return nil }
+        return result
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text(original == nil ? "New countdown" : "Edit countdown")
+                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+            Form {
+                TextField("Name (optional)", text: $title)
+                    .accessibilityIdentifier("desktop-timer-name")
+                Picker("Count down to", selection: $kind) {
+                    Text("A duration").tag(Kind.duration)
+                    Text("A date").tag(Kind.date)
+                }.pickerStyle(.segmented)
+                if kind == .duration {
+                    TextField("Minutes", text: $minutes)
+                        .accessibilityIdentifier("desktop-duration")
+                    Text("1–\(Countdown.maximumMinutes.formatted()) minutes").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    DatePicker("Target date", selection: $date, displayedComponents: [.date, .hourAndMinute])
+                }
+                Picker("Background", selection: $theme) {
+                    ForEach(Theme.allCases.filter { $0 != .webSling }) { look in Label(look.title, systemImage: look.icon).tag(look) }
+                }
+                Picker("Clock size", selection: $size) {
+                    ForEach(CountdownTextSize.allCases, id: \.self) { option in
+                        Text(option.label).tag(option)
+                    }
+                }.pickerStyle(.segmented)
+                if kind == .duration { Toggle("Progress bar", isOn: $showsProgress) }
+                Toggle("Background motion", isOn: $motion)
+                photoOptions
+            }
+            .formStyle(.grouped)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(DesktopAction())
+                    .keyboardShortcut(.cancelAction)
+                Button(original == nil ? "Save and Start" : "Save Changes", action: save)
+                    .buttonStyle(DesktopAction(primary: true))
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("desktop-save-timer")
+                    .disabled(pending != nil || (kind == .duration ? value == nil : date <= .now))
+            }
+        }
+        .padding(26)
+        .frame(width: 550, height: 625)
+        .fileImporter(isPresented: $addingPhotos, allowedContentTypes: [.image],
+                      allowsMultipleSelection: true, onCompletion: importPhotos)
+        .onDisappear {
+            pending?.cancel()
+            photos.deleteUnreferenced(staged)
+        }
+    }
+
+    private var photoOptions: some View {
+        Section("Photo slides") {
+            HStack {
+                Button("Add Photos…", systemImage: "photo.badge.plus") { addingPhotos = true }
+                    .accessibilityIdentifier("desktop-add-photos")
+                    .disabled(pending != nil || draft.photos.count >= PhotoSlides.maximumPhotos)
+                if pending != nil { ProgressView().controlSize(.small) }
+                Spacer()
+                Text(draft.photos.isEmpty ? "Optional" : "\(draft.photos.count) / \(PhotoSlides.maximumPhotos)")
+                    .foregroundStyle(.secondary)
+            }
+            if let importError { Text(importError).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
+            if draft.photos.isEmpty {
+                Text("Choose your own images to replace the built-in background for this timer.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 12) {
+                    TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !preview)) { timeline in
+                        DesktopSlides(sequence: draft, photos: photos,
+                                      seconds: preview ? timeline.date.timeIntervalSince(previewStart) : 0,
+                                      reduceMotion: reduceMotion)
+                    }
+                    .background(.black)
+                    .frame(width: 155, height: 88)
+                    .clipShape(.rect(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 9) {
+                        Button(preview ? "Stop Preview" : "Preview Slides", systemImage: preview ? "stop" : "play") {
+                            previewStart = .now
+                            preview.toggle()
+                        }.disabled(draft.photos.count < 2)
+                        Picker("Transition", selection: $draft.transition) {
+                            ForEach(PhotoTransition.allCases) { value in Text(value.name).tag(value) }
+                        }
+                        Stepper(value: $draft.secondsPerSlide, in: 2...60, step: 1) {
+                            Text("\(Int(draft.secondsPerSlide)) seconds per slide")
+                        }
+                    }
+                }
+                ForEach(Array(draft.photos.enumerated()), id: \.element.id) { index, photo in
+                    HStack {
+                        Text("\(index + 1).").monospacedDigit().foregroundStyle(.secondary)
+                        if let image = photos.image(photo) {
+                            Image(nsImage: image).resizable().scaledToFill()
+                                .frame(width: 35, height: 23).clipped().accessibilityHidden(true)
+                        }
+                        Text(photo.name).lineLimit(1)
+                        Spacer()
+                        Button { draft.photos.swapAt(index, index - 1) } label: { Image(systemName: "arrow.up") }
+                            .accessibilityLabel("Move \(photo.name) earlier")
+                            .disabled(index == 0)
+                        Button { draft.photos.swapAt(index, index + 1) } label: { Image(systemName: "arrow.down") }
+                            .accessibilityLabel("Move \(photo.name) later")
+                            .disabled(index == draft.photos.count - 1)
+                        Button(role: .destructive) { draft.photos.removeAll { $0.id == photo.id } } label: {
+                            Image(systemName: "minus.circle")
+                        }.accessibilityLabel("Remove \(photo.name)")
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+        }
+    }
+
+    private func importPhotos(_ result: Result<[URL], Error>) {
+        do {
+            let urls = try result.get()
+            let remaining = PhotoSlides.maximumPhotos - draft.photos.count
+            let directory = photos.directory
+            importError = nil
+            pending = Task {
+                let report = await Task.detached(priority: .userInitiated) {
+                    var copied: [CountdownPhoto] = []
+                    var failures: [String] = []
+                    for url in urls.prefix(max(0, remaining)) {
+                        do { copied.append(try DesktopPhotoImport.copy(from: url, into: directory)) }
+                        catch { failures.append(error.localizedDescription) }
+                    }
+                    return (copied, failures)
+                }.value
+                guard !Task.isCancelled else {
+                    photos.deleteUnreferenced(report.0)
+                    return
+                }
+                staged.append(contentsOf: report.0)
+                draft.photos.append(contentsOf: report.0)
+                previewStart = .now
+                if let first = report.1.first { importError = first }
+                else if urls.count > remaining { importError = "You can add up to \(PhotoSlides.maximumPhotos) photos." }
+                pending = nil
+            }
+        } catch {
+            importError = error.localizedDescription
+        }
+    }
+
+    private func save() {
+        let now = Date.now
+        let name = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+        var timer: Countdown
+        switch kind {
+        case .duration:
+            guard let value else { return }
+            if let original, original.kind == .duration, original.minutes == value {
+                timer = original
+            } else {
+                timer = Countdown(id: original?.id ?? UUID(), title: name, theme: theme,
+                                  kind: kind, minutes: value, beganAt: now,
+                                  dueAt: now.addingTimeInterval(Double(value) * 60))
+            }
+        case .date:
+            guard date > now else { return }
+            timer = Countdown(id: original?.id ?? UUID(), title: name, theme: theme, kind: kind,
+                              minutes: 1, beganAt: now, dueAt: date, targetTimeZone: TimeZone.current.identifier)
+        }
+        timer.title = name
+        timer.theme = theme
+        timer.automaticTitle = name.isEmpty
+        timer.starterKey = nil
+        timer.textSizeOverride = size == .standard ? nil : size
+        timer.showProgressBarOverride = showsProgress
+        timer.landscapeMotionOverride = motion
+        finish(timer, draft)
+        dismiss()
+    }
+}

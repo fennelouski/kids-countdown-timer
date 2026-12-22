@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stage only the public site and the five original scene files and timer decision function.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p .build
+dest=$(mktemp -d .build/countdown-site.XXXXXXXX)
+cp Website/index.html Website/privacy.html Website/support.html Website/timer.js Website/style.css Website/vercel.json "$dest/"
+cp Website/decision.js "$dest/"
+mkdir "$dest/api"
+cp Website/api/timer.js "$dest/api/"
+for scene in MoonCastle Valley CoralGarden BalloonValley SkyLanterns; do
+    cp "Sources/BehindClock.xcassets/Standby$scene.dataset/Standby$scene.jpg" "$dest/$scene.jpg"
+done
+printf '%s\n' "$dest"

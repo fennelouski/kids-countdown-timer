@@ -1,0 +1,61 @@
+#!/bin/bash
+# Offline macOS smoke test. Does not boot a simulator or install the app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 Tools/localize.py --check
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+probe="$scratch/Probe.app/Contents"
+mkdir -p "$probe/MacOS" "$probe/Resources" "$scratch/extension"
+for folder in Sources Shelf; do
+    output="$probe/Resources"
+    if [[ "$folder" == Shelf ]]; then output="$scratch/extension"; fi
+    for file in "$folder"/*.xcstrings; do
+        xcrun xcstringstool compile "$file" -o "$output" --serialization-format binary
+        python3 - "$file" "$output" <<'PY'
+import json, plistlib, sys
+from pathlib import Path
+source, output = map(Path, sys.argv[1:])
+strings = json.loads(source.read_text())['strings']
+for path in Path('Localization').glob('*.txt'):
+    table = plistlib.loads((output / (path.stem + '.lproj') / (source.stem + '.strings')).read_bytes())
+    expected = {key:v['localizations'][path.stem]['stringUnit']['value'] for key,v in strings.items()}
+    if table != expected:
+        sys.exit(f'{path.stem}: compiled {source} mismatch')
+PY
+    done
+done
+cat > "$probe/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Probe</string><key>CFBundleIdentifier</key><string>local.kidscountdown.offline</string><key>CFBundleDevelopmentRegion</key><string>en</string></dict></plist>
+PLIST
+cat Sources/{WorldScene,CoasterCourse,FuseCatalog,TimerModel}.swift > "$scratch/probe.swift"
+cat >> "$scratch/probe.swift" <<'SWIFT'
+import AppKit
+let language = Bundle.main.preferredLocalizations[0]
+let expected = CommandLine.arguments.last!
+precondition(language == expected, "Expected \(expected), loaded \(language)")
+let example = Local.minutes(18, full: true) + " · " + tr("Bedtime")
+let parsed = TimerRequest(example)
+precondition(parsed?.minutes == 18 && parsed?.theme == .dusk, example)
+let table = NSDictionary(contentsOfFile: Bundle.main.path(forResource: "Localizable", ofType: "strings")!)!
+for name in Theme.allCases.map(\.title) + StarterTimers.make(at: Date(), zone: .gmt).map(\.displayTitle) {
+    precondition(table.allValues.contains { ($0 as? String) == name }, name)
+}
+for key in ["DAYS","HOURS","MINUTES","SECONDS"] {
+    let size = (tr(key) as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize: 14, weight:.heavy)])
+    precondition(size.width <= 246, key)
+}
+for seconds in [0,1,2,61,86401] {
+    let voice = TimerSample(seconds: seconds, elapsed: 0).spokenRemaining
+    precondition(!voice.isEmpty && (Local.english || !voice.contains("remaining")), voice)
+}
+let forms = [1,2,3,5,11,21,1440].map { Local.minutes($0, full: true) }
+precondition(Set(forms).count == forms.count && forms.allSatisfy { $0.contains(where: \.isLetter) }, forms.description)
+print(language, example, forms)
+SWIFT
+nice -n 19 swiftc -j 1 "$scratch/probe.swift" -o "$probe/MacOS/Probe"
+for path in Localization/*.txt; do
+    lang=$(basename "$path" .txt)
+    nice -n 19 "$probe/MacOS/Probe" -AppleLanguages "($lang)" -AppleLocale "${lang//-/_}" "$lang"
+done

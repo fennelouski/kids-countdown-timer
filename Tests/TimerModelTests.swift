@@ -5,6 +5,41 @@ import XCTest
 final class TimerModelTests: XCTestCase {
     let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
+    func testHalfMinuteDurationSurvivesEditsAndRestart() throws {
+        for seconds in [30, 90, 630] {
+            var timer = Countdown(title: "", theme: .fusePinata, kind: .duration,
+                                  minutes: seconds/60, extraSeconds: seconds%60, beganAt: now,
+                                  dueAt: now.addingTimeInterval(Double(seconds)))
+            timer.automaticTitle = true
+            XCTAssertTrue(timer.displayTitle.contains(Local.duration(seconds)))
+            XCTAssertEqual(timer.sample(at: now).seconds, seconds)
+            XCTAssertTrue(timer.sample(at: now.addingTimeInterval(Double(seconds))).done)
+            let adjusted = timer.adjustingRemaining(by: 60, at: now)
+            let saved = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(adjusted))
+            let restart = saved.restarted(at: now)
+            XCTAssertEqual(restart.durationSeconds, seconds)
+            XCTAssertEqual(restart.sample(at: now).seconds, seconds)
+        }
+        let original = Countdown.duration(title: "One", minutes: 1, theme: .beams, now: now)
+        let data = try JSONEncoder().encode(original)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("extraSeconds"))
+        XCTAssertEqual(try JSONDecoder().decode(Countdown.self, from: data).durationSeconds, 60)
+    }
+
+    func testCountdownSizePersistence() throws {
+        var timer = Countdown.duration(title: "Shoes", minutes: 13, theme: .launch, now: now)
+        let legacy = try JSONEncoder().encode(timer)
+        XCTAssertFalse(String(decoding: legacy, as: UTF8.self).contains("textSize"))
+        XCTAssertEqual(try JSONDecoder().decode(Countdown.self, from: legacy).textSize, .standard)
+        for size in CountdownTextSize.allCases {
+            timer.textSizeOverride = size
+            let saved = try JSONEncoder().encode(timer)
+            let restored = try JSONDecoder().decode(Countdown.self, from: saved)
+            XCTAssertEqual(restored.restarted(at: now).textSize, size)
+            XCTAssertEqual(restored.sample(at: now).clock, "13:00")
+        }
+    }
+
     func test13MinutesUsesDeadlineAndDoesNotRoundEarly() {
         let timer = Countdown.duration(title: "Shoes", minutes: 13, theme: .launch, now: now)
         XCTAssertEqual(timer.sample(at: now).clock, "13:00")
@@ -136,5 +171,882 @@ extension TimerModelTests {
             XCTAssertEqual(restored.sample(at: now.addingTimeInterval(60)).elapsed, 1, accuracy: 1e-8)
             XCTAssertTrue(restored.sample(at: now.addingTimeInterval(60)).done)
         }
+    }
+}
+
+extension TimerModelTests {
+    func testSeasonalWindowsAndRollover() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        func options(_ month: Int, _ day: Int) -> [Countdown] {
+            let date = calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 18))!
+            return StarterTimers.make(at: date, zone: zone)
+        }
+        func names(_ m: Int, _ d: Int) -> [String] { options(m, d).dropFirst(4).dropLast().map(\.title) }
+        XCTAssertEqual(names(1, 1), ["Valentine’s Day"])
+        XCTAssertEqual(names(2, 9), ["Valentine’s Day"])
+        XCTAssertEqual(names(2, 10), ["Valentine’s Day", "Easter"])
+        XCTAssertEqual(names(2, 13), ["Valentine’s Day", "Easter"])
+        XCTAssertEqual(names(2, 14), ["Easter"])
+        XCTAssertEqual(names(4, 5), ["Easter"])
+        XCTAssertEqual(names(4, 6), [])
+        XCTAssertEqual(names(8, 31), [])
+        XCTAssertEqual(names(9, 1), ["Christmas"])
+        XCTAssertEqual(names(10, 1), ["Christmas", "Halloween"])
+        XCTAssertEqual(names(10, 31), ["Christmas", "Halloween"])
+        XCTAssertEqual(names(11, 1), ["Christmas", "New Year’s Eve"])
+        XCTAssertEqual(names(12, 24), ["Christmas", "New Year’s Eve"])
+        XCTAssertEqual(names(12, 25), ["New Year’s Eve"])
+        XCTAssertEqual(names(12, 31), ["New Year’s Eve"])
+        XCTAssertEqual(options(3, 1).last?.title, "First Day of Summer")
+        let next = try XCTUnwrap(options(12, 1).last)
+        XCTAssertEqual(next.dueAt, calendar.date(from: DateComponents(year: 2027, month: 3, day: 1)))
+    }
+
+    func testStartersOrderDeletionAndReturnPolicy() throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let library = Library(defaults: defaults)
+        library.refreshStarters(at: now)
+        let initial = library.timers
+        XCTAssertEqual(initial.prefix(4).map(\.minutes), [5, 15, 20, 30])
+        XCTAssertTrue(initial.prefix(4).allSatisfy { $0.ready == true })
+        library.remove(initial[0].id)
+        library.move(initial[3].id, to: 0)
+        let stored = Library(defaults: defaults)
+        stored.refreshStarters(at: now)
+        XCTAssertEqual(stored.timers, library.timers)
+        XCTAssertEqual(stored.timers.first?.id, initial[3].id)
+        XCTAssertFalse(stored.timers.contains { $0.id == initial[0].id })
+        let random = stored.open(initial[3], at: now)
+        XCTAssertNotEqual(random.theme, initial[3].theme)
+        XCTAssertEqual(stored.open(random, at: now + 1200), random)
+        let fresh = stored.open(random, at: now + 2401)
+        XCTAssertNotEqual(fresh.theme, random.theme)
+        XCTAssertEqual(fresh.sample(at: now + 2401).seconds, 1800)
+        let paused = fresh.toggledPause(at: now + 2420)
+        stored.save(paused)
+        XCTAssertEqual(Library(defaults: defaults).open(paused, at: now + 2430), paused)
+        _ = stored.open(initial[1], at: now + 2431)
+        let restart = stored.open(paused, at: now + 2432)
+        XCTAssertFalse(restart.isPaused)
+        XCTAssertEqual(restart.sample(at: now + 2432).seconds, 1800)
+        let date = try XCTUnwrap(initial.last)
+        XCTAssertEqual(stored.open(date, at: now + 4432), date)
+    }
+
+    func testRemoteMinuteBoundsPauseAndBeat() {
+        let timer = Countdown.duration(title: "Test", minutes: 1, theme: .coaster, now: now)
+        let more = timer.adjustingRemaining(by: 60, at: now + 8)
+        XCTAssertEqual(more.sample(at: now + 8).seconds, 112)
+        let paused = timer.toggledPause(at: now + 3).adjustingRemaining(by: -60, at: now + 50)
+        XCTAssertEqual(paused.sample(at: now + 100).seconds, 10)
+        XCTAssertEqual(paused.finalBeat(at: now + 100).intensity, 0.1)
+        XCTAssertEqual(paused.toggledPause(at: now + 100).sample(at: now + 109).seconds, 1)
+        XCTAssertEqual(paused.restarted(at: now).sample(at: now).seconds, 60)
+        XCTAssertEqual(timer.finalBeat(at: now + 49).intensity, 0)
+        XCTAssertEqual(timer.finalBeat(at: now + 59).intensity, 1)
+        XCTAssertEqual(timer.finalBeat(at: now + 60).intensity, 0)
+    }
+}
+
+extension TimerModelTests {
+    func testFuseRopeIsSmoothVisibleAndEvenlySpaced() {
+        let aspect: Float = 16/9
+        let reference = FuseRope(seed: 42, aspect: aspect).vertices
+        XCTAssertEqual(reference, FuseRope(seed: 42, aspect: aspect).vertices)
+        XCTAssertNotEqual(reference, FuseRope(seed: 43, aspect: aspect).vertices)
+        for seed: UInt32 in Array(0..<64) + [.max] {
+            let rope = FuseRope(seed: seed, aspect: aspect)
+            XCTAssertEqual(rope.vertices.count, FuseRope.segments+1)
+            let spacing = rope.length / Float(FuseRope.segments)
+            XCTAssertTrue(rope.vertices.allSatisfy { v in
+                abs(v.x) < aspect-0.06 && abs(v.y) < 0.94 &&
+                hypot(v.x,v.y) > 0.49
+            }, "Rope outside safe area or over artwork for seed \(seed)")
+            XCTAssertTrue(zip(rope.vertices, rope.vertices.dropFirst()).allSatisfy { a,b in
+                let distance = hypot(b.x-a.x,b.y-a.y)
+                return abs(distance-spacing) < spacing*0.04 && a.z*b.z+a.w*b.w > 0.90
+            }, "Uneven speed or kink for seed \(seed)")
+        }
+    }
+
+    func testFuseSoundAndLayoutSurvivePauseReopenAndAdjustment() throws {
+        var timer = Countdown.duration(title: "Dragon", minutes: 5, theme: .fuseDragon, now: now)
+        let legacy = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+        XCTAssertNil(legacy.fuseSound)
+        XCTAssertEqual(legacy.fuseRun, timer.fuseRun)
+        timer.fuseSound = true
+        timer.fuseSeed = 765
+        let paused = timer.toggledPause(at: now+20)
+        let reopened = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(paused))
+        let resumed = reopened.toggledPause(at: now+90).adjustingRemaining(by: 60, at: now+91)
+        XCTAssertEqual(resumed.fuseRun, timer.fuseRun)
+        XCTAssertEqual(resumed.fuseSoundName, timer.fuseSoundName)
+        XCTAssertEqual(resumed.fuseSound, true)
+        let next = legacy.restarted(at: now+100)
+        XCTAssertNotNil(next.fuseSeed)
+        XCTAssertNil(next.fuseSound)
+        XCTAssertEqual(resumed.restarted(at: now+100).fuseSound, true)
+        var names = Set<String>()
+        for seed: UInt32 in 0..<3 {
+            timer.fuseSeed = seed
+            names.insert(timer.fuseSoundName)
+        }
+        XCTAssertEqual(names, ["FuseHiss","FuseCrackle","FuseFizz"])
+    }
+}
+
+extension TimerModelTests {
+    func testFuseReachesOpaqueEdgeFromEveryCornerWithoutBurningThroughIt() throws {
+        // Use an offset silhouette with a transparent border and soft halo.
+        let center = SIMD2<Float>(0.09,-0.06)
+        func radius(_ point: SIMD2<Float>) -> Float {
+            let delta = point-center
+            return hypot(delta.x, delta.y)
+        }
+        let contacts = FuseRope.Contacts(size: SIMD2(1.42,1.29)) { p in
+            radius(p) <= 0.44 ? 255 : (radius(p) < 0.52 ? 36 : 0)
+        }
+        var corners = Set<Int>()
+        for seed: UInt32 in 0..<32 {
+            let rope = FuseRope(seed: seed, aspect: 16/9, contacts: contacts)
+            let last = try XCTUnwrap(rope.vertices.last)
+            let point = SIMD2(last.x,last.y)
+            let tangent = SIMD2(last.w,-last.z)
+            corners.insert((last.x > 0 ? 1 : 0) + (last.y > 0 ? 2 : 0))
+            XCTAssertEqual(radius(point), 0.44, accuracy: 0.0031)
+            XCTAssertLessThan(radius(point+tangent*0.042), 0.42)
+            XCTAssertTrue(rope.vertices.dropLast().allSatisfy { radius(SIMD2($0.x,$0.y)) > 0.44 })
+            let spacing = rope.length / Float(FuseRope.segments)
+            XCTAssertTrue(zip(rope.vertices,rope.vertices.dropFirst()).allSatisfy { a,b in
+                abs(hypot(a.x-b.x,a.y-b.y)-spacing) < spacing*0.04 && a.z*b.z+a.w*b.w > 0.90
+            })
+        }
+        XCTAssertEqual(corners.count, 4)
+    }
+}
+
+extension TimerModelTests {
+    func testFuseFinishMovesTwiceAndSettlesInsideFrame() {
+        for style in FuseStyle.allCases {
+            func pose(_ age: Double, calm: Bool = false) -> FuseFinishPose {
+                FuseFinishPose.sample(style: style, age: age, calm: calm)
+            }
+            let rest = FuseFinishPose()
+            for age in [-1.0, 0, 1.6, 1.85, 3.35, 7, 60] {
+                XCTAssertEqual(pose(age), rest, "\(style) at \(age)")
+            }
+            XCTAssertNotEqual(pose(0.46), rest)
+            XCTAssertNotEqual(pose(2.31), rest)
+            for tick in 0...210 {
+                let seconds = Double(tick) / 60
+                XCTAssertEqual(pose(seconds, calm: true), rest)
+                let frame = pose(seconds)
+                let c = abs(cos(frame.angle)) * frame.scale
+                let s = abs(sin(frame.angle)) * frame.scale
+                // Largest possible fitted artwork, including its transparent corners.
+                XCTAssertLessThan(abs(frame.offset.y) + 0.645 * c + 0.785 * s, 0.97)
+                XCTAssertLessThan(abs(frame.offset.x) + 0.785 * c + 0.645 * s, 1.65)
+            }
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testFuseMaterialSelectionAndShuffle() throws {
+        var timer = Countdown.duration(title: "Dragon", minutes: 5, theme: .fuseDragon, now: now)
+        let legacy = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+        XCTAssertNil(legacy.fuseMaterial)
+        var seen = Set<FuseMaterial>()
+        for seed in 0..<32 {
+            timer.fuseSeed = UInt32(seed) << 12
+            seen.insert(timer.activeFuseMaterial)
+            XCTAssertEqual(timer.toggledPause(at: now+1).activeFuseMaterial, timer.activeFuseMaterial)
+        }
+        XCTAssertEqual(seen, Set(FuseMaterial.allCases))
+        for material in FuseMaterial.allCases {
+            timer.fuseMaterial = material
+            let saved = try JSONEncoder().encode(timer)
+            let reopened = try JSONDecoder().decode(Countdown.self, from: saved)
+            XCTAssertEqual(reopened.restarted(at: now+10).activeFuseMaterial, material)
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testTimerSuggestion() throws {
+        let request = try XCTUnwrap(TimerRequest("18 minutes for Sam bedtime"))
+        let query = try XCTUnwrap(TimerSuggestion(request, currentSize: .large))
+        XCTAssertEqual(query.seconds, 1080)
+        XCTAssertEqual(query.cues, ["sleep"])
+        XCTAssertEqual(query.size, 125)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(query), as: UTF8.self).lowercased().contains("sam"))
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let latency = SuggestionLatency(defaults: defaults)
+        for _ in 0..<5 { latency.record(seconds: 5, at: now) }
+        XCTAssertFalse(latency.shouldSkip(at: now))
+        latency.record(seconds: 6, at: now)
+        XCTAssertTrue(SuggestionLatency(defaults: defaults).shouldSkip(at: now))
+        XCTAssertFalse(latency.shouldSkip(at: now.addingTimeInterval(1800)))
+    }
+
+    func testTimerTitleCase() {
+        let english = Locale(identifier: "en_US")
+        XCTAssertEqual(TimerName.titleCase("get ready for bed", locale: english), "Get Ready for Bed")
+        XCTAssertEqual(TimerName.titleCase("emma’s big day! 🎉", locale: english), "Emma’s Big Day! 🎉")
+        XCTAssertEqual(TimerName.titleCase("LEGO and iPad", locale: english), "LEGO and iPad")
+        XCTAssertEqual(TimerName.titleCase("izmir", locale: Locale(identifier: "tr_TR")), "İzmir")
+        XCTAssertEqual(TimerName.titleCase("ύπνο", locale: Locale(identifier: "el_GR")), "Ύπνο")
+        XCTAssertEqual(TimerName.titleCase(""), "")
+        XCTAssertEqual(TimerRequest("20 minute Emma's LEGO challenge timer")?.name, "Emma's LEGO Challenge")
+    }
+
+    func testTimerRequests() throws {
+        let plain = try XCTUnwrap(TimerRequest("20-minute countdown timer"))
+        XCTAssertEqual(plain.minutes, 20)
+        XCTAssertEqual(plain.name, "")
+        XCTAssertEqual(plain.theme, .beams)
+        let bedtime = try XCTUnwrap(TimerRequest("18-minute bedtime timer"))
+        XCTAssertEqual(bedtime.minutes, 18)
+        XCTAssertEqual(bedtime.name, "Bedtime")
+        XCTAssertEqual(bedtime.theme, .dusk)
+        XCTAssertEqual(TimerRequest("Set a timer for eighteen minutes for bedtime."), bedtime)
+        XCTAssertEqual(TimerRequest("a twenty-five minute cleanup timer")?.minutes, 25)
+        XCTAssertEqual(TimerRequest("Cleanup for 5 min")?.theme, .blocks)
+        XCTAssertEqual(TimerRequest("Start a 15 minute roller coaster timer")?.theme, .coaster)
+        XCTAssertEqual(TimerRequest("one hour and ten minutes for reading")?.minutes, 70)
+        XCTAssertEqual(TimerRequest("30min random timer")?.random, true)
+        XCTAssertEqual(TimerRequest("24 hours")?.minutes, 1440)
+        for invalid in ["", "timer", "zero minutes", "1.5 minutes", "2 minutes 30 seconds",
+                        "18 or 20 minutes", "-5 minutes", "5 minutes or 10 minutes", "half an hour"] {
+            XCTAssertNil(TimerRequest(invalid), invalid)
+        }
+    }
+
+    func testStillKeysOnlyFollowVisualChanges() {
+        var timer = Countdown.duration(title: "Bed", minutes: 18, theme: .dusk, now: now)
+        let key = StillKey(timer)
+        timer.title = "Night"
+        timer.fuseSeed = 123
+        XCTAssertEqual(key, StillKey(timer.toggledPause(at: now+1)))
+        timer.theme = .fuseDragon
+        timer.fuseMaterial = .rose
+        let rose = StillKey(timer)
+        XCTAssertNotEqual(key, rose)
+        timer.fuseMaterial = .jade
+        XCTAssertNotEqual(rose, StillKey(timer))
+        timer.theme = .coaster
+        let original = StillKey(timer)
+        timer.ride = RideAppearance(seed: 1234)
+        XCTAssertNotEqual(original, StillKey(timer))
+    }
+}
+
+extension TimerModelTests {
+    func testBedtimeStarterUpgradePreservesExistingTimers() throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let library = Library(defaults: defaults)
+        library.refreshStarters(at: now)
+        var bed = try XCTUnwrap(library.timers.first { $0.starterKey == "bedtime" })
+        XCTAssertEqual(bed.theme, .goodnight)
+        XCTAssertEqual(bed.minutes, 20)
+        XCTAssertEqual(StillKey(bed).theme, .clockMoonCastle)
+        XCTAssertEqual(bed.finalBeat(at: bed.dueAt - 1).intensity, 0)
+        bed = library.open(bed, at: now).toggledPause(at: now + 30)
+        bed.theme = .dusk
+        library.save(bed)
+        let custom = Countdown.duration(title: "Nighttime", minutes: 20, theme: .dusk, now: now)
+        library.save(custom)
+        let stored = Library(defaults: defaults)
+        stored.refreshStarters(at: now + 60)
+        bed.theme = .goodnight
+        XCTAssertEqual(stored.timers.first { $0.id == bed.id }, bed)
+        XCTAssertEqual(stored.timers.first { $0.id == custom.id }, custom)
+        XCTAssertEqual(stored.open(bed, at: now + 60), bed)
+    }
+
+    func testBedtimeWindowsGoDarkEveryFivePercent() {
+        for span in [30.0,300,1200,2400,86400] {
+            for seed: UInt32 in [0,42,.max] {
+                var previous = Array(repeating:1.0,count:20)
+                for step in 0...2000 {
+                    let remaining = span * Double(2000-step)/2000
+                    let scene = BedtimeLights(progress:1-remaining/span,seed:seed)
+                    let lights = scene.rooms.indices.map { scene.light(at:$0) }
+                    XCTAssertEqual(lights.filter { $0 > 0 }.count,20-step/100)
+                    XCTAssertTrue(zip(previous,lights).allSatisfy { $0 >= $1 && $1 >= 0 })
+                    XCTAssertEqual(scene.slot,min(19,step/100))
+                    previous = lights
+                }
+            }
+        }
+    }
+
+    func testCastleStory() throws {
+        func frame(_ t: Double, _ span: Double, _ seed: UInt32) -> BedtimeLights {
+            BedtimeLights(progress: t / span, seed: seed)
+        }
+        let start = frame(0,1200,42)
+        XCTAssertEqual(start.rooms.sorted(),Array(0..<20))
+        XCTAssertNotEqual(start.rooms,frame(0,1200,43).rooms)
+        for t in 0..<1200 {
+            let story = frame(Double(t),1200,42)
+            XCTAssertEqual(story.rooms,start.rooms)
+            XCTAssertEqual(story.chapter,t/60)
+            XCTAssertEqual(story.slot,story.chapter)
+            XCTAssertGreaterThan(story.light(at:story.slot),0)
+            XCTAssertLessThan(story.phase,1)
+        }
+        XCTAssertEqual(frame(1200,1200,42).phase,1)
+        XCTAssertEqual(frame(300,300,42).chapter,19)
+        XCTAssertEqual(frame(1200,2400,42).chapter,10)
+        let now = Date()
+        let timer = Countdown.duration(title: "Castle", minutes: 20, theme: .clockMoonCastle, now: now).restarted(at: now)
+        XCTAssertNotNil(timer.storySeed)
+        XCTAssertEqual(try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer)).storySeed, timer.storySeed)
+    }
+}
+
+extension TimerModelTests {
+    func testLocalizedDurationUnitsAndDigits() {
+        for (locale, input, minutes, hours, expected) in [
+            ("ja", "18分", "分間 分", "時間", 18),
+            ("ar", "١٨ دقيقة", "دقيقة دقائق", "ساعة ساعات", 18),
+            ("hi", "१८ मिनट", "मिनट", "घंटा घंटे", 18),
+            ("fr", "1 heure 20 minutes", "minute minutes", "heure heures", 80),
+            ("zh_Hant", "1小時30分鐘", "分鐘 分", "小時", 90),
+            ("de", "achtzehn Minuten", "minute minuten", "stunde stunden", 18)
+        ] {
+            let normalized = TimerRequest.normalize(input, locale: Locale(identifier: locale),
+                                                    minutes: minutes, hours: hours)
+            XCTAssertEqual(TimerRequest(normalized)?.minutes, expected, locale)
+        }
+    }
+
+    func testCustomNamesAndGregorianEventsSurviveLocaleChanges() {
+        let item = Countdown.duration(title: "Christmas", minutes: 12, theme: .snow, now: now)
+        XCTAssertEqual(item.displayTitle, item.title)
+        var alternate = Calendar(identifier: .islamicCivil)
+        alternate.timeZone = .gmt
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = .gmt
+        XCTAssertEqual(EventPreset.christmas.date(after: now, calendar: alternate),
+                       EventPreset.christmas.date(after: now, calendar: gregorian))
+    }
+}
+
+extension TimerModelTests {
+    func testFuseImpactCompressesReboundsAndSettles() {
+        for style in FuseStyle.allCases {
+            func pose(_ age: Double) -> FuseFinishPose {
+                FuseFinishPose.explosion(style: style, age: age, calm: false)
+            }
+            XCTAssertEqual(pose(0), FuseFinishPose())
+            XCTAssertLessThan(pose(0.045).scale, 0.9)
+            XCTAssertGreaterThan(pose(0.17).scale, 1.2)
+            XCTAssertGreaterThan(pose(2.02).scale, 1.15)
+            XCTAssertEqual(pose(3.35), FuseFinishPose())
+            for tick in 0...210 {
+                let age = Double(tick) / 60
+                let p = pose(age)
+                XCTAssertEqual(FuseFinishPose.explosion(style: style, age: age, calm: true), FuseFinishPose())
+                let extent = 0.645 * abs(cos(p.angle)) + 0.785 * abs(sin(p.angle))
+                XCTAssertLessThan(abs(p.offset.y) + p.scale * extent, 1.0, "\(style) at \(age)")
+            }
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testFuseSpoolShowsFullPathAndBurnsByRemainingTime() {
+        for span in [12.0, 60, 180, 181, 300, 600, 1800, 86400] {
+            for seconds in [span, span/2, 180.01, 180, 179, 178.99, 0.01, 0] where seconds <= span {
+                let spool = FuseSpool(span: span, progress: 1 - seconds/span)
+                let turns = Double(spool.first+1) - Double(spool.progress)*Double(spool.count)
+                XCTAssertEqual(turns, seconds/min(180,span), accuracy: 0.00002)
+                XCTAssertEqual(Double(spool.rate)*Double(spool.count), 1/min(180,span), accuracy: 0.000001)
+                XCTAssertEqual(spool.count, Int(ceil(span/180)))
+                XCTAssertLessThanOrEqual(spool.liveEnd, spool.count)
+                XCTAssertGreaterThanOrEqual(spool.liveEnd, Int(spool.progress * Float(spool.count)))
+                XCTAssertTrue((0...1).contains(spool.progress))
+            }
+        }
+        let halfHour = FuseSpool(span: 1800, progress: 0)
+        XCTAssertEqual(halfHour.first + 1, 10)
+        let path = halfHour.path(seed: 172, aspect: 16/9, contacts: nil)
+        XCTAssertEqual(path.count, halfHour.segments + 1)
+        let next = FuseSpool(span: 1800, progress: 182/1800)
+        let advanced = next.path(seed: 172, aspect: 16/9, contacts: nil)
+        XCTAssertEqual(path, advanced)
+        XCTAssertEqual(next.progress, Float(182.0/1800), accuracy: 0.00001)
+        XCTAssertEqual(FuseSpool(span: 120, progress: 0).path(seed: 172, aspect: 16/9, contacts: nil),
+                       FuseRope(seed: 172, aspect: 16/9).vertices)
+    }
+
+    func testFuseSectionsCanDoubleBackIndependently() {
+        var localPieces = 0
+        var traversals = 0
+        var interior = 0
+        for seed: UInt32 in 0..<32 {
+            let turns = (0..<10).map { FuseRope(seed: seed, aspect: 16/9, turn: $0).vertices }
+            for (previous, next) in zip(turns, turns.dropFirst()) {
+                let start = previous[0], end = next.last!
+                XCTAssertEqual(start.x, end.x, accuracy: 0.00001)
+                XCTAssertEqual(start.y, end.y, accuracy: 0.00001)
+                XCTAssertGreaterThan(start.z*end.z + start.w*end.w, 0.90)
+            }
+            for path in turns {
+                let crossings = zip(path, path.dropFirst()).filter { $0.x * $1.x < 0 }.count
+                if crossings == 0 { localPieces += 1 }
+                if crossings >= 2 { traversals += 1 }
+                if path.contains(where: { abs($0.x) < 0.81 && abs($0.y) < 0.67 }) { interior += 1 }
+            }
+        }
+        XCTAssertGreaterThan(localPieces, 0)
+        XCTAssertGreaterThan(traversals, 0)
+        XCTAssertGreaterThan(interior, 100)
+    }
+
+    func testFuseRepeatsCoincidentLoopsForVeryLongTimers() {
+        let span = Double(Countdown.maximumMinutes) * 60
+        let spool = FuseSpool(span: span, progress: 0)
+        XCTAssertEqual(spool.count, 480)
+        for index in [0, 1, 119] {
+            XCTAssertEqual(FuseRope(seed: 172, aspect: 16/9, turn: 479-index).vertices,
+                           FuseRope(seed: 172, aspect: 16/9, turn: 359-index).vertices)
+        }
+        let final = FuseSpool(span: span, progress: 1 - 90/span)
+        XCTAssertEqual((1 - final.progress) * Float(final.count), 0.5, accuracy: 0.00002)
+    }
+
+    func testFuseSpoolJoinsAndFinalContact() {
+        let contacts = FuseRope.Contacts(size: SIMD2(1.3,1.3)) { hypot($0.x, $0.y) < 0.56 ? 255 : 0 }
+        for seed: UInt32 in 0..<32 {
+            let spool = FuseSpool(span: 720, progress: 0)
+            let path = spool.path(seed: seed, aspect: 16/9, contacts: contacts)
+            XCTAssertTrue(path.dropLast(FuseRope.segments).allSatisfy {
+                abs($0.x) < 1.72 && abs($0.y) < 0.94 && hypot($0.x,$0.y) > 0.49
+            })
+            XCTAssertTrue(zip(path,path.dropFirst()).allSatisfy { a,b in
+                let step = hypot(a.x-b.x,a.y-b.y)
+                return step > 0.002 && step < 0.025 && a.z*b.z+a.w*b.w > 0.90
+            }, "Kink or gap for seed \(seed)")
+            let tip = path.last!
+            XCTAssertEqual(hypot(tip.x,tip.y), 0.56, accuracy: 0.004)
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testPlaybackShowsOnlyTheDateEventName() {
+        var event = Countdown(title: "Christmas", theme: .fuseChristmasTree, kind: .date,
+                              minutes: 1, beganAt: now, dueAt: now+86400)
+        event.starterKey = "christmas-2026"
+        XCTAssertEqual(event.playbackEventName, tr("Christmas Day"))
+        event.starterKey = "eve-2026"
+        event.title = "New Year’s Eve"
+        XCTAssertEqual(event.playbackEventName, tr("New Year’s Eve"))
+        event.starterKey = nil
+        event.automaticTitle = true
+        event.eventPreset = .christmas
+        event.title = "Christmas · Dec 25 · 12:00 AM · Christmas Tree"
+        XCTAssertEqual(event.playbackEventName, tr("Christmas Day"))
+        event.eventPreset = .vacation
+        XCTAssertEqual(event.playbackEventName, tr("Vacation"))
+        event.automaticTitle = false
+        event.title = "Trip · Day One"
+        XCTAssertEqual(event.playbackEventName, "Trip · Day One")
+        event.eventPreset = nil
+        event.automaticTitle = true
+        XCTAssertEqual(event.playbackEventName, event.targetLabel(compact: true))
+        event.kind = .duration
+        XCTAssertNil(event.playbackEventName)
+    }
+}
+
+extension TimerModelTests {
+    func testExtendedDurationAndLegacyReadoutSizes() throws {
+        XCTAssertEqual(CountdownTextSize.allCases.map(\.scale), [0.5, 1, 2, 4, 8])
+        let legacySizes: [(Int, CountdownTextSize)] = [(75, .small), (100, .standard), (125, .large), (150, .extraLarge)]
+        for (legacy, current) in legacySizes {
+            XCTAssertEqual(try JSONDecoder().decode(CountdownTextSize.self, from: Data(String(legacy).utf8)), current)
+        }
+        let minutes = Countdown.maximumMinutes
+        XCTAssertEqual(minutes, 999_999)
+        let timer = Countdown.duration(title: "Maximum", minutes: minutes + 1, theme: .beams, now: now)
+        XCTAssertEqual(timer.minutes, minutes)
+        XCTAssertEqual(timer.sample(at: now).seconds, 59_999_940)
+        XCTAssertEqual(timer.sample(at: now).clock, [Local.digits(16_666), Local.digits(39), Local.digits(0, 2)].joined(separator: ":"))
+        XCTAssertEqual(TimerRequest("999999 minutes")?.minutes, minutes)
+        XCTAssertNil(TimerRequest("1000000 minutes"))
+        XCTAssertEqual(timer.adjustingRemaining(by: 10, at: now).dueAt, timer.dueAt)
+    }
+
+    func testReadoutFitNeverDropsDigits() {
+        let wholeReadout = CGSize(width: 912, height: 175)
+        for viewport in [CGSize(width: 1_690, height: 756), CGSize(width: 270, height: 120)] {
+            for size in CountdownTextSize.allCases {
+                let scale = CountdownReadoutFit.scale(requested: size.scale, content: wholeReadout, available: viewport)
+                XCTAssertGreaterThan(scale, 0)
+                XCTAssertLessThanOrEqual(scale, size.scale)
+                XCTAssertLessThanOrEqual(wholeReadout.width * scale, viewport.width + 0.000_001)
+                XCTAssertLessThanOrEqual(wholeReadout.height * scale, viewport.height + 0.000_001)
+            }
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testWebSlingConfigurationIsPersistedAndOptIn() throws {
+        let now = Date(timeIntervalSinceReferenceDate: 700)
+        var timer = Countdown.duration(title: "Quiet time", minutes: 5, theme: .webSling, now: now)
+        timer.webSlingLook = .init(world: .snowfield, activity: .cabin)
+        timer.webSlingSeed = 15
+        let roundTrip = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+        XCTAssertEqual(roundTrip.webSlingLook, timer.webSlingLook)
+        XCTAssertEqual(roundTrip.activeWebSlingSeed, 15)
+        XCTAssertEqual(LookCategory.category(for: roundTrip.theme), .webSling)
+        XCTAssertEqual(LookCategory.webSling.first, roundTrip.theme)
+        XCTAssertEqual(roundTrip.restarted(at: now + 4).webSlingLook, timer.webSlingLook)
+        XCTAssertEqual(roundTrip.restarted(at: now + 4).theme, .webSling)
+        XCTAssertNotEqual(Theme.suggest(for: Theme.webSling.title, kind: .duration), .webSling)
+        timer.theme = .beams
+        timer.randomLook = true
+        for _ in 0..<250 { XCTAssertNotEqual(timer.restarted(at: now + 4).theme, .webSling) }
+    }
+
+    @MainActor
+    func testBundledWebSlingStartsAndStopsNativeFrames() async throws {
+        let scene = WebSlingScene()
+        let look = WebSlingLook(world: .meadow, activity: .explore)
+        await scene.show(seed: 172, look: look, animate: false)
+        XCTAssertTrue(scene.ready)
+        XCTAssertEqual(scene.frameCount, 1)
+        XCTAssertGreaterThan(scene.scene.rootNode.childNodes.count, 4)
+        let ongoing = Task { await scene.show(seed: 172, look: look, animate: true) }
+        for _ in 0..<50 where scene.frameCount < 3 { try await Task.sleep(for: .milliseconds(40)) }
+        ongoing.cancel()
+        await ongoing.value
+        XCTAssertGreaterThan(scene.frameCount, 2)
+        let pausedKit = try XCTUnwrap(scene.kit)
+        XCTAssertEqual(pausedKit.health, 10)
+        XCTAssertEqual(pausedKit.food, 10)
+        for block in pausedKit.slots.compactMap({ $0 }) {
+            XCTAssertNotNil(WebslingTVMeshBuilder.texture(block.top))
+            XCTAssertNotNil(WebslingTVMeshBuilder.texture(block.side))
+        }
+        let pausedFrames = scene.frameCount
+        await scene.show(seed: 172, look: look, animate: false)
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(scene.frameCount, pausedFrames)
+        XCTAssertEqual(scene.kit, pausedKit)
+        await scene.reveal(animated: false)
+        XCTAssertEqual(scene.frameCount, pausedFrames)
+        XCTAssertEqual(scene.camera.eulerAngles.x, -0.71, accuracy: 0.001)
+        let initial = try await WebslingTVBridge().invoke("start", arguments: ["172", "meadow", "explore", "builder"], as: WebslingTVFrame.self)
+        XCTAssertEqual(scene.camera.position.z - initial.overview[2], 19 * 0.42, accuracy: 0.01)
+    }
+}
+
+import SceneKit
+import UIKit
+
+extension TimerModelTests {
+    @MainActor
+    func testWebSlingArchitecturalFraming() async throws {
+        for (seed, activity) in [(UInt32(20),WebSlingLook.Activity.cabin),(UInt32(7),.tower),(UInt32(8),.tower)] {
+            let model = WebSlingScene()
+            let look = WebSlingLook(world: .meadow, activity: activity)
+            await model.show(seed: seed, look: look, animate: false)
+            XCTAssertTrue(model.ready)
+            XCTAssertNotNil(model.kit)
+            if seed == 8 {
+                XCTAssertEqual(model.camera.camera?.zFar, 190)
+                let play = Task { await model.show(seed: seed, look: look, animate: true) }
+                let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+                while model.blocksPlaced == 0 && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                play.cancel()
+                await play.value
+                XCTAssertGreaterThan(model.blocksPlaced, 0)
+            }
+            let priorFrames = model.frameCount
+            let initial = model.camera.position
+            await model.reveal(animated: false)
+            XCTAssertGreaterThan(model.camera.position.z - initial.z, 12)
+            XCTAssertLessThan(model.camera.eulerAngles.x, 0)
+            XCTAssertEqual(model.frameCount, priorFrames)
+        }
+    }
+
+    @MainActor
+    func testWebSlingDaylightAndBuilderViews() async throws {
+        let bridge = WebslingTVBridge()
+        let frame = try await bridge.invoke("start", arguments:["22","meadow","cabin","builder","","300"],
+                                            as:WebslingTVFrame.self)
+        let initial = try XCTUnwrap(frame.kit)
+        XCTAssertTrue(frame.wildlife?.contains { $0.habitat == .ground } == true)
+        let model = WebSlingScene()
+        await model.show(seed:22,look:.init(world:.meadow,activity:.cabin),animate:false,buildSeconds:300)
+        XCTAssertTrue(model.ready)
+        let renderer = SCNRenderer(device:nil, options:nil)
+        renderer.scene = model.scene
+        renderer.pointOfView = model.camera
+        let panel = BuilderPanel(frame:CGRect(x:0,y:0,width:960,height:540))
+        func pose(_ name:String, _ kit:BuilderKit?) {
+            panel.kit = kit
+            let world = renderer.snapshot(atTime:CACurrentMediaTime(),with:panel.bounds.size,antialiasingMode:.multisampling2X)
+            let capture = UIGraphicsImageRenderer(bounds:panel.bounds).image { _ in
+                world.draw(in:panel.bounds)
+                panel.draw(panel.bounds)
+            }
+            let attachment = XCTAttachment(image:capture)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        for swing:CGFloat in [0,0.5,1] {
+            pose("Tool \(swing)",BuilderKit(tool:.pickaxe,slots:initial.slots,selected:0,health:10,food:9,
+                 swing:swing,actionProgress:0,recovering:false,snack:nil,incoming:nil,reserve:[],pantry:[]))
+        }
+        let reserve = Array(initial.slots.compactMap { $0 }.suffix(3))
+        var bar = initial.slots
+        bar.removeLast(3)
+        for phase:CGFloat in [0.1,0.35,0.6,0.94] {
+            pose("Exchange \(phase)",BuilderKit(tool:.axe,slots:bar,selected:3,health:10,food:8,
+                 swing:0,actionProgress:phase,recovering:false,snack:nil,incoming:reserve[1],reserve:reserve,pantry:[]))
+        }
+        let scene = SCNScene(), camera = SCNNode()
+        camera.camera = SCNCamera()
+        scene.rootNode.addChildNode(camera)
+        let source = SCNNode()
+        source.light = SCNLight()
+        source.light?.type = .directional
+        source.light?.intensity = 820
+        scene.rootNode.addChildNode(source)
+        let weather = WebSlingAmbience()
+        func sun(_ elapsed:Double, duration:Double = 1260) -> CGFloat {
+            weather.update(scene:scene,camera:camera,frame:frame,seed:22,elapsed:elapsed,duration:duration)
+            return source.light?.intensity ?? 0
+        }
+        XCTAssertEqual(sun(900,duration:1259),820)
+        XCTAssertEqual(sun(300),820)
+        XCTAssertLessThan(sun(625),820)
+        XCTAssertEqual(sun(900),350)
+        XCTAssertEqual(sun(1500),820)
+        XCTAssertEqual(sun(2100),350)
+        XCTAssertEqual(sun(900,duration:1200),820)
+    }
+
+    @MainActor
+    func testWebSlingMinesCactusBeforeResumingCabin() async throws {
+        let model = WebSlingScene()
+        let look = WebSlingLook(world: .desert, activity: .cabin)
+        await model.show(seed: 22, look: look, animate: false)
+        XCTAssertTrue(model.ready)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = model.scene
+        renderer.pointOfView = model.camera
+        let panel = BuilderPanel(frame: CGRect(x: 0, y: 0, width: 960, height: 540))
+        let playback = Task { await model.show(seed: 22, look: look, animate: true) }
+        defer { playback.cancel() }
+        // Observe the real playback task without advancing it from the test.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+        for (tick, name) in [(105, "Cactus"), (111, "Lower stalk"), (126, "Back to floor beams")] {
+            while model.frameCount <= tick && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertGreaterThan(model.frameCount, tick)
+            let kit = try XCTUnwrap(model.kit)
+            if tick < 120 {
+                XCTAssertEqual(kit.selected, 0)
+                XCTAssertEqual(model.blocksPlaced, 12)
+            } else {
+                XCTAssertEqual(kit.slots[kit.selected]?.side, 128)
+                XCTAssertGreaterThan(model.blocksPlaced, 12)
+            }
+            panel.kit = kit
+            let image = renderer.snapshot(atTime: CACurrentMediaTime(), with: panel.bounds.size,
+                                          antialiasingMode: .multisampling2X)
+            let shot = UIGraphicsImageRenderer(bounds: panel.bounds).image { _ in
+                image.draw(in: panel.bounds)
+                panel.draw(panel.bounds)
+            }
+            let attachment = XCTAttachment(image: shot)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    @MainActor
+    func testWebSlingFlowerAcrossCameraSweep() throws {
+        // Meadow seed 172, tile 17, translated to the origin.
+        let corners: [[Float]] = [
+            [-0.5,-0.5,-0.5, 0.5,-0.5,0.5, 0.5,0.5,0.5, -0.5,0.5,-0.5],
+            [0.5,-0.5,-0.5, -0.5,-0.5,0.5, -0.5,0.5,0.5, 0.5,0.5,-0.5]
+        ]
+        var positions: [Float] = [], normals: [Float] = [], indices: [UInt32] = []
+        for (side, quad) in corners.enumerated() {
+            for reverse in [false, true] {
+                let base = UInt32(positions.count / 3)
+                let z: Float = reverse ? 0.70710677 : -0.70710677
+                for j in 0..<4 {
+                    let k = (reverse ? 3 - j : j) * 3
+                    positions += quad[k..<(k + 3)]
+                    normals += [side == 0 ? -z : z, 0, z]
+                }
+                indices += [base, base+1, base+2, base, base+2, base+3]
+            }
+        }
+        let builder = WebslingTVMeshBuilder()
+        func flower(_ faces: [UInt32]) throws -> SCNNode {
+            let mesh = WebslingTVMesh(positions: positions, normals: normals,
+                uvs: Array(repeating: [Float](arrayLiteral: 0,0,1,0,1,1,0,1), count: 4).flatMap { $0 },
+                layers: Array(repeating: 17, count: 16), colors: Array(repeating: 1, count: 48), indices: faces)
+            return try builder.node(mesh, blended: false)
+        }
+        let node = try flower(indices)
+        let geometry = try XCTUnwrap(node.geometry)
+        XCTAssertEqual(geometry.elements.first?.primitiveCount, 4)
+        XCTAssertEqual(geometry.firstMaterial?.isDoubleSided, true)
+        let upright = Array(indices[6..<12]) + Array(indices[18..<24])
+        XCTAssertEqual(geometry.elements.first?.data, upright.withUnsafeBytes { Data($0) })
+        XCTAssertEqual(try flower(Array(indices.prefix(6))).geometry?.elements.first?.primitiveCount, 2)
+
+        let scene = WebSlingScene().scene
+        scene.rootNode.addChildNode(node)
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        scene.rootNode.addChildNode(camera)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = camera
+        for frame in 0..<24 {
+            let theta = Float(frame) * .pi / 12
+            camera.position = SCNVector3(1.9*cos(theta), 0.22, 1.9*sin(theta))
+            camera.look(at: SCNVector3Zero)
+            let image = renderer.snapshot(atTime: Double(frame)/30, with: CGSize(width: 384, height: 216), antialiasingMode: .none)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "Flower \(frame)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    @MainActor
+    func testBoundaryLeavesAcrossCameraSweep() throws {
+        // Two leaves at the positive X chunk boundary, cherry and oak.
+        // Fixtures from the greedy and reference meshers respectively.
+        let fixtures = [
+            #"{"positions":[-0.5,-0.5,-1.5,-0.5,0.5,-1.5,-0.5,0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,-0.5,0.5,1.5,-0.5,-0.5,1.5,0.5,-0.5,-1.5,0.5,0.5,-1.5,0.5,0.5,-0.5,0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,0.5,0.5,0.5,0.5,1.5,0.5,-0.5,1.5,-0.5,-0.5,-1.5,-0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,-0.5,-1.5,-0.5,-0.5,0.5,-0.5,-0.5,1.5,0.5,-0.5,1.5,0.5,-0.5,0.5,-0.5,0.5,-1.5,-0.5,0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,-1.5,-0.5,0.5,0.5,-0.5,0.5,1.5,0.5,0.5,1.5,0.5,0.5,0.5,-0.5,-0.5,-1.5,0.5,-0.5,-1.5,0.5,0.5,-1.5,-0.5,0.5,-1.5,-0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,0.5,-0.5,-0.5,0.5,-0.5,-0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,0.5,0.5,-0.5,0.5,0.5,-0.5,-0.5,1.5,0.5,-0.5,1.5,0.5,0.5,1.5,-0.5,0.5,1.5],"normals":[-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,1,0,0,1,0,0,1,0,0,1],"uvs":[0,0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,0,0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,1,0,0,0,0,1,1,1,0,0,1,0,1,1,0,1,1,0,0,0,0,1,1,1,0,0,1,0,1,1,0,1],"layers":[127,127,127,127,9,9,9,9,127,127,127,127,9,9,9,9,127,127,127,127,9,9,9,9,127,127,127,127,9,9,9,9,127,127,127,127,127,127,127,127,9,9,9,9,9,9,9,9],"colors":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"indices":[0,2,1,0,3,2,4,6,5,4,7,6,8,9,10,8,10,11,12,13,14,12,14,15,16,18,17,16,19,18,20,22,21,20,23,22,24,25,26,24,26,27,28,29,30,28,30,31,32,34,33,32,35,34,36,37,38,36,38,39,40,42,41,40,43,42,44,45,46,44,46,47]}"#,
+            #"{"positions":[0.5,-0.5,-0.5,0.5,-0.5,-1.5,0.5,0.5,-1.5,0.5,0.5,-0.5,-0.5,-0.5,-1.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,-1.5,-0.5,0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,-1.5,-0.5,0.5,-1.5,-0.5,-0.5,-1.5,0.5,-0.5,-1.5,0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,0.5,-0.5,-0.5,0.5,-0.5,0.5,-0.5,-1.5,-0.5,-0.5,-1.5,-0.5,0.5,-1.5,0.5,0.5,-1.5,0.5,-0.5,1.5,0.5,-0.5,0.5,0.5,0.5,0.5,0.5,0.5,1.5,-0.5,-0.5,0.5,-0.5,-0.5,1.5,-0.5,0.5,1.5,-0.5,0.5,0.5,-0.5,0.5,1.5,0.5,0.5,1.5,0.5,0.5,0.5,-0.5,0.5,0.5,-0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,-0.5,1.5,-0.5,-0.5,1.5,-0.5,-0.5,1.5,0.5,-0.5,1.5,0.5,0.5,1.5,-0.5,0.5,1.5,0.5,-0.5,0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,0.5,0.5,0.5],"normals":[1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,0,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1],"uvs":[0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1],"layers":[127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],"colors":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"indices":[0,1,2,0,2,3,4,5,6,4,6,7,8,9,10,8,10,11,12,13,14,12,14,15,16,17,18,16,18,19,20,21,22,20,22,23,24,25,26,24,26,27,28,29,30,28,30,31,32,33,34,32,34,35,36,37,38,36,38,39,40,41,42,40,42,43,44,45,46,44,46,47]}"#
+        ]
+        for (index, json) in fixtures.enumerated() {
+            let data = try JSONDecoder().decode(WebslingTVMesh.self, from: Data(json.utf8))
+            XCTAssertEqual(Set(data.layers), [9,127])
+            let scene = SCNScene()
+            scene.background.contents = UIColor.lightGray
+            let node = try WebslingTVMeshBuilder().node(data, blended: false)
+            scene.rootNode.addChildNode(node)
+            let camera = SCNNode()
+            camera.camera = SCNCamera()
+            scene.rootNode.addChildNode(camera)
+            let renderer = SCNRenderer(device: nil, options: nil)
+            renderer.scene = scene
+            renderer.autoenablesDefaultLighting = true
+            renderer.pointOfView = camera
+            for frame in 0...12 {
+                let theta = Float(frame - 6) * 0.14
+                camera.position = SCNVector3(3*cos(theta), 1.25, 3*sin(theta))
+                camera.look(at: SCNVector3Zero)
+                let image = renderer.snapshot(atTime: Double(frame)/30, with: CGSize(width: 384, height: 216), antialiasingMode: .none)
+                if frame.isMultiple(of: 3) {
+                    let attachment = XCTAttachment(image: image)
+                    attachment.name = "Leaves \(index) angle \(frame)"
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                }
+            }
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testGingerbreadWalkVisitsBothSidesWithoutJumping() {
+        for seed in [0, 1, 831, 65535] {
+            var previous = GingerbreadWalk.sample(seconds: 0, seed: seed)
+            var left = false, right = false, waved = false, watched = false
+            for frame in 1...3360 {
+                let pose = GingerbreadWalk.sample(seconds: Double(frame)/24, seed: seed)
+                XCTAssertLessThan(abs(pose.x-previous.x), 0.006)
+                XCTAssertLessThan(abs(pose.feet-previous.feet), 0.003)
+                XCTAssertGreaterThan(pose.feet-pose.height, 0.80)
+                XCTAssertTrue((0.09...0.91).contains(pose.x))
+                if abs(pose.x-0.5) < 0.08 {
+                    XCTAssertGreaterThan(pose.feet-pose.height, 0.89)
+                }
+                left = left || pose.x < 0.15
+                right = right || pose.x > 0.85
+                waved = waved || pose.wave > 0.9
+                watched = watched || pose.watch > 0.9
+                previous = pose
+            }
+            XCTAssertTrue(left && right && waved && watched)
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testPersonalEventDescriptions() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
+        }
+        let today = try date(2026, 1, 16, 10)
+        func parse(_ phrase: String) -> EventRequest? {
+            EventRequest(phrase, now: today, calendar: calendar)
+        }
+        for phrase in ["Emma's birthday on January 16th", "Make a countdown to Emma's birthday on January sixteenth.",
+                       "Countdown to Emma's birthday on the 16th of January", "Emma's birthday Jan 16"] {
+            let request = try XCTUnwrap(parse(phrase), phrase)
+            XCTAssertEqual(request.name, "Emma's Birthday")
+            XCTAssertEqual(request.preset, .birthday)
+            XCTAssertEqual(request.target, try date(2027, 1, 16))
+            XCTAssertEqual(Theme.suggest(for: request.name, kind: .date), .confetti)
+        }
+        let timed = try XCTUnwrap(parse("Emma’s birthday on January 16th at 3:30 PM"))
+        XCTAssertEqual(timed.name, "Emma’s Birthday")
+        XCTAssertEqual(timed.target, try date(2026, 1, 16, 15, 30))
+        XCTAssertEqual(parse("Trip on February 29")?.target, try date(2028, 2, 29))
+        XCTAssertEqual(parse("Countdown to May 5, 2029")?.name, "")
+        XCTAssertEqual(parse("Countdown to May 5, 2029")?.target, try date(2029, 5, 5))
+        for invalid in ["February 30", "January 16, 2025", "March 8, 2026 at 2:30 AM", "April 1 at 28:00",
+                        "18-minute birthday timer", "Emma’s birthday", "January 0"] {
+            XCTAssertNil(parse(invalid), invalid)
+        }
+    }
+}
+
+extension TimerModelTests {
+    func testSceneryFallTiming() {
+        var offsets = Set<Double>()
+        for item in 0..<100 {
+            XCTAssertEqual(SceneryFall.fraction(age: SceneryFall.start, item: item), 0)
+            let halfway = SceneryFall.fraction(age: 4.5, item: item)
+            offsets.insert(halfway)
+            XCTAssertLessThanOrEqual(halfway, SceneryFall.fraction(age: 5, item: item))
+            XCTAssertEqual(SceneryFall.fraction(age: SceneryFall.end, item: item), 1)
+        }
+        XCTAssertGreaterThan(offsets.count, 60)
     }
 }

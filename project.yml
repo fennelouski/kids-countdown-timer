@@ -2,22 +2,82 @@ name: KidsCountdown
 options:
   deploymentTarget:
     tvOS: "17.0"
+    iOS: "17.0"
 settings:
   base:
     SWIFT_VERSION: 5.0
-    CURRENT_PROJECT_VERSION: 1
+    CURRENT_PROJECT_VERSION: 4
+    COUNTDOWN_APP_ID: com.nathanfennel.KidsCountdown.TimerDev
+  configs:
+    Release:
+      COUNTDOWN_APP_ID: com.nathanfennel.KidsCountdown.Timer
 targets:
   KidsCountdown:
     type: application
     platform: tvOS
-    sources: [Sources]
+    preBuildScripts:
+      - name: Validate local translations
+        script: python3 "$SRCROOT/Tools/localize.py" --check
+        basedOnDependencyAnalysis: false
+    sources:
+      - Sources
+      - Shared/RecentTimer.swift
+      - path: Resources/native-tv
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: RecentTimers
+        embed: true
+    info:
+      path: Config/App.plist
+      properties:
+        CFBundleDisplayName: Kids Countdown Timer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ShelfAccessGroup: $(AppIdentifierPrefix)$(COUNTDOWN_APP_ID).ShelfData
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes: [kidscountdowntimer]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.TimerDev
-        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(COUNTDOWN_APP_ID)
+        CODE_SIGN_ENTITLEMENTS: Shared/Shelf.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
         INFOPLIST_KEY_CFBundleDisplayName: Kids Countdown Timer
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
-        MARKETING_VERSION: 0.1
+        MARKETING_VERSION: "1.0"
+  RecentTimers:
+    type: app-extension
+    platform: tvOS
+    preBuildScripts:
+      - name: Validate local translations
+        script: python3 "$SRCROOT/Tools/localize.py" --check
+        basedOnDependencyAnalysis: false
+    sources:
+      - path: Shelf
+        excludes: [Artwork]
+      - path: Shelf/Artwork
+        type: folder
+        buildPhase: resources
+      - Shared/RecentTimer.swift
+    info:
+      path: Config/Shelf.plist
+      properties:
+        CFBundleDisplayName: Recent Timers
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ShelfAccessGroup: $(AppIdentifierPrefix)$(COUNTDOWN_APP_ID).ShelfData
+        UIRequiredDeviceCapabilities: [arm64]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(COUNTDOWN_APP_ID).RecentTimers
+        CODE_SIGN_ENTITLEMENTS: Shared/Shelf.entitlements
+        MARKETING_VERSION: "1.0"
+        SKIP_INSTALL: YES
   KidsCountdownTests:
     type: bundle.unit-test
     platform: tvOS
@@ -38,7 +98,69 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.TimerDevUITests
         GENERATE_INFOPLIST_FILE: YES
+  KidsCountdownMobile:
+    type: application
+    platform: iOS
+    sources:
+      - Mobile
+      - Sources/WebSlingAutoplay.swift
+      - Sources/WebSlingAmbience.swift
+      - Sources/WebSlingMaterials.swift
+      - path: Resources/native-tv
+        type: folder
+        buildPhase: resources
+      - Sources/Atmosphere.swift
+      - Sources/BehindClockBackdrop.swift
+      - Sources/BehindClock.xcassets
+      - Sources/CoasterCourse.swift
+      - Sources/CountdownWorld.metal
+      - Sources/FuseArt.xcassets
+      - Sources/FuseBurstSprites.metal
+      - Sources/FuseBurstSprites.swift
+      - Sources/FuseCatalog.swift
+      - Sources/FuseWorld.metal
+      - Sources/FuseWorld.swift
+      - Sources/InfoPlist.xcstrings
+      - Sources/Localizable.xcstrings
+      - Sources/MetalWorld.swift
+      - Sources/PrivacyInfo.xcprivacy
+      - Sources/SceneryStories.swift
+      - Sources/Illustrations.swift
+      - Sources/SpringMeadow.metal
+      - Sources/TVCountdownFace.swift
+      - Sources/TimerModel.swift
+      - Sources/WorldScene.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(COUNTDOWN_APP_ID)
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Kids Countdown Timer
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_FILE: Config/Mobile.plist
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: MobileIcon
+        MARKETING_VERSION: "1.0"
+  KidsCountdownMobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [MobileUITests, Mobile/DuoPanes.swift]
+    dependencies:
+      - target: KidsCountdownMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.TimerDev.MobileUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
+  KidsCountdownMobile:
+    build:
+      targets:
+        KidsCountdownMobile: all
+    test:
+      targets: [KidsCountdownMobileUITests]
   KidsCountdown:
     build:
       targets:
