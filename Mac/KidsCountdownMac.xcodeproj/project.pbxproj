@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		280F7BA835FFE65AB08A22FE /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87574730B3A4C9F789C47885 /* FuseCatalog.swift */; };
 		37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D735CC7CF1F674D921FD71C /* MacWorld.swift */; };
+		3C217D49623F89985B3F75C8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FC19388490E1607681A576E1 /* Assets.xcassets */; };
 		58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C144A024EF6780D21FBC5D78 /* MacCountdownApp.swift */; };
 		62316397296B183544937D41 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */; };
 		636F99AFA957EE11927604B2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */; };
@@ -74,6 +75,7 @@
 		EA69D6132F3133CF491CE33E /* KidsCountdownMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KidsCountdownMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC7BBD0E9C8C8156C2936B0B /* DesktopEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopEditor.swift; sourceTree = "<group>"; };
 		ED933D2995EFA92B15C3A13E /* PhotoSlides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSlides.swift; sourceTree = "<group>"; };
+		FC19388490E1607681A576E1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -88,6 +90,7 @@
 		36453F1015F57AAD40B7C816 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				FC19388490E1607681A576E1 /* Assets.xcassets */,
 				81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */,
 			);
 			path = Resources;
@@ -311,6 +314,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3C217D49623F89985B3F75C8 /* Assets.xcassets in Resources */,
 				62316397296B183544937D41 /* BehindClock.xcassets in Resources */,
 				971E39E286E01BF6005275F1 /* FuseArt.xcassets in Resources */,
 				636F99AFA957EE11927604B2 /* InfoPlist.xcstrings in Resources */,
@@ -480,7 +484,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 16;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -583,7 +587,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 16;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

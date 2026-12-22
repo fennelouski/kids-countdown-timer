@@ -67,7 +67,6 @@
 		ABD4BA536292E896D92DD6BA /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D302232618604AF6EB844B /* FuseCatalog.swift */; };
 		AE25D65211D2FC09C7DC4757 /* Usage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625C3337517458E62C7089E9 /* Usage.swift */; };
 		AF2983CA9194D73D5F35652F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */; };
-		AFE66D26B05A5A7F03A2EB19 /* timer-api.test.cjs in Resources */ = {isa = PBXBuildFile; fileRef = 0328AFB4210DB448A80EB173 /* timer-api.test.cjs */; };
 		B17D72643AF9FAC33FCF303B /* FuseWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = 444B68B46A3442A7642BE833 /* FuseWorld.metal */; };
 		B4FB043BC0FE38B379511FC9 /* WebSlingMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */; };
 		C1F21469463033BC535BBBDF /* TV.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D3BDF8F8789425F2D429DAB /* TV.xcassets */; };
@@ -138,7 +137,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		0328AFB4210DB448A80EB173 /* timer-api.test.cjs */ = {isa = PBXFileReference; path = "timer-api.test.cjs"; sourceTree = "<group>"; };
 		09281E68335F53790160A521 /* DuoLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoLayoutTests.swift; sourceTree = "<group>"; };
 		0D3BDF8F8789425F2D429DAB /* TV.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = TV.xcassets; sourceTree = "<group>"; };
 		1043BD0ECE91D818E6F53887 /* SpringMeadow.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = SpringMeadow.metal; sourceTree = "<group>"; };
@@ -230,7 +228,6 @@
 				454992769750D4AB8B4701B2 /* FuseBurstSpriteTests.swift */,
 				4B9767E2AC62AA194F828F71 /* PlaybackDisplayTests.swift */,
 				4C6A31B28976A1DC40D80B62 /* RecentTimerTests.swift */,
-				0328AFB4210DB448A80EB173 /* timer-api.test.cjs */,
 				9B03021C24EAE70DC67B2F8D /* TimerModelTests.swift */,
 			);
 			path = Tests;
@@ -434,7 +431,6 @@
 			buildConfigurationList = F5B8364E3FF1E15A61C53106 /* Build configuration list for PBXNativeTarget "KidsCountdownTests" */;
 			buildPhases = (
 				B74DACCE58A19AF51D6AC0AD /* Sources */,
-				4067BFE63B536C7B8E43CC5B /* Resources */,
 			);
 			buildRules = (
 			);
@@ -546,14 +542,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		4067BFE63B536C7B8E43CC5B /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				AFE66D26B05A5A7F03A2EB19 /* timer-api.test.cjs in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		7BC4EA5ABB12EDF411DD8AA5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -874,7 +862,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				COUNTDOWN_APP_ID = com.nathanfennel.KidsCountdown.Timer;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 16;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -932,7 +920,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				COUNTDOWN_APP_ID = com.nathanfennel.KidsCountdown.TimerDev;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 16;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

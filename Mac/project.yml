@@ -6,7 +6,7 @@ settings:
   base:
     SWIFT_VERSION: 5.0
     GENERATE_INFOPLIST_FILE: YES
-    CURRENT_PROJECT_VERSION: 1
+    CURRENT_PROJECT_VERSION: 16
     MARKETING_VERSION: "1.0"
 targets:
   KidsCountdownMac:
@@ -37,6 +37,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.Timer
         PRODUCT_NAME: Kids Countdown Timer
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_MODULE_NAME: KidsCountdownMac
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Use the photos and files you choose as countdown backgrounds.
         INFOPLIST_KEY_NSDesktopFolderUsageDescription: Use the photos and files you choose as countdown backgrounds.
