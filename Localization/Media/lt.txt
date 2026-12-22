@@ -1,0 +1,4 @@
+Laikmačiai|Atkūrimas|Eksportuoti vaizdo įrašą|Eksportuojamas vaizdo įrašas…|Vaizdo įrašas išsaugotas|Rodyti programoje „Finder“|Pasirinkti išsaugojimo vietą…|Visa atskaita|Paskutinė dalis|Sekundės
+Pasirinkite trumpesnę dalį.|Pridėkite nuotraukų, kad galėtumėte eksportuoti skaidrių demonstraciją.|Vaizdo įraše bus jūsų nuotraukos ir perėjimai.|Nepavyko eksportuoti vaizdo įrašo.|Failas pasikeitė. Iš naujo pasirinkite išsaugojimo vietą.
+Nuotraukos|Pridėti nuotraukų|Peržiūra|Stabdyti|Perėjimas|Staigus keitimas|Suliejimas|Slinkimas į kairę|Sekundžių vienai skaidrei|Pašalinti
+Pasirinkite nuskaitomą, mažesnį nei 50 MB vaizdą.|Pasiektas nuotraukų skaičiaus limitas.|Failai|Pasirinkite nuotrauką arba vaizdo įrašą|Nepavyko atverti šios nuotraukos arba vaizdo įrašo.|Pradėti|Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną.

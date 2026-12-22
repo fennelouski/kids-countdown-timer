@@ -1,0 +1,4 @@
+Hẹn giờ|Phát lại|Xuất video|Đang xuất video…|Đã lưu video|Hiển thị trong Finder|Chọn nơi lưu…|Toàn bộ thời gian đếm ngược|Đoạn cuối|Giây
+Chọn một đoạn ngắn hơn.|Thêm ảnh để xuất bản trình chiếu.|Video bao gồm ảnh và hiệu ứng chuyển cảnh của bạn.|Không thể xuất video.|Tệp đã thay đổi. Hãy chọn lại nơi lưu.
+Ảnh|Thêm ảnh|Xem trước|Dừng|Chuyển cảnh|Cắt thẳng|Hòa tan|Trượt sang trái|Số giây mỗi trang chiếu|Gỡ
+Chọn ảnh đọc được có dung lượng dưới 50 MB.|Đã đạt giới hạn số ảnh.|Tệp|Chọn ảnh hoặc video|Không thể mở ảnh hoặc video này.|Bắt đầu|Dùng ảnh và tệp bạn chọn làm nền đếm ngược.

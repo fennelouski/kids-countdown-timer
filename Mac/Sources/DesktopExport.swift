@@ -2,6 +2,22 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// Keep the duration editor and export clip field in sync. Accept local
+// decimal digits, but reject decimal points, signs and pasted fractions.
+enum DesktopNumber {
+    static func parse(_ input: String) -> Int? {
+        let digits = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !digits.isEmpty, digits.count <= 12 else { return nil }
+        var value = 0
+        for digit in digits {
+            guard digit.unicodeScalars.allSatisfy(CharacterSet.decimalDigits.contains),
+                  let number = digit.wholeNumberValue else { return nil }
+            value = value * 10 + number
+        }
+        return value
+    }
+}
+
 @MainActor @Observable
 final class DesktopExport {
     struct Setup: Identifiable {
@@ -12,7 +28,7 @@ final class DesktopExport {
         let imageURLs: [URL]
 
         var duration: Int {
-            max(1, timer.kind == .duration ? timer.minutes * 60
+            max(1, timer.kind == .duration ? timer.durationSeconds
                 : timer.sample(at: .now).seconds)
         }
     }
@@ -41,8 +57,9 @@ final class DesktopExport {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.mpeg4Movie]
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = safeName(selection.timer.displayTitle) + ".mp4"
-        panel.message = "Save this countdown as a 1080p MP4."
+        panel.nameFieldStringValue = Self.filename(for: selection.timer)
+        panel.title = tr("Export video")
+        panel.message = "1080p · MP4"
         panel.begin { [weak self] response in
             guard let self else { return }
             saving = false
@@ -52,11 +69,18 @@ final class DesktopExport {
         }
     }
 
-    private func safeName(_ raw: String) -> String {
-        let value = raw.replacingOccurrences(of: "/", with: "–")
+    static func filename(for timer: Countdown) -> String {
+        let value = timer.displayTitle.replacingOccurrences(of: "/", with: "–")
             .replacingOccurrences(of: ":", with: "–")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? "Countdown" : String(value.prefix(90))
+        // Leave space for the extension on file systems with a 255-byte limit.
+        // Truncate by grapheme so a multibyte name stays readable.
+        var base = ""
+        for character in value.prefix(90) {
+            guard base.utf8.count + character.utf8.count <= 251 else { break }
+            base.append(character)
+        }
+        return (base.isEmpty ? tr("Timer") : base) + ".mp4"
     }
 
     func cancel() { job?.cancel() }
@@ -64,7 +88,7 @@ final class DesktopExport {
     func startExport(_ selection: Setup, seconds: Int, to destination: URL) {
         guard !busy else { return }
         guard (1...Setup.maxSeconds).contains(seconds), seconds <= selection.duration else {
-            errorMessage = "Choose a valid countdown segment to export."
+            errorMessage = tr("Choose a shorter segment.")
             return
         }
         saved = nil
@@ -132,51 +156,50 @@ struct DesktopExportSetup: View {
         let total = setup.duration
         self.total = total
         _whole = State(initialValue: total <= 3_600)
-        _clip = State(initialValue: String(min(300, total)))
+        _clip = State(initialValue: Local.digits(min(300, total)))
     }
 
     private var duration: Int? {
         if whole { return total <= DesktopExport.Setup.maxSeconds ? total : nil }
-        guard let value = Int(clip.trimmingCharacters(in: .whitespaces)),
+        guard let value = DesktopNumber.parse(clip),
               (1...min(total, DesktopExport.Setup.maxSeconds)).contains(value) else { return nil }
         return value
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Export Video").font(.system(.largeTitle, design: .rounded, weight: .heavy))
-            Text("1080p · MP4").font(.callout.weight(.medium)).foregroundStyle(.secondary)
-            Picker("Length", selection: $whole) {
+            Text("Export video").font(.system(.largeTitle, design: .rounded, weight: .heavy))
+            Text(verbatim: "1080p · MP4").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Picker("Export video", selection: $whole) {
                 Text("Full countdown").tag(true).disabled(total > DesktopExport.Setup.maxSeconds)
                 Text("Final segment").tag(false)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented).labelsHidden()
             if !whole {
-                HStack {
-                    TextField("Seconds", text: $clip).frame(width: 120)
-                    Text("seconds ending at zero")
+                LabeledContent("Seconds") {
+                    TextField("Seconds", text: $clip).labelsHidden().frame(width: 120)
                 }
             }
             if let duration {
-                Text("Video: " + (Duration.seconds(duration + 1).formatted(.units(allowed: [.days, .hours, .minutes, .seconds]))))
+                Text(Duration.seconds(duration + 1).formatted(.units(allowed: [.days, .hours, .minutes, .seconds])))
                     .font(.system(.body, design: .rounded, weight: .bold))
                 if duration >= 3_600 {
                     let bytes = Int64(duration + 1) * 625_000
-                    Text("About " + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) + " at the target bitrate. Encoding takes time; choose Final segment to save only the ending.")
+                    Text(verbatim: "≈ " + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if total > DesktopExport.Setup.maxSeconds {
-                Text("This event is beyond the maximum video duration. Choose a final segment.")
+                Text("Choose a shorter segment.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Text(setup.imageURLs.isEmpty
-                 ? "Exports on a simple background. Add photo slides to use your own backdrop in the video."
-                 : "Uses this timer’s ordered photos and slide transitions.")
+                 ? tr("Add photos to export a slideshow.")
+                 : tr("The video includes your photos and transitions."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(DesktopAction()).keyboardShortcut(.cancelAction)
-                Button("Choose Save Location…") {
+                Button("Choose save location…") {
                     if let duration { finish(duration) }
                 }
                 .buttonStyle(DesktopAction(primary: true))

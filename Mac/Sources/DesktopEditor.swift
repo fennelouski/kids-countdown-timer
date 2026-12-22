@@ -28,9 +28,9 @@ struct DesktopEditor: View {
         self.photos = photos
         self.finish = finish
         _draft = State(initialValue: photos.sequence(for: timer?.id))
-        _title = State(initialValue: timer?.automaticTitle == true ? "" : timer?.title ?? "")
+        _title = State(initialValue: timer?.automaticTitle == true ? "" : timer?.displayTitle ?? "")
         _kind = State(initialValue: timer?.kind ?? .duration)
-        _minutes = State(initialValue: String(timer?.minutes ?? 5))
+        _minutes = State(initialValue: Local.digits(timer?.minutes ?? 5))
         _date = State(initialValue: timer?.kind == .date ? timer?.dueAt ?? .now : .now.addingTimeInterval(86_400))
         _theme = State(initialValue: timer?.theme ?? .dusk)
         _size = State(initialValue: timer?.textSize ?? .standard)
@@ -39,39 +39,39 @@ struct DesktopEditor: View {
     }
 
     private var value: Int? {
-        guard let result = Int(minutes.trimmingCharacters(in: .whitespaces)),
+        guard let result = DesktopNumber.parse(minutes),
               (1...Countdown.maximumMinutes).contains(result) else { return nil }
         return result
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(original == nil ? "New countdown" : "Edit countdown")
+            Text(original == nil ? tr("Create a countdown") : tr("Edit countdown"))
                 .font(.system(.largeTitle, design: .rounded, weight: .heavy))
             Form {
-                TextField("Name (optional)", text: $title)
+                TextField("Timer name", text: $title)
                     .accessibilityIdentifier("desktop-timer-name")
-                Picker("Count down to", selection: $kind) {
-                    Text("A duration").tag(Kind.duration)
-                    Text("A date").tag(Kind.date)
+                Picker("Timer", selection: $kind) {
+                    Text("Minutes").tag(Kind.duration)
+                    Text("Date").tag(Kind.date)
                 }.pickerStyle(.segmented)
                 if kind == .duration {
                     TextField("Minutes", text: $minutes)
                         .accessibilityIdentifier("desktop-duration")
-                    Text("1–\(Countdown.maximumMinutes.formatted()) minutes").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "\(Local.digits(1))–\(Countdown.maximumMinutes.formatted())").font(.caption).foregroundStyle(.secondary)
                 } else {
-                    DatePicker("Target date", selection: $date, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("Date", selection: $date, displayedComponents: [.date, .hourAndMinute])
                 }
                 Picker("Background", selection: $theme) {
                     ForEach(Theme.allCases.filter { $0 != .webSling }) { look in Label(look.title, systemImage: look.icon).tag(look) }
                 }
-                Picker("Clock size", selection: $size) {
+                Picker("Countdown size", selection: $size) {
                     ForEach(CountdownTextSize.allCases, id: \.self) { option in
                         Text(option.label).tag(option)
                     }
                 }.pickerStyle(.segmented)
-                if kind == .duration { Toggle("Progress bar", isOn: $showsProgress) }
-                Toggle("Background motion", isOn: $motion)
+                if kind == .duration { Toggle("Show progress bar", isOn: $showsProgress) }
+                Toggle("Animate landscape", isOn: $motion)
                 photoOptions
             }
             .formStyle(.grouped)
@@ -80,7 +80,7 @@ struct DesktopEditor: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(DesktopAction())
                     .keyboardShortcut(.cancelAction)
-                Button(original == nil ? "Save and Start" : "Save Changes", action: save)
+                Button(original == nil ? tr("Save and start") : tr("Save changes"), action: save)
                     .buttonStyle(DesktopAction(primary: true))
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("desktop-save-timer")
@@ -98,19 +98,20 @@ struct DesktopEditor: View {
     }
 
     private var photoOptions: some View {
-        Section("Photo slides") {
+        Section("Photos") {
             HStack {
-                Button("Add Photos…", systemImage: "photo.badge.plus") { addingPhotos = true }
+                Button(tr("Add photos") + "…", systemImage: "photo.badge.plus") { addingPhotos = true }
                     .accessibilityIdentifier("desktop-add-photos")
                     .disabled(pending != nil || draft.photos.count >= PhotoSlides.maximumPhotos)
                 if pending != nil { ProgressView().controlSize(.small) }
                 Spacer()
-                Text(draft.photos.isEmpty ? "Optional" : "\(draft.photos.count) / \(PhotoSlides.maximumPhotos)")
+                Text(verbatim: "\(Local.digits(draft.photos.count)) / \(Local.digits(PhotoSlides.maximumPhotos))")
+                    .environment(\.layoutDirection, .leftToRight)
                     .foregroundStyle(.secondary)
             }
             if let importError { Text(importError).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
             if draft.photos.isEmpty {
-                Text("Choose your own images to replace the built-in background for this timer.")
+                Text("Add photos to export a slideshow.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: 12) {
@@ -123,7 +124,7 @@ struct DesktopEditor: View {
                     .frame(width: 155, height: 88)
                     .clipShape(.rect(cornerRadius: 8))
                     VStack(alignment: .leading, spacing: 9) {
-                        Button(preview ? "Stop Preview" : "Preview Slides", systemImage: preview ? "stop" : "play") {
+                        Button(preview ? tr("Stop") : tr("Preview"), systemImage: preview ? "stop" : "play") {
                             previewStart = .now
                             preview.toggle()
                         }.disabled(draft.photos.count < 2)
@@ -131,13 +132,13 @@ struct DesktopEditor: View {
                             ForEach(PhotoTransition.allCases) { value in Text(value.name).tag(value) }
                         }
                         Stepper(value: $draft.secondsPerSlide, in: 2...60, step: 1) {
-                            Text("\(Int(draft.secondsPerSlide)) seconds per slide")
+                            Text(tr("Seconds per slide") + " · " + Local.digits(Int(draft.secondsPerSlide)))
                         }
                     }
                 }
                 ForEach(Array(draft.photos.enumerated()), id: \.element.id) { index, photo in
                     HStack {
-                        Text("\(index + 1).").monospacedDigit().foregroundStyle(.secondary)
+                        Text(verbatim: Local.digits(index + 1)).monospacedDigit().foregroundStyle(.secondary)
                         if let image = photos.image(photo) {
                             Image(nsImage: image).resizable().scaledToFill()
                                 .frame(width: 35, height: 23).clipped().accessibilityHidden(true)
@@ -145,14 +146,14 @@ struct DesktopEditor: View {
                         Text(photo.name).lineLimit(1)
                         Spacer()
                         Button { draft.photos.swapAt(index, index - 1) } label: { Image(systemName: "arrow.up") }
-                            .accessibilityLabel("Move \(photo.name) earlier")
+                            .accessibilityLabel(Text(tr("Earlier") + " · " + photo.name))
                             .disabled(index == 0)
                         Button { draft.photos.swapAt(index, index + 1) } label: { Image(systemName: "arrow.down") }
-                            .accessibilityLabel("Move \(photo.name) later")
+                            .accessibilityLabel(Text(tr("Later") + " · " + photo.name))
                             .disabled(index == draft.photos.count - 1)
                         Button(role: .destructive) { draft.photos.removeAll { $0.id == photo.id } } label: {
                             Image(systemName: "minus.circle")
-                        }.accessibilityLabel("Remove \(photo.name)")
+                        }.accessibilityLabel(Text(tr("Remove") + " · " + photo.name))
                     }
                     .buttonStyle(.borderless)
                 }
@@ -184,7 +185,7 @@ struct DesktopEditor: View {
                 draft.photos.append(contentsOf: report.0)
                 previewStart = .now
                 if let first = report.1.first { importError = first }
-                else if urls.count > remaining { importError = "You can add up to \(PhotoSlides.maximumPhotos) photos." }
+                else if urls.count > remaining { importError = tr("Photo limit reached.") }
                 pending = nil
             }
         } catch {

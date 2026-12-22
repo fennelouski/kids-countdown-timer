@@ -1,0 +1,4 @@
+Minuteries|Lecture|Exporter la vidéo|Exportation de la vidéo…|Vidéo enregistrée|Afficher dans le Finder|Choisir l’emplacement…|Compte à rebours complet|Segment final|Secondes
+Choisissez un segment plus court.|Ajoutez des photos pour exporter un diaporama.|La vidéo comprend vos photos et vos transitions.|Impossible d’exporter la vidéo.|Le fichier a changé. Choisissez de nouveau la destination.
+Photos|Ajouter des photos|Aperçu|Arrêter|Transition|Coupe|Fondu enchaîné|Glisser vers la gauche|Secondes par diapositive|Retirer
+Choisissez une image lisible de moins de 50 Mo.|Nombre maximal de photos atteint.|Fichiers|Choisissez une photo ou une vidéo|Impossible d’ouvrir cette photo ou vidéo.|Démarrer|Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours.

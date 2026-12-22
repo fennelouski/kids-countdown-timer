@@ -1,6 +1,28 @@
 import XCTest
 
 final class TouchFlowTests: XCTestCase {
+    func testArabicMediaChoicesReadRightToLeft() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        let add = app.buttons["mobile-new-timer"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        add.tap()
+        XCTAssertTrue(app.textFields["mobile-name"].waitForExistence(timeout: 8))
+        let photos = app.buttons["mobile-media-photos"]
+        let files = app.buttons["mobile-media-files"]
+        for _ in 0..<3 where !photos.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(photos.waitForExistence(timeout: 3))
+        XCTAssertTrue(files.exists)
+        XCTAssertTrue(photos.label.contains("الصور"), photos.label)
+        XCTAssertTrue(files.label.contains("الملفات"), files.label)
+        XCTAssertGreaterThan(photos.frame.midX, files.frame.midX)
+        XCTAssertFalse(app.buttons["mobile-media-remove"].exists)
+    }
+
     func testWebSlingLandscapeOnPhoneOnly() {
         let app = XCUIApplication()
         let device = XCUIDevice.shared
@@ -306,7 +328,7 @@ extension TouchFlowTests {
         app.buttons["mobile-new-timer"].tap()
         app.buttons["mobile-duration-1"].tap()
         app.buttons["mobile-background"].tap()
-        app.buttons["WebSling"].firstMatch.tap()
+        app.buttons["WebSling Autoplay"].firstMatch.tap()
         func snap(_ name: String) {
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = name

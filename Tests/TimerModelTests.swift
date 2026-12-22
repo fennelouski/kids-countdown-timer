@@ -1030,6 +1030,8 @@ extension TimerModelTests {
         XCTAssertEqual(parse("Trip on February 29")?.target, try date(2028, 2, 29))
         XCTAssertEqual(parse("Countdown to May 5, 2029")?.name, "")
         XCTAssertEqual(parse("Countdown to May 5, 2029")?.target, try date(2029, 5, 5))
+        XCTAssertEqual(parse("Festival ١٦ January")?.target, try date(2027, 1, 16))
+        XCTAssertEqual(parse("Festival १६. January २०३०")?.target, try date(2030, 1, 16))
         for invalid in ["February 30", "January 16, 2025", "March 8, 2026 at 2:30 AM", "April 1 at 28:00",
                         "18-minute birthday timer", "Emma’s birthday", "January 0"] {
             XCTAssertNil(parse(invalid), invalid)

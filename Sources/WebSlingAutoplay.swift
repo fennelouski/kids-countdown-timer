@@ -916,7 +916,7 @@ final class BuilderPanel: UIView {
         func stack(_ block: BuilderKit.Block?, _ x: CGFloat, _ y: CGFloat, _ side: CGFloat) {
             item(block, x:x-side/2, y:y-side/2, size:side)
             guard let count = block?.count, count>1 else { return }
-            let digits = String(count) as NSString
+            let digits = Local.digits(count) as NSString
             let font = UIFont.monospacedDigitSystemFont(ofSize: side*0.45, weight:.bold)
             let bounds = digits.size(withAttributes:[.font:font])
             let pt = CGPoint(x:x+side*0.56-bounds.width,y:y+side*0.62-bounds.height)

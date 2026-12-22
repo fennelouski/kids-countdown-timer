@@ -11,6 +11,7 @@
 		37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D735CC7CF1F674D921FD71C /* MacWorld.swift */; };
 		58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C144A024EF6780D21FBC5D78 /* MacCountdownApp.swift */; };
 		62316397296B183544937D41 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */; };
+		636F99AFA957EE11927604B2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */; };
 		6AA26EAAA739F091E46A48BF /* DesktopSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27B37252F5D9A0B86C9057F /* DesktopSessionTests.swift */; };
 		8322506D038C6ABCD9932A30 /* DesktopEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC7BBD0E9C8C8156C2936B0B /* DesktopEditor.swift */; };
 		8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F538521B7E0AFC33211E9E /* TimerModel.swift */; };
@@ -53,6 +54,7 @@
 		43F538521B7E0AFC33211E9E /* TimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModel.swift; sourceTree = "<group>"; };
 		68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BehindClock.xcassets; sourceTree = "<group>"; };
 		702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		87574730B3A4C9F789C47885 /* FuseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseCatalog.swift; sourceTree = "<group>"; };
 		972BC43D0D759D135ECB63C9 /* DesktopFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFlowTests.swift; sourceTree = "<group>"; };
 		9737DB9C3098A89012A72B1B /* KidsCountdownMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KidsCountdownMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -79,9 +81,18 @@
 			path = UITests;
 			sourceTree = "<group>";
 		};
+		36453F1015F57AAD40B7C816 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		364A08476B8E4B5816526C0B = {
 			isa = PBXGroup;
 			children = (
+				36453F1015F57AAD40B7C816 /* Resources */,
 				B0AD71381FF13739B4C4FB44 /* Sources */,
 				EB80E59963FA3F205BDFF0EF /* Sources */,
 				4256B768232E7415585BB634 /* Tests */,
@@ -183,6 +194,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7BB13DC1A1AC03D187A05650 /* Build configuration list for PBXNativeTarget "KidsCountdownMac" */;
 			buildPhases = (
+				34E7ACD19CA5AA666536EF30 /* Validate local translations */,
 				5F761378D80101F401970C76 /* Sources */,
 				75E31825376CA8BE3D8E26C3 /* Resources */,
 			);
@@ -217,7 +229,63 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				ar,
+				bg,
+				bn,
+				ca,
+				cs,
+				da,
+				de,
+				el,
 				en,
+				"en-AU",
+				"en-CA",
+				"en-GB",
+				"en-IN",
+				es,
+				"es-419",
+				"es-MX",
+				"es-US",
+				fi,
+				fr,
+				"fr-CA",
+				gu,
+				he,
+				hi,
+				hr,
+				hu,
+				id,
+				it,
+				ja,
+				kk,
+				kn,
+				ko,
+				lt,
+				ml,
+				mr,
+				ms,
+				nb,
+				nl,
+				or,
+				pa,
+				pl,
+				"pt-BR",
+				"pt-PT",
+				ro,
+				ru,
+				sk,
+				sl,
+				sv,
+				ta,
+				te,
+				th,
+				tr,
+				uk,
+				ur,
+				vi,
+				"zh-Hans",
+				"zh-Hant",
+				"zh-Hant-HK",
 			);
 			mainGroup = 364A08476B8E4B5816526C0B;
 			minimizedProjectReferenceProxies = 1;
@@ -239,12 +307,35 @@
 			files = (
 				62316397296B183544937D41 /* BehindClock.xcassets in Resources */,
 				971E39E286E01BF6005275F1 /* FuseArt.xcassets in Resources */,
+				636F99AFA957EE11927604B2 /* InfoPlist.xcstrings in Resources */,
 				918F4047E5CCB547C6B950DE /* Localizable.xcstrings in Resources */,
 				B748992B65307BD476BC36E2 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		34E7ACD19CA5AA666536EF30 /* Validate local translations */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Validate local translations";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"$SRCROOT/../Tools/localize.py\" --check";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5F761378D80101F401970C76 /* Sources */ = {
@@ -417,6 +508,12 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -521,6 +618,12 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Kids Countdown Timer";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Use the photos and files you choose as countdown backgrounds.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

@@ -10,6 +10,18 @@
             "value": "المؤقتات الأخيرة"
           }
         },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скорошни таймери"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "সাম্প্রতিক টাইমার"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
@@ -52,7 +64,19 @@
             "value": "Recent timers"
           }
         },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent timers"
+          }
+        },
         "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent timers"
+          }
+        },
+        "en-IN": {
           "stringUnit": {
             "state": "translated",
             "value": "Recent timers"
@@ -65,6 +89,12 @@
           }
         },
         "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizadores recientes"
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Temporizadores recientes"
@@ -92,6 +122,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Minuteurs récents"
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તાજેતરનાં ટાઇમર"
           }
         },
         "he": {
@@ -136,10 +172,40 @@
             "value": "最近のタイマー"
           }
         },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соңғы таймерлер"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇತ್ತೀಚಿನ ಟೈಮರ್‌ಗಳು"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "최근 타이머"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paskutiniai laikmačiai"
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "സമീപകാല ടൈമറുകൾ"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अलीकडील टाइमर"
           }
         },
         "ms": {
@@ -148,16 +214,28 @@
             "value": "Pemasa terkini"
           }
         },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nylige tidtakere"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Recente timers"
           }
         },
-        "nb": {
+        "or": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nylige tidtakere"
+            "value": "ସାମ୍ପ୍ରତିକ ଟାଇମର୍"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਹਾਲੀਆ ਟਾਈਮਰ"
           }
         },
         "pl": {
@@ -208,6 +286,18 @@
             "value": "Senaste timers"
           }
         },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "சமீபத்திய டைமர்கள்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ఇటీవలి టైమర్లు"
+          }
+        },
         "th": {
           "stringUnit": {
             "state": "translated",
@@ -226,6 +316,12 @@
             "value": "Недавні таймери"
           }
         },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حالیہ ٹائمر"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
@@ -238,13 +334,13 @@
             "value": "最近的计时器"
           }
         },
-        "zh-Hant-HK": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "最近的計時器"
           }
         },
-        "zh-Hant": {
+        "zh-Hant-HK": {
           "stringUnit": {
             "state": "translated",
             "value": "最近的計時器"

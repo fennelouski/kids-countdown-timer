@@ -1016,7 +1016,9 @@ extension RemoteFlowTests {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
         for (language, locale, label) in [("nl", "nl_NL", "Nieuwe timer"), ("ar", "ar_SA", "مؤقت جديد"),
-                                          ("ja", "ja_JP", "新規タイマー"), ("de", "de_DE", "Neuer Timer")] {
+                                          ("he", "he_IL", "טיימר חדש"), ("ur", "ur_PK", "نیا ٹائمر"),
+                                          ("ta", "ta_IN", "புதிய டைமர்"), ("ja", "ja_JP", "新規タイマー"),
+                                          ("de", "de_DE", "Neuer Timer")] {
             app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
             app.launch()
             let create = app.buttons["timer-add"]

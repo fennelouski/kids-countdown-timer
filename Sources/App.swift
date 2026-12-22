@@ -194,6 +194,7 @@ struct LibraryScreen: View {
                     Image(systemName: "hourglass").font(.system(size: 37, weight: .bold)).foregroundStyle(.mint)
                     Text(tr("Kids Countdown Timer"))
                         .font(.system(size: 60, weight: .black, design: .rounded))
+                        .lineLimit(2).minimumScaleFactor(0.65)
                         .accessibilityAddTraits(.isHeader)
                 }
                 Text(tr("Select a timer to start. Hold Select to edit, reorder or delete."))
@@ -225,8 +226,8 @@ struct LibraryScreen: View {
                             Text(tr("Timers stay on this Apple TV. Nathan Fennel collects no personal data. No accounts, ads or tracking."))
                             Text(tr("Recent timers are visible on the Home Screen. Hold Select and choose Delete to remove a timer."))
                             Text(tr("Apple handles dictation. The app receives text only."))
-                            Text(tr("Privacy questions") + " · Nathan Fennel · nathan@nathanfennel.com")
-                            Text(tr("Castle stars") + " · David Nash · HYG 4.1 (adapt.) · CC BY-SA 4.0").foregroundStyle(.secondary)
+                            Text(tr("Privacy questions") + " · \u{2066}Nathan Fennel · nathan@nathanfennel.com\u{2069}")
+                            Text(tr("Castle stars") + " · \u{2066}David Nash · HYG 4.1 (adapt.) · CC BY-SA 4.0\u{2069}").foregroundStyle(.secondary)
                             Button(tr("Done")) { showingPrivacy = false }.buttonStyle(SoftButtonStyle())
                         }
                         .font(.system(size: 31)).frame(maxWidth: 1380)

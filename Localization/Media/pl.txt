@@ -1,0 +1,4 @@
+Minutniki|Odtwarzanie|Eksportuj wideo|Eksportowanie wideo…|Zapisano wideo|Pokaż w Finderze|Wybierz miejsce zapisu…|Całe odliczanie|Końcowy fragment|Sekundy
+Wybierz krótszy fragment.|Dodaj zdjęcia, aby wyeksportować pokaz slajdów.|Wideo będzie zawierać Twoje zdjęcia i przejścia.|Nie udało się wyeksportować wideo.|Plik się zmienił. Ponownie wybierz miejsce zapisu.
+Zdjęcia|Dodaj zdjęcia|Podgląd|Zatrzymaj|Przejście|Cięcie|Przenikanie|Przesunięcie w lewo|Sekund na slajd|Usuń
+Wybierz obraz, który można otworzyć, o rozmiarze poniżej 50 MB.|Osiągnięto limit zdjęć.|Pliki|Wybierz zdjęcie lub wideo|Nie udało się otworzyć tego zdjęcia lub wideo.|Rozpocznij|Używaj wybranych zdjęć i plików jako tła odliczania.

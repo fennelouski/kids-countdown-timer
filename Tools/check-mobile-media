@@ -1,0 +1,147 @@
+#!/bin/bash
+# Exercise the mobile import path on macOS without access to the user's library.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+cat Sources/{WorldScene,CoasterCourse,FuseCatalog,TimerModel}.swift Mobile/TimerMedia.swift > "$scratch/probe.swift"
+cat >> "$scratch/probe.swift" <<'SWIFT'
+enum Probe {
+  static let scratch = URL(
+    fileURLWithPath: ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"]!)
+  static func syntheticMovie(_ url: URL) async throws {
+    let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+    let input = AVAssetWriterInput(
+      mediaType: .video,
+      outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.jpeg, AVVideoWidthKey: 32, AVVideoHeightKey: 32,
+      ])
+    let stream = AVAssetWriterInputPixelBufferAdaptor(
+      assetWriterInput: input,
+      sourcePixelBufferAttributes: [
+        kCVPixelBufferWidthKey as String: 32, kCVPixelBufferHeightKey as String: 32,
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+      ])
+    writer.add(input)
+    guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    writer.startSession(atSourceTime: .zero)
+    for frame in 0..<3 {
+      var pixel: CVPixelBuffer?
+      CVPixelBufferCreate(nil, 32, 32, kCVPixelFormatType_32BGRA, nil, &pixel)
+      let buf = pixel!
+      CVPixelBufferLockBaseAddress(buf, [])
+      memset(
+        CVPixelBufferGetBaseAddress(buf)!, frame % 2 == 0 ? 255 : 48, CVPixelBufferGetDataSize(buf))
+      CVPixelBufferUnlockBaseAddress(buf, [])
+      for _ in 0..<100 where !input.isReadyForMoreMediaData {
+        try await Task.sleep(nanoseconds: 10_000_000)
+      }
+      guard input.isReadyForMoreMediaData else {
+        throw writer.error ?? CocoaError(.fileWriteUnknown)
+      }
+      guard stream.append(buf, withPresentationTime: CMTime(value: Int64(frame), timescale: 3))
+      else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    }
+    writer.endSession(atSourceTime: CMTime(value: 1, timescale: 1))
+    input.markAsFinished()
+    await writer.finishWriting()
+    if let error = writer.error { throw error }
+  }
+  static func syntheticImage(_ url: URL) {
+    let ctx = CGContext(
+      data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 256,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    ctx.setFillColor(red: 1, green: 0.6, blue: 0.8, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+    let dest = CGImageDestinationCreateWithURL(
+      url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(
+      dest, ctx.makeImage()!, [kCGImagePropertyOrientation: 6] as CFDictionary)
+    precondition(CGImageDestinationFinalize(dest))
+  }
+  static func run() async throws {
+    precondition(
+      URL.applicationSupportDirectory.resolvingSymlinksInPath().path.hasPrefix(
+        scratch.resolvingSymlinksInPath().path + "/"))
+    let fm = FileManager.default
+    let image = scratch.appending(path: "image.jpg")
+    let movie = scratch.appending(path: "movie.mov")
+    let bad = scratch.appending(path: "invalid.jpg")
+    let key = "probe-\(UUID())"
+    let suite = UserDefaults(suiteName: key)!
+    defer {
+      suite.removePersistentDomain(forName: key)
+      for file in [image, movie, bad] { try? fm.removeItem(at: file) }
+    }
+    syntheticImage(image)
+    try await syntheticMovie(movie)
+    print("Synthetic image and movie creation passed")
+    let library = Library(defaults: suite)
+    var timer = Countdown.duration(title: "", minutes: 5, theme: .beams, now: Date())
+    library.saveOnPhone(timer)
+    precondition(Library(defaults: suite).timers[0].backgroundMedia == nil)
+    var draft: ImportedBackground? = try await ImportedBackground.load(image)
+    let photo = draft!.media
+    defer { photo.removeFiles() }
+    precondition(!photo.isVideo)
+    let poster = BackgroundMedia.thumbnail(photo.poster, maxPixels: 64)!
+    precondition(poster.width == 32 && poster.height == 64)
+    let noBackup = try photo.directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+    precondition(noBackup.isExcludedFromBackup == true)
+    timer.backgroundMedia = photo
+    draft!.keep()
+    library.saveOnPhone(timer)
+    draft = nil
+    precondition(fm.fileExists(atPath: photo.poster.path))
+    let decoded = Library(defaults: suite).timers.first!
+    precondition(
+      decoded.backgroundMedia == photo && decoded.restarted(at: Date()).backgroundMedia == photo)
+    print("Legacy, orientation, backup exclusion, persisted import, restart passed")
+    var discarded: ImportedBackground? = try await ImportedBackground.load(image, video: false)
+    let old = discarded!.media.directory
+    discarded = nil
+    precondition(!fm.fileExists(atPath: old.path))
+    try Data("corrupt".utf8).write(to: bad)
+    do {
+      _ = try await ImportedBackground.load(bad)
+      fatalError("Corrupt image accepted")
+    } catch {}
+    precondition(fm.fileExists(atPath: photo.poster.path))
+    let listing = try fm.contentsOfDirectory(
+      atPath: photo.directory.deletingLastPathComponent().path)
+    precondition(listing == [photo.id.uuidString])
+    print("Cancelled, corrupt draft cleanup and saved file preservation passed")
+    var video: ImportedBackground? = try await ImportedBackground.load(movie)
+    let clip = video!.media
+    defer { clip.removeFiles() }
+    precondition(clip.isVideo && clip.format == .mov && abs(clip.loopSeconds - 1) < 0.001)
+    precondition(BackgroundMedia.thumbnail(clip.poster, maxPixels: 32) != nil)
+    try fm.removeItem(at: movie)
+    precondition(fm.fileExists(atPath: clip.movie.path))
+    timer.backgroundMedia = clip
+    video!.keep()
+    library.saveOnPhone(timer)
+    video = nil
+    precondition(!fm.fileExists(atPath: photo.directory.path))
+    let reloaded = Library(defaults: suite)
+    precondition(reloaded.timers.first?.backgroundMedia == clip)
+    var second = Countdown.duration(title: "Other", minutes: 10, theme: .beams, now: Date())
+    second.backgroundMedia = clip
+    reloaded.saveOnPhone(second)
+    reloaded.removeOnPhone(timer.id)
+    precondition(fm.fileExists(atPath: clip.poster.path))
+    reloaded.removeOnPhone(second.id)
+    precondition(
+      !fm.fileExists(atPath: clip.directory.path) && Library(defaults: suite).timers.isEmpty)
+    print(
+      "Movie import, independent copy, poster, loop duration, replacement and shared cleanup passed"
+    )
+  }
+}
+do { try await Probe.run() } catch {
+  print("FAIL", error)
+  exit(1)
+}
+SWIFT
+HOME="$scratch" CFFIXED_USER_HOME="$scratch" nice -n 19 xcrun swift \
+    -module-cache-path "$HOME/Library/Caches/org.llvm.clang/ModuleCache" "$scratch/probe.swift"

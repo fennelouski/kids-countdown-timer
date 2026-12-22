@@ -1,0 +1,4 @@
+Sayaçlar|Oynatma|Videoyu dışa aktar|Video dışa aktarılıyor…|Video kaydedildi|Finder’da göster|Kayıt konumunu seç…|Geri sayımın tamamı|Son bölüm|Saniye
+Daha kısa bir bölüm seçin.|Slayt gösterisini dışa aktarmak için fotoğraf ekleyin.|Video, fotoğraflarınızı ve geçişlerinizi içerir.|Video dışa aktarılamadı.|Dosya değişti. Hedefi yeniden seçin.
+Fotoğraflar|Fotoğraf ekle|Önizleme|Durdur|Geçiş|Kesme|Çapraz geçiş|Sola kaydır|Slayt başına saniye|Kaldır
+50 MB’tan küçük, okunabilir bir görüntü seçin.|Fotoğraf sınırına ulaşıldı.|Dosyalar|Fotoğraf veya video seçin|Bu fotoğraf veya video açılamadı.|Başlat|Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın.

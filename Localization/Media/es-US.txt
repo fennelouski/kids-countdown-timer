@@ -1,0 +1,4 @@
+Temporizadores|Reproducción|Exportar video|Exportando video…|Video guardado|Mostrar en Finder|Elegir dónde guardar…|Cuenta regresiva completa|Parte final|Segundos
+Elige una parte más corta.|Agrega fotos para exportar una presentación.|El video incluye tus fotos y transiciones.|No se pudo exportar el video.|El archivo cambió. Vuelve a elegir el destino.
+Fotos|Agregar fotos|Vista previa|Detener|Transición|Corte|Fundido cruzado|Deslizar a la izquierda|Segundos por diapositiva|Quitar
+Elige una imagen de menos de 50 MB que se pueda leer.|Llegaste al límite de fotos.|Archivos|Elige una foto o un video|No se pudo abrir esta foto o este video.|Iniciar|Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva.

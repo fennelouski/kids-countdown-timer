@@ -13,6 +13,19 @@ struct DesktopVideoRequest: Sendable {
     var transition: String
     var secondsPerSlide: Double
     var clockScale: Double
+    // A long export keeps the language and numbering system it began with.
+    var locale: Locale = .current
+
+    func clockText(remaining: Int) -> String {
+        func digits(_ number: Int, _ width: Int) -> String {
+            number.formatted(.number.locale(locale).grouping(.never).precision(.integerLength(width...)))
+        }
+        let hours = remaining / 3_600
+        let minutes = (remaining / 60) % 60
+        let seconds = remaining % 60
+        return (hours > 0 ? digits(hours, 1) + ":" + digits(minutes, 2) : digits(minutes, 1))
+            + ":" + digits(seconds, 2)
+    }
 }
 
 enum DesktopVideoExporter {
@@ -20,12 +33,12 @@ enum DesktopVideoExporter {
         case invalidSettings, imageUnreadable(String), unavailable, stalled, encoding, fileExists
         var errorDescription: String? {
             switch self {
-            case .invalidSettings: return "Choose a positive duration and valid slideshow settings."
-            case .imageUnreadable(let filename): return "Could not open the image “\(filename)”."
-            case .unavailable: return "This Mac could not start the MP4 encoder."
-            case .stalled: return "Video encoding stopped responding."
-            case .encoding: return "A countdown frame could not be encoded."
-            case .fileExists: return "That destination changed while the export was running. Choose it again to replace it."
+            case .invalidSettings: return String(localized: "Choose a shorter segment.")
+            case .imageUnreadable(let filename):
+                return String(localized: "Couldn’t open this photo or video.") + "\n\u{2068}" + filename + "\u{2069}"
+            case .unavailable, .stalled, .encoding:
+                return String(localized: "Couldn’t export the video.")
+            case .fileExists: return String(localized: "The file changed. Choose the destination again.")
             }
         }
     }
@@ -185,18 +198,18 @@ enum DesktopVideoExporter {
             self.request = request
             self.transition = transition
             let normalized = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            title = normalized.isEmpty ? nil : Self.line(normalized, size: 54, bold: false)
+            title = normalized.isEmpty ? nil : Self.line(normalized, size: 54, locale: request.locale, bold: false)
         }
 
-        private static func line(_ string: String, size: CGFloat, bold: Bool = true) -> CTLine {
-            let system = CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, nil)
+        private static func line(_ string: String, size: CGFloat, locale: Locale, bold: Bool = true) -> CTLine {
+            let language = locale.identifier(.bcp47) as CFString
+            let system = CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, language)
                 ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
             let font: CTFont
             if bold {
                 let base = CTFontCopyFontDescriptor(system)
-                let rounded = base
                 // Tabular numerals retain equal widths without using a code font's slashed zero.
-                let tabular = CTFontDescriptorCreateCopyWithAttributes(rounded, [
+                let tabular = CTFontDescriptorCreateCopyWithAttributes(base, [
                     kCTFontFeatureSettingsAttribute as String: [[
                         kCTFontFeatureTypeIdentifierKey as String: kNumberSpacingType,
                         kCTFontFeatureSelectorIdentifierKey as String: kMonospacedNumbersSelector
@@ -206,24 +219,23 @@ enum DesktopVideoExporter {
             } else {
                 font = system
             }
-            let attributed = CFAttributedStringCreate(nil, string as CFString, [
+            var attributes: [String: Any] = [
+                kCTLanguageAttributeName as String: language,
                 kCTFontAttributeName as String: font,
                 kCTForegroundColorAttributeName as String: CGColor(gray: 1, alpha: 1)
-            ] as CFDictionary)!
+            ]
+            if bold {
+                // Keep clock fields in hours-to-seconds order even with Arabic
+                // or Persian digits. Titles retain natural bidirectional shaping.
+                attributes[kCTWritingDirectionAttributeName as String] = [Int(CTWritingDirection.leftToRight.rawValue) | kCTWritingDirectionOverride]
+            }
+            let attributed = CFAttributedStringCreate(nil, string as CFString, attributes as CFDictionary)!
             return CTLineCreateWithAttributedString(attributed)
         }
 
         private func clock(_ remaining: Int) -> CTLine {
             if let cache = clockCache, cache.0 == remaining { return cache.1 }
-            func digits(_ number: Int, _ width: Int) -> String {
-                number.formatted(.number.grouping(.never).precision(.integerLength(width...)))
-            }
-            let hours = remaining / 3_600
-            let minutes = (remaining / 60) % 60
-            let seconds = remaining % 60
-            let text = (hours > 0 ? digits(hours, 1) + ":" + digits(minutes, 2) : digits(minutes, 1)) +
-                ":" + digits(seconds, 2)
-            let line = Self.line(text, size: 150)
+            let line = Self.line(request.clockText(remaining: remaining), size: 150, locale: request.locale)
             clockCache = (remaining, line)
             return line
         }

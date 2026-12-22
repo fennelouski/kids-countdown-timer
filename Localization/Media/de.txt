@@ -1,0 +1,4 @@
+Timer|Wiedergabe|Video exportieren|Video wird exportiert…|Video gesichert|Im Finder anzeigen|Speicherort wählen…|Ganzer Countdown|Letzter Abschnitt|Sekunden
+Wähle einen kürzeren Abschnitt.|Füge Fotos hinzu, um eine Diashow zu exportieren.|Das Video enthält deine Fotos und Übergänge.|Das Video konnte nicht exportiert werden.|Die Datei wurde geändert. Wähle den Speicherort erneut.
+Fotos|Fotos hinzufügen|Vorschau|Stopp|Übergang|Schnitt|Überblenden|Nach links schieben|Sekunden pro Bild|Entfernen
+Wähle ein lesbares Bild mit weniger als 50 MB.|Die maximale Anzahl an Fotos ist erreicht.|Dateien|Foto oder Video auswählen|Dieses Foto oder Video konnte nicht geöffnet werden.|Starten|Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown.

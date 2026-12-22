@@ -1,0 +1,4 @@
+Timers|Afspelen|Exporteer video|Video exporteren…|Video bewaard|Toon in Finder|Kies opslaglocatie…|Volledige aftelling|Laatste deel|Seconden
+Kies een korter deel.|Voeg foto’s toe om een diavoorstelling te exporteren.|De video bevat je foto’s en overgangen.|De video kon niet worden geëxporteerd.|Het bestand is gewijzigd. Kies opnieuw waar je het wilt bewaren.
+Foto’s|Voeg foto’s toe|Voorvertoning|Stop|Overgang|Harde overgang|Overvloeien|Schuif naar links|Seconden per dia|Verwijder
+Kies een leesbare afbeelding van minder dan 50 MB.|Het maximumaantal foto’s is bereikt.|Bestanden|Kies een foto of video|Deze foto of video kon niet worden geopend.|Start|Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling.

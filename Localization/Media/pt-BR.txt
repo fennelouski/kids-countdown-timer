@@ -1,0 +1,4 @@
+Timers|Reprodução|Exportar vídeo|Exportando vídeo…|Vídeo salvo|Mostrar no Finder|Escolher onde salvar…|Contagem regressiva completa|Trecho final|Segundos
+Escolha um trecho mais curto.|Adicione fotos para exportar uma apresentação de slides.|O vídeo inclui suas fotos e transições.|Não foi possível exportar o vídeo.|O arquivo foi alterado. Escolha o destino novamente.
+Fotos|Adicionar fotos|Prévia|Parar|Transição|Corte|Dissolver|Deslizar para a esquerda|Segundos por slide|Remover
+Escolha uma imagem legível com menos de 50 MB.|Limite de fotos atingido.|Arquivos|Escolha uma foto ou um vídeo|Não foi possível abrir a foto ou o vídeo.|Iniciar|Use as fotos e os arquivos que você escolher como fundo da contagem regressiva.

@@ -1,0 +1,4 @@
+Timere|Afspilning|Eksporter video|Eksporterer video…|Video gemt|Vis i Finder|Vælg arkiveringssted…|Hele nedtællingen|Sidste del|Sekunder
+Vælg en kortere del.|Tilføj billeder for at eksportere et lysbilledshow.|Videoen indeholder dine billeder og overgange.|Videoen kunne ikke eksporteres.|Arkivet er ændret. Vælg placeringen igen.
+Fotos|Tilføj billeder|Eksempel|Stop|Overgang|Klip|Krydstoning|Skub til venstre|Sekunder pr. billede|Fjern
+Vælg et læsbart billede på under 50 MB.|Du har nået grænsen for antal billeder.|Arkiver|Vælg et billede eller en video|Billedet eller videoen kunne ikke åbnes.|Start|Brug de valgte billeder og arkiver som baggrund for nedtællingen.

@@ -1,0 +1,4 @@
+Temporizadores|Reproducción|Exportar vídeo|Exportando vídeo…|Vídeo guardado|Mostrar en el Finder|Elegir dónde guardar…|Cuenta atrás completa|Tramo final|Segundos
+Elige un tramo más corto.|Añade fotos para exportar una presentación.|El vídeo incluye tus fotos y transiciones.|No se ha podido exportar el vídeo.|El archivo ha cambiado. Vuelve a elegir el destino.
+Fotos|Añadir fotos|Vista previa|Detener|Transición|Corte|Fundido cruzado|Deslizar a la izquierda|Segundos por diapositiva|Quitar
+Elige una imagen que se pueda leer y ocupe menos de 50 MB.|Has alcanzado el límite de fotos.|Archivos|Elige una foto o un vídeo|No se ha podido abrir esta foto o vídeo.|Iniciar|Usa las fotos y los archivos que elijas como fondos de la cuenta atrás.

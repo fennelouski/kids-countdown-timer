@@ -28,22 +28,22 @@ struct MacCountdownApp: App {
         .defaultSize(width: 1040, height: 645)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Timer…") { session.editing = .new }
+                Button(tr("New timer") + "…") { session.editing = .new }
                     .keyboardShortcut("n")
                     .disabled(session.editing != nil)
             }
             CommandMenu("Playback") {
-                Button(session.chosen?.isPaused == true ? "Resume" : "Pause") { session.pause() }
+                Button(session.chosen?.isPaused == true ? tr("Resume") : tr("Pause")) { session.pause() }
                     .keyboardShortcut(.space, modifiers: [])
                     .disabled(!session.canPause)
                 Button("Start Over") { session.restart() }
                     .keyboardShortcut("r")
                     .disabled(!session.canRestart)
-                Button("Export Video…") { session.prepareExport() }
+                Button(tr("Export video") + "…") { session.prepareExport() }
                     .keyboardShortcut("e")
                     .disabled(!session.canExport)
                 Divider()
-                Button("Back to Timers") { session.leavePlayback() }
+                Button("Library") { session.leavePlayback() }
                     .keyboardShortcut(.escape, modifiers: [])
                     .disabled(session.chosen == nil || session.editing != nil)
             }
@@ -148,7 +148,7 @@ private struct DesktopLibrary: View {
                         Image(systemName: "plus.circle.fill").font(.title3)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("New Timer")
+                    .accessibilityLabel("New timer")
                     .accessibilityIdentifier("desktop-new-timer")
                 }
                 .padding(.horizontal, 18).padding(.top, 16)
@@ -162,7 +162,7 @@ private struct DesktopLibrary: View {
                                         .frame(width: 23)
                                     Text(timer.displayTitle).lineLimit(2)
                                     Spacer(minLength: 0)
-                                    if session.selection == timer.id { Image(systemName: "chevron.right").font(.caption2.bold()) }
+                                    if session.selection == timer.id { Image(systemName: "chevron.forward").font(.caption2.bold()) }
                                 }
                                 .padding(.horizontal, 11).padding(.vertical, 10)
                                 .background(session.selection == timer.id ? Color.white.opacity(0.15) : .clear,
@@ -172,7 +172,7 @@ private struct DesktopLibrary: View {
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(session.selection == timer.id ? [.isSelected] : [])
                             .contextMenu {
-                                Button("Edit…") { session.editing = .init(timer: timer) }
+                                Button(tr("Edit") + "…") { session.editing = .init(timer: timer) }
                                 Button("Delete", role: .destructive) { session.delete(timer) }
                             }
                         }
@@ -202,11 +202,11 @@ private struct DesktopLibrary: View {
         .sheet(item: Binding(get: { session.export.setup }, set: { session.export.setup = $0 })) { setup in
             DesktopExportSetup(setup: setup) { duration in session.export.chooseFile(for: setup, seconds: duration) }
         }
-        .alert("Couldn’t export the video", isPresented: Binding(
+        .alert("Export video", isPresented: Binding(
             get: { session.export.errorMessage != nil },
             set: { if !$0 { session.export.errorMessage = nil } }
         )) {
-            Button("OK", role: .cancel) {}
+            Button("Done", role: .cancel) {}
         } message: { Text(session.export.errorMessage ?? "") }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let progress = session.export.progress {
@@ -232,7 +232,7 @@ private struct DesktopLibrary: View {
             VStack(spacing: 18) {
                 Image(systemName: "timer").font(.system(size: 58, weight: .light))
                     .foregroundStyle(.mint)
-                Text("Ready, set…").font(.system(size: 38, weight: .heavy, design: .rounded))
+                Text("Ready").font(.system(size: 38, weight: .heavy, design: .rounded))
                 HStack(spacing: 12) {
                     ForEach([1, 5, 10, 20], id: \.self) { amount in
                         Button(Local.minutes(amount)) { session.add(amount) }
@@ -261,6 +261,25 @@ private struct DesktopPlayer: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.scenePhase) private var scenePhase
 
+    private var toolbar: some View {
+        HStack {
+            Button("Timers", systemImage: "chevron.backward", action: back)
+                .buttonStyle(DesktopAction())
+                .accessibilityIdentifier("desktop-back-to-timers")
+            Text(timer.displayTitle)
+                .font(.headline).lineLimit(2)
+            Spacer()
+            Button("Export video", systemImage: "film", action: export)
+                .buttonStyle(DesktopAction())
+                .accessibilityLabel("Export video")
+                .accessibilityIdentifier("desktop-export-video")
+                .disabled(!canExport)
+            Button("Edit", systemImage: "slider.horizontal.3", action: edit)
+                .buttonStyle(DesktopAction())
+                .accessibilityIdentifier("desktop-edit-timer")
+        }
+    }
+
     var body: some View {
         TimelineView(.periodic(from: timer.beganAt, by: 1)) { timeline in
             let sample = timer.sample(at: timeline.date)
@@ -280,27 +299,15 @@ private struct DesktopPlayer: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 10) {
-                    HStack {
-                        Button("Timers", systemImage: "chevron.left", action: back)
-                            .buttonStyle(DesktopAction())
-                            .accessibilityIdentifier("desktop-back-to-timers")
-                        Text(timer.displayTitle)
-                            .font(.headline).lineLimit(2)
-                        Spacer()
-                        Button("Export", systemImage: "film", action: export)
-                            .buttonStyle(DesktopAction())
-                            .accessibilityLabel("Export Video")
-                            .accessibilityIdentifier("desktop-export-video")
-                            .disabled(!canExport)
-                        Button("Edit", systemImage: "slider.horizontal.3", action: edit)
-                            .buttonStyle(DesktopAction())
-                            .accessibilityIdentifier("desktop-edit-timer")
+                    ViewThatFits(in: .horizontal) {
+                        toolbar
+                        toolbar.labelStyle(.iconOnly)
                     }
                     DesktopReadout(timer: timer, sample: sample)
                     if timer.kind == .duration {
                         HStack(spacing: 14) {
                             if !sample.done {
-                                Button(timer.isPaused ? "Resume" : "Pause",
+                                Button(timer.isPaused ? tr("Resume") : tr("Pause"),
                                        systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: pause)
                                     .buttonStyle(DesktopAction(primary: true))
                                     .accessibilityIdentifier("desktop-toggle-pause")
@@ -336,11 +343,11 @@ private struct DesktopReadout: View {
             Group {
                 if timer.kind == .date {
                     VStack(spacing: 7) {
-                        Text(sample.clock)
+                        Text(verbatim: sample.clock).environment(\.layoutDirection, .leftToRight)
                         Text(sample.spokenRemaining).font(.system(size: 20, weight: .semibold))
                     }
                 } else {
-                    Text(sample.clock)
+                    Text(verbatim: sample.clock).environment(\.layoutDirection, .leftToRight)
                 }
             }
             .font(.system(size: 110, weight: .black, design: .rounded))
@@ -356,10 +363,9 @@ private struct DesktopReadout: View {
             }
             .frame(width: space.size.width, height: space.size.height)
         }
-        .environment(\.layoutDirection, .leftToRight)
         .shadow(color: .black.opacity(0.65), radius: 9, y: 3)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: sample.clock))
+        .accessibilityLabel(Text(verbatim: timer.kind == .date ? sample.spokenRemaining : sample.clock))
         .accessibilityIdentifier("desktop-full-readout")
     }
 }

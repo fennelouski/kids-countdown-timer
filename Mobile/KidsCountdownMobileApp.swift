@@ -153,7 +153,7 @@ private struct DuoPreview: View {
                            startPoint: .top, endPoint: .bottom)
             MobileReadout(sample: sample, kind: timer.kind, size: timer.textSize)
             VStack {
-                Label(timer.displayTitle, systemImage: timer.theme.icon)
+                Label(timer.mobileTitle, systemImage: timer.mobileIcon)
                     .font(.headline).lineLimit(2)
                 Spacer()
             }.padding(18)
@@ -195,7 +195,7 @@ private struct MobileLibrary: View {
                             .accessibilityIdentifier("mobile-preset")
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editor = EditorRoute(original: timer) }
-                                Button("Delete", systemImage: "trash", role: .destructive) { library.remove(timer.id) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { library.removeOnPhone(timer.id) }
                             }
                         }
                     }
@@ -216,12 +216,12 @@ private struct MobileLibrary: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(featured.displayTitle)
+                    .accessibilityLabel(featured.mobileTitle)
                     .accessibilityIdentifier("mobile-featured-timer")
                 }
             }
             .background(Color(red: 0.045, green: 0.061, blue: 0.112).ignoresSafeArea())
-            .navigationTitle("Kids Countdown")
+            .navigationTitle("Kids Countdown Timer")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New timer", systemImage: "plus", action: newTimer)
@@ -230,8 +230,8 @@ private struct MobileLibrary: View {
             }
             .overlay {
                 if library.timers.isEmpty {
-                    ContentUnavailableView("No timers yet", systemImage: "timer",
-                                           description: Text("Use the plus button to start a countdown."))
+                    Button("Create a countdown", systemImage: "plus.circle.fill", action: newTimer)
+                        .buttonStyle(.borderedProminent)
                 }
             }
             .background {
@@ -262,7 +262,7 @@ private struct MobileLibrary: View {
     }
 
     private func saveAndOpen(_ timer: Countdown) {
-        library.save(timer)
+        library.saveOnPhone(timer)
         library.remember(timer.id, at: .now)
         openAfterEditing = timer
     }
@@ -311,7 +311,7 @@ private struct MobileShortcuts: UIViewRepresentable {
                 return [pause, startOver]
             }
             let command = UIKeyCommand(input: "n", modifierFlags: .command, action: #selector(runCommand))
-            command.discoverabilityTitle = "New timer"
+            command.discoverabilityTitle = tr("New timer")
             command.wantsPriorityOverSystemBehavior = true
             return [command]
         }
@@ -342,29 +342,55 @@ private struct MobileShortcuts: UIViewRepresentable {
     }
 }
 
+private extension Countdown {
+    // The mobile card shows the duration or date on a separate line.
+    // Resolve unnamed built-in scenes in the current language on each launch.
+    var mobileTitle: String {
+        automaticTitle == true && backgroundMedia == nil ? theme.title : displayTitle
+    }
+
+    var mobileDetail: String {
+        if kind == .duration { return Local.duration(durationSeconds) }
+        if backgroundMedia != nil && title.isEmpty { return targetClock() }
+        return targetLabel(compact: true)
+    }
+
+    var mobileIcon: String {
+        guard let media = backgroundMedia else { return theme.icon }
+        return media.isVideo ? "video.fill" : "photo.fill"
+    }
+}
+
 private struct TimerTile: View {
     let timer: Countdown
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Image(systemName: timer.theme.icon)
+            Image(systemName: timer.mobileIcon)
                 .font(.system(size: 29, weight: .semibold))
                 .foregroundStyle(timer.theme.colors.1)
                 .accessibilityHidden(true)
             Spacer(minLength: 7)
-            Text(timer.displayTitle)
+            Text(timer.mobileTitle)
                 .font(.system(.headline, design: .rounded))
                 .lineLimit(2)
-            Text(timer.kind == .duration ? Local.duration(timer.durationSeconds) : timer.targetLabel(compact: true))
+            Text(timer.mobileDetail)
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 23)
-                .fill(LinearGradient(colors: [timer.theme.colors.0.opacity(0.72), .black.opacity(0.72)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            if let media = timer.backgroundMedia {
+                BackdropPoster(media: media, maxPixels: 640)
+                    .overlay(LinearGradient(colors: [.black.opacity(0.32), .black.opacity(0.84)],
+                                            startPoint: .top, endPoint: .bottom))
+                    .clipShape(RoundedRectangle(cornerRadius: 23))
+            } else {
+                RoundedRectangle(cornerRadius: 23)
+                    .fill(LinearGradient(colors: [timer.theme.colors.0.opacity(0.72), .black.opacity(0.72)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
         }
         .overlay {
             RoundedRectangle(cornerRadius: 23).strokeBorder(.white.opacity(0.12))
@@ -385,13 +411,19 @@ private struct MobileEditor: View {
     @State private var webLook: WebSlingLook
     @State private var textSize: CountdownTextSize
     @State private var motion: Bool
+    @State private var media: BackgroundMedia?
+    @State private var pendingImport: ImportedBackground?
+    @State private var request: BackgroundSource?
+    @State private var importFailed = false
     @State private var draftID = UUID()
     @State private var draftSeed = UInt32.random(in: .min ... .max)
 
     init(original: Countdown?, onSave: @escaping (Countdown) -> Void) {
         self.original = original
         self.onSave = onSave
-        _name = State(initialValue: original?.starterKey == nil ? original?.title ?? "" : original?.displayTitle ?? "")
+        _name = State(initialValue: original?.automaticTitle == true ? "" :
+                        original?.starterKey == nil ? original?.title ?? "" : original?.displayTitle ?? "")
+        _media = State(initialValue: original?.backgroundMedia)
         _durationSeconds = State(initialValue: original?.durationSeconds ?? 300)
         _kind = State(initialValue: original?.kind ?? .duration)
         _target = State(initialValue: original?.dueAt ?? Date.now.addingTimeInterval(3600))
@@ -406,11 +438,11 @@ private struct MobileEditor: View {
             DuoWorkspace {
                 Form {
                     Section {
-                        TextField("Name (optional)", text: $name)
+                        TextField("Timer name", text: $name)
                             .accessibilityIdentifier("mobile-name")
-                        Picker("Count down to", selection: $kind) {
+                        Picker("Timer", selection: $kind) {
                             Text("Minutes").tag(Kind.duration)
-                            Text("Date and time").tag(Kind.date)
+                            Text("Date").tag(Kind.date)
                         }
                         .pickerStyle(.segmented)
                         if kind == .duration {
@@ -434,7 +466,7 @@ private struct MobileEditor: View {
                                         .accessibilityLabel(Local.duration(30, full: true))
                                         .accessibilityIdentifier("mobile-seconds-30")
                                     ForEach([1, 5, 10, 15, 20, 30], id: \.self) { amount in
-                                        Button(amount.formatted() + "m") { durationSeconds = amount * 60 }
+                                        Button(Local.minutes(amount)) { durationSeconds = amount * 60 }
                                             .buttonStyle(.borderedProminent)
                                             .tint(durationSeconds == amount * 60 ? .mint : .gray)
                                             .accessibilityIdentifier("mobile-duration-\(amount)")
@@ -442,28 +474,34 @@ private struct MobileEditor: View {
                                 }
                             }.scrollIndicators(.hidden)
                         } else {
-                            DatePicker("Finishes", selection: $target, in: Date.now...)
+                            DatePicker("Date", selection: $target, in: Date.now...)
                         }
                     }
                     Section {
-                        Picker("Background", selection: $theme) {
-                            Text("WebSling").tag(Theme.webSling)
-                            ForEach(Theme.allCases.filter { $0 != .webSling }) { look in Text(look.title).tag(look) }
-                        }
-                        .accessibilityIdentifier("mobile-background")
-                        if theme == .webSling {
-                            Picker(tr("World"), selection: $webLook.world) {
-                                ForEach(WebSlingLook.World.allCases, id: \.self) { Text($0.title).tag($0) }
+                        if media == nil {
+                            Picker("Background", selection: $theme) {
+                                Text(Theme.webSling.title).tag(Theme.webSling)
+                                ForEach(Theme.allCases.filter { $0 != .webSling }) { look in Text(look.title).tag(look) }
                             }
-                            Picker(tr("Activity"), selection: $webLook.activity) {
-                                ForEach(WebSlingLook.Activity.allCases, id: \.self) { Text($0.title).tag($0) }
+                            .accessibilityIdentifier("mobile-background")
+                            if theme == .webSling {
+                                Picker(tr("World"), selection: $webLook.world) {
+                                    ForEach(WebSlingLook.World.allCases, id: \.self) { Text($0.title).tag($0) }
+                                }
+                                Picker(tr("Activity"), selection: $webLook.activity) {
+                                    ForEach(WebSlingLook.Activity.allCases, id: \.self) { Text($0.title).tag($0) }
+                                }
                             }
                         }
                         Picker("Countdown size", selection: $textSize) {
                             ForEach(CountdownTextSize.allCases, id: \.self) { size in Text(size.label).tag(size) }
                         }
-                        Toggle("Animate background", isOn: $motion)
+                        if media?.isVideo != false {
+                            Toggle("Animated", isOn: $motion)
+                        }
                     }
+                    BackgroundChoices(selection: $media, pending: $pendingImport,
+                                      request: $request, failed: $importFailed)
                 }
             } preview: {
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -471,7 +509,22 @@ private struct MobileEditor: View {
                         .id(webLook)
                 }
             }
-            .navigationTitle(original == nil ? "New timer" : "Edit timer")
+            .navigationTitle(tr(original == nil ? "New timer" : "Edit timer"))
+            .task(id: request) {
+                guard let importing = request else { return }
+                do {
+                    let loaded = try await importing.imported()
+                    try Task.checkCancellation()
+                    pendingImport = loaded
+                    media = loaded.media
+                } catch {
+                    if !Task.isCancelled { importFailed = true }
+                }
+                if request == importing { request = nil }
+            }
+            .alert("Couldn’t open this photo or video.", isPresented: $importFailed) {
+                Button("Done", role: .cancel) {}
+            }
             .sheet(isPresented: $showingMinuteEntry) {
                 MobileMinuteEntry(initial: durationSeconds < 60 ? "" : String(durationSeconds / 60)) { value in
                     durationSeconds = value * 60
@@ -481,7 +534,7 @@ private struct MobileEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start", action: start)
-                        .disabled(kind == .date && target <= .now)
+                        .disabled(request != nil || (kind == .date && target <= .now))
                         .accessibilityIdentifier("mobile-start")
                 }
             }
@@ -491,12 +544,16 @@ private struct MobileEditor: View {
     private func draft(at now: Date) -> Countdown {
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let limit = kind == .duration ? durationSeconds : 60
-        var timer = Countdown(id: original?.id ?? draftID, title: label.isEmpty ? theme.title : label,
-                              theme: theme, kind: kind, minutes: limit / 60, extraSeconds: limit % 60, beganAt: now,
+        // A custom scene has no coaster, fuse or game-specific behaviors.
+        let builtIn = media == nil ? theme : Theme.beams
+        var timer = Countdown(id: original?.id ?? draftID, title: label,
+                              theme: builtIn, kind: kind, minutes: limit / 60, extraSeconds: limit % 60, beganAt: now,
                               dueAt: kind == .duration ? now.addingTimeInterval(Double(limit)) : target,
                               targetTimeZone: kind == .date ? TimeZone.current.identifier : nil,
                               ride: original?.ride, landscapeMotion: motion)
-        if theme == .webSling {
+        timer.backgroundMedia = media
+        timer.automaticTitle = label.isEmpty
+        if builtIn == .webSling {
             timer.webSlingLook = webLook
             timer.webSlingSeed = original?.webSlingSeed ?? draftSeed
         }
@@ -506,6 +563,7 @@ private struct MobileEditor: View {
 
     private func start() {
         let timer = draft(at: .now)
+        pendingImport?.keep()
         dismiss()
         onSave(timer)
     }
@@ -539,12 +597,12 @@ private struct MobileMinuteEntry: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                Text(draft.isEmpty ? "—" : draft)
+                Text(draft.isEmpty ? "—" : localizedDigits(draft))
                     .font(.system(size: 52, weight: .heavy, design: .rounded).monospacedDigit())
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .accessibilityIdentifier("mobile-minute-draft")
-                Text("Enter 1 to \(Countdown.maximumMinutes.formatted()) minutes")
+                Text(Local.digits(1) + "–" + Local.minutes(Countdown.maximumMinutes, full: true))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
@@ -555,19 +613,21 @@ private struct MobileMinuteEntry: View {
                             else { append(key) }
                         } label: {
                             Group {
-                                if key == "delete" { Image(systemName: "delete.left") }
+                                if key == "delete" { Image(systemName: "delete.backward") }
                                 else if key == "clear" { Text("Clear").font(.callout.bold()) }
-                                else { Text(key).font(.title2.monospacedDigit().bold()) }
+                                else { Text(localizedDigits(key)).font(.title2.monospacedDigit().bold()) }
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.bordered)
-                        .accessibilityLabel(key == "delete" ? "Delete digit" : key == "clear" ? "Clear minutes" : key)
+                        .accessibilityLabel(key == "delete" ? tr("Delete") : key == "clear" ? tr("Clear") : localizedDigits(key))
                         .accessibilityIdentifier("mobile-minute-key-\(key)")
                     }
                 }
                 .frame(maxWidth: 400)
+                // Keep numeric keypad order independent of the surrounding text direction.
+                .environment(\.layoutDirection, .leftToRight)
             }
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -589,7 +649,7 @@ private struct MobileMinuteEntry: View {
                     Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
+                    Button("Done") {
                         guard let value = MobileMinuteValue.parse(draft) else { return }
                         onApply(value)
                         dismiss()
@@ -600,6 +660,10 @@ private struct MobileMinuteEntry: View {
                 }
             }
         }
+    }
+
+    private func localizedDigits(_ raw: String) -> String {
+        raw.compactMap { $0.wholeNumberValue.map { Local.digits($0) } }.joined()
     }
 
     private func append(_ digits: String) {
@@ -715,7 +779,7 @@ private struct MobilePlayer: View {
                         .frame(height: 5)
                         .accessibilityElement(children: .ignore)
                         .accessibilityIdentifier("mobile-edge-progress")
-                        .accessibilityLabel("Time elapsed")
+                        .accessibilityLabel("Progress")
                         .accessibilityValue(sample.elapsed.formatted(.percent.precision(.fractionLength(0))))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .ignoresSafeArea()
@@ -812,16 +876,16 @@ private struct MobilePlayer: View {
                 .accessibilityIdentifier("mobile-playback-surface")
             VStack {
                 HStack {
-                    Button("Library", systemImage: "chevron.left") { dismiss() }
+                    Button("Library", systemImage: "chevron.backward") { dismiss() }
                         .labelStyle(.iconOnly)
                         .buttonStyle(MobilePlayerButton())
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("mobile-player-library")
                     Spacer(minLength: 12)
                     if timer.kind == .date || controlsVisible {
-                        Text(timer.displayTitle).font(.headline).lineLimit(2)
+                        Text(timer.mobileTitle).font(.headline).lineLimit(2)
                     }
-                    Button(controlsVisible ? "Hide controls" : "Show controls",
+                    Button(tr(controlsVisible ? "Hide controls" : "Show controls"),
                            systemImage: controlsVisible ? "xmark" : "ellipsis") {
                         toggleControls()
                     }
@@ -838,7 +902,7 @@ private struct MobilePlayer: View {
                             control(.restart, "Start Over", icon: "arrow.counterclockwise")
                         }
                         control(.edit, "Edit timer", icon: "pencil")
-                        control(.library, "Library", icon: "chevron.left")
+                        control(.library, "Library", icon: "chevron.backward")
                     }
                     .padding(12)
                     .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 22))
@@ -888,7 +952,7 @@ private struct MobilePlayer: View {
                     .accessibilityIdentifier("mobile-playback-surface")
                 VStack(spacing: 8) {
                     if folded || timer.kind == .date || controlsVisible {
-                        Text(timer.displayTitle).font(.system(.headline, design: .rounded))
+                        Text(timer.mobileTitle).font(.system(.headline, design: .rounded))
                             .multilineTextAlignment(.center).lineLimit(2)
                             .shadow(radius: 5)
                     }
@@ -910,11 +974,11 @@ private struct MobilePlayer: View {
                 VStack(spacing: 0) {
                     let rail = tall ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))
                     rail {
-                        Button("Library", systemImage: "chevron.left") { dismiss() }
+                        Button("Library", systemImage: "chevron.backward") { dismiss() }
                             .keyboardShortcut(.cancelAction)
                             .accessibilityIdentifier("mobile-player-library")
                         if tall { Spacer() }
-                        Button(controlsVisible ? "Hide controls" : "Show controls",
+                        Button(tr(controlsVisible ? "Hide controls" : "Show controls"),
                                systemImage: controlsVisible ? "xmark" : "ellipsis", action: toggleControls)
                             .accessibilityIdentifier("mobile-player-options")
                     }
@@ -932,7 +996,7 @@ private struct MobilePlayer: View {
                                     control(.restart, "Start Over", icon: "arrow.counterclockwise")
                                 }
                                 control(.edit, "Edit timer", icon: "pencil")
-                                control(.library, "Library", icon: "chevron.left")
+                                control(.library, "Library", icon: "chevron.backward")
                             }
                         }
                         .scrollIndicators(.hidden)
@@ -964,6 +1028,7 @@ private struct MobilePlayer: View {
         let isComplete = timer.sample(at: date).done
         if abs(delta.width) > abs(delta.height) {
             guard timer.kind == .duration, !isComplete else { return }
+            // Match physical remote gestures in both language directions.
             save(timer.adjustingRemaining(by: delta.width < 0 ? 60 : -60, at: .now))
         } else if controlsVisible {
             let choices: [PlaybackControl] =
@@ -1028,7 +1093,7 @@ private struct MobilePlayer: View {
 
     private func save(_ next: Countdown) {
         timer = next
-        library.save(next)
+        library.saveOnPhone(next)
         library.remember(next.id, at: .now)
     }
 
@@ -1055,6 +1120,7 @@ private struct MobileReadout: View {
                     }
                 } else {
                     Text(sample.clock)
+                        .environment(\.layoutDirection, .leftToRight)
                         .font(.system(size: 102, weight: .black, design: .rounded).monospacedDigit())
                 }
             }
@@ -1069,7 +1135,7 @@ private struct MobileReadout: View {
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.72), radius: 12, y: 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(kind == .date ? sample.spokenRemaining : sample.clock)
+        .accessibilityLabel(Text(verbatim: kind == .date ? sample.spokenRemaining : sample.clock))
         .accessibilityIdentifier("mobile-readout")
     }
 
@@ -1107,7 +1173,9 @@ struct MobileWorld: View {
         let motion = !preview && timer.animatesLandscape && !reduceMotion && scenePhase == .active && !timer.isPaused && !sample.done
         let span = timer.dueAt.timeIntervalSince(timer.beganAt)
         let age = !preview && sample.done ? date.timeIntervalSince(timer.dueAt) : nil
-        if timer.theme == .webSling {
+        if let media = timer.backgroundMedia {
+            MediaBackdrop(media: media, timer: timer, done: sample.done, preview: preview)
+        } else if timer.theme == .webSling {
             WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
                                  animate: motion, finished: sample.done,
                                  pullBack: !preview && timer.animatesLandscape && !reduceMotion && scenePhase == .active,

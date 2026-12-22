@@ -1,0 +1,4 @@
+Minutky|Přehrávání|Exportovat video|Export videa…|Video uloženo|Zobrazit ve Finderu|Vybrat místo uložení…|Celý odpočet|Závěrečný úsek|Sekundy
+Vyberte kratší úsek.|Pokud chcete exportovat prezentaci, přidejte fotky.|Video bude obsahovat vaše fotky a přechody.|Video se nepodařilo exportovat.|Soubor se změnil. Znovu vyberte místo uložení.
+Fotky|Přidat fotky|Náhled|Zastavit|Přechod|Střih|Prolínání|Posun doleva|Sekund na snímek|Odstranit
+Vyberte čitelný obrázek menší než 50 MB.|Dosáhli jste limitu počtu fotek.|Soubory|Vyberte fotku nebo video|Tuto fotku nebo video se nepodařilo otevřít.|Spustit|Vybrané fotky a soubory použijte jako pozadí odpočtu.

@@ -7,6 +7,6 @@ Open `KidsCountdownMac.xcodeproj`, choose the KidsCountdownMac scheme, and run o
 - Coaster and supported standard worlds reuse the native Metal renderer. Behind the Clock uses the original stills here; illustrated trails use their authored art with a lightweight animated backdrop, not the TV-specific fuse finale. WebSling autoplay is not included in this target yet.
 
 - Add local photo slides in the editor. Reorder or remove them, preview the slideshow, set its pace, and choose Cut, Crossfade, or Slide left. The timer saves normalized copies inside the app; it does not need continued access to the original files or send them anywhere.
-- Export creates an H.264 1080p MP4 where you choose. Export the full countdown or explicitly select the final segment. The export retains one second at zero, uses ordered photos and transitions, and uses a simple background if no photos are selected rather than capturing a built-in Metal world.
+- Export creates an H.264 1080p MP4 where you choose. Export the full countdown or explicitly select the final segment. The export panel, suggested file name and countdown numerals follow your language and region. Custom titles keep their spelling. The export retains one second at zero, uses ordered photos and transitions, and uses a simple background if no photos are selected rather than capturing a built-in Metal world.
 
 `xcodegen generate` regenerates the committed Xcode project when `project.yml` changes. The app scheme includes model and native desktop UI tests.

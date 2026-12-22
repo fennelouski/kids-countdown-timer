@@ -1,0 +1,4 @@
+Pemasa|Main balik|Eksport video|Mengeksport video…|Video disimpan|Tunjukkan dalam Finder|Pilih lokasi simpanan…|Seluruh kira detik|Bahagian akhir|Saat
+Pilih bahagian yang lebih pendek.|Tambah foto untuk mengeksport tayangan slaid.|Video mengandungi foto dan peralihan anda.|Video tidak dapat dieksport.|Fail telah berubah. Pilih destinasi sekali lagi.
+Foto|Tambah foto|Pratonton|Hentikan|Peralihan|Potong|Pudar silang|Luncur ke kiri|Saat setiap slaid|Keluarkan
+Pilih imej yang boleh dibaca dan bersaiz kurang daripada 50 MB.|Had foto dicapai.|Fail|Pilih foto atau video|Foto atau video ini tidak dapat dibuka.|Mula|Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik.

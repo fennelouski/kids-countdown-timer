@@ -1,0 +1,4 @@
+Pewaktu|Pemutaran|Ekspor video|Mengekspor video…|Video disimpan|Tampilkan di Finder|Pilih lokasi penyimpanan…|Seluruh hitung mundur|Bagian akhir|Detik
+Pilih bagian yang lebih pendek.|Tambahkan foto untuk mengekspor pertunjukan slide.|Video berisi foto dan transisi Anda.|Video tidak dapat diekspor.|File berubah. Pilih kembali lokasi tujuan.
+Foto|Tambah foto|Pratinjau|Hentikan|Transisi|Potong|Pudar silang|Geser ke kiri|Detik per slide|Hapus
+Pilih gambar yang dapat dibaca dan berukuran di bawah 50 MB.|Batas foto tercapai.|File|Pilih foto atau video|Foto atau video ini tidak dapat dibuka.|Mulai|Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur.

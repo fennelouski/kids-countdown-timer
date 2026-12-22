@@ -1,0 +1,4 @@
+Timers|Playback|Export video|Exporting video…|Video saved|Show in Finder|Choose save location…|Full countdown|Final segment|Seconds
+Choose a shorter segment.|Add photos to export a slideshow.|The video includes your photos and transitions.|Couldn’t export the video.|The file changed. Choose the destination again.
+Photos|Add photos|Preview|Stop|Transition|Cut|Crossfade|Slide left|Seconds per slide|Remove
+Choose a readable image under 50 MB.|Photo limit reached.|Files|Choose a photo or video|Couldn’t open this photo or video.|Start|Use the photos and files you choose as countdown backgrounds.

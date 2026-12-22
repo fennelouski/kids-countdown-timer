@@ -1,0 +1,4 @@
+Temporizadores|Reprodução|Exportar vídeo|A exportar o vídeo…|Vídeo guardado|Mostrar no Finder|Escolher onde guardar…|Contagem decrescente completa|Parte final|Segundos
+Escolha uma parte mais curta.|Adicione fotografias para exportar uma apresentação de diapositivos.|O vídeo inclui as suas fotografias e transições.|Não foi possível exportar o vídeo.|O ficheiro foi alterado. Escolha novamente o destino.
+Fotografias|Adicionar fotografias|Pré-visualização|Parar|Transição|Corte|Fusão cruzada|Deslizar para a esquerda|Segundos por diapositivo|Remover
+Escolha uma imagem legível com menos de 50 MB.|Atingiu o limite de fotografias.|Ficheiros|Escolha uma fotografia ou um vídeo|Não foi possível abrir a fotografia ou o vídeo.|Iniciar|Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente.

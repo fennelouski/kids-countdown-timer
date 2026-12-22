@@ -1,0 +1,4 @@
+Odbrojivači|Reprodukcija|Izvezi video|Izvoz videa…|Video je spremljen|Prikaži u Finderu|Odaberi mjesto spremanja…|Cijelo odbrojavanje|Završni dio|Sekunde
+Odaberite kraći dio.|Dodajte fotografije za izvoz dijaprojekcije.|Video će sadržavati vaše fotografije i prijelaze.|Nije moguće izvesti video.|Datoteka se promijenila. Ponovno odaberite mjesto spremanja.
+Fotografije|Dodaj fotografije|Pregled|Zaustavi|Prijelaz|Rez|Pretapanje|Pomak ulijevo|Sekundi po slajdu|Ukloni
+Odaberite čitljivu sliku manju od 50 MB.|Dosegnut je najveći broj fotografija.|Datoteke|Odaberite fotografiju ili video|Nije moguće otvoriti ovu fotografiju ili video.|Pokreni|Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja.

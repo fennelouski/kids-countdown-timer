@@ -156,7 +156,7 @@ struct EditorScreen: View {
                                         Image(systemName: "pencil").foregroundStyle(.mint)
                                         Text(cleanTitle)
                                             .foregroundStyle(customName.isEmpty ? .white.opacity(0.73) : .white)
-                                            .lineLimit(1)
+                                            .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.middle)
                                         Spacer(minLength: 0)
                                     }
                                     .font(.system(size: 26, weight: .medium))
@@ -221,6 +221,7 @@ struct EditorScreen: View {
                     }
                     .frame(height: 192).clipShape(.rect(cornerRadius: 26))
                     Text(lookName).font(.system(size: 35, weight: .heavy, design: .rounded))
+                        .lineLimit(2).minimumScaleFactor(0.65)
                     Text(random ? tr("A different background on each new run.") : theme == .coaster ? "\(ride.backdrop.title) · \(ride.paint.title)"
                          : theme.behindClockPlate != nil ? tr("Scenery")
                          : chosenTheme == nil ? tr("Choose a theme for your countdown.") : theme.title)
@@ -449,7 +450,7 @@ struct EditorScreen: View {
                     .accessibilityLabel(Local.duration(30, full: true))
                     .accessibilityIdentifier("seconds-30")
                 ForEach([1, 5, 10, 15, 20, 30], id: \.self) { amount in
-                    Button("\(amount)") { durationSeconds = amount * 60 }
+                    Button(Local.digits(amount)) { durationSeconds = amount * 60 }
                         .buttonStyle(SoftButtonStyle(active: durationSeconds == amount * 60))
                         .accessibilityLabel(Local.minutes(amount, full: true))
                         .accessibilityIdentifier("minutes-\(amount)")
@@ -951,14 +952,26 @@ struct FullTimer: View {
                         Button(tr("Edit timer"), systemImage: "pencil", action: edit)
                             .accessibilityIdentifier("timer-edit")
                             .focused($playerFocus, equals: .edit)
-                        Button(tr("Library"), systemImage: "chevron.left", action: close)
+                        Button(tr("Library"), systemImage: "chevron.backward", action: close)
                             .accessibilityIdentifier("timer-library")
                             .focused($playerFocus, equals: .library)
                         if timer.kind == .duration && !isComplete {
-                            Text("←  +" + Local.minutes(1) + "      −" + Local.minutes(1) + "  →")
-                                .environment(\.layoutDirection, .leftToRight)
-                                .font(.system(size: 22, weight: .bold, design: .rounded))
-                                .foregroundStyle(.mint).padding(.top, 6)
+                            // Physical remote directions stay fixed even with RTL time units.
+                            HStack(spacing: 24) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "arrow.left")
+                                    Text(verbatim: "+")
+                                    Text(Local.minutes(1))
+                                }.accessibilityElement(children: .combine)
+                                HStack(spacing: 6) {
+                                    Text(verbatim: "−")
+                                    Text(Local.minutes(1))
+                                    Image(systemName: "arrow.right")
+                                }.accessibilityElement(children: .combine)
+                            }
+                            .environment(\.layoutDirection, .leftToRight)
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(.mint).padding(.top, 6)
                         }
                     }
                     .buttonStyle(SoftButtonStyle())
@@ -1137,7 +1150,6 @@ private struct TimerRestScreen: View {
                         Text(tick.date, format: .dateTime.weekday(.wide).day().month(.wide).year())
                             .accessibilityIdentifier("coaster-date")
                     }
-                    .environment(\.layoutDirection, .leftToRight)
                     .font(.system(size: 32, weight: .medium, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)

@@ -10,6 +10,18 @@
             "value": "مؤقت الأطفال"
           }
         },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детски таймер"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "শিশুদের টাইমার"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
@@ -52,7 +64,19 @@
             "value": "Kids Countdown Timer"
           }
         },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
         "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
+        "en-IN": {
           "stringUnit": {
             "state": "translated",
             "value": "Kids Countdown Timer"
@@ -65,6 +89,12 @@
           }
         },
         "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta regresiva infantil"
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Cuenta regresiva infantil"
@@ -92,6 +122,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compte à rebours enfant"
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "બાળકો માટે ટાઇમર"
           }
         },
         "he": {
@@ -136,10 +172,40 @@
             "value": "キッズカウントダウン"
           }
         },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Балалар таймері"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮಕ್ಕಳ ಟೈಮರ್"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "어린이 카운트다운"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaikų laikmatis"
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "കുട്ടികളുടെ ടൈമർ"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मुलांसाठी टाइमर"
           }
         },
         "ms": {
@@ -148,16 +214,28 @@
             "value": "Pemasa Kanak-kanak"
           }
         },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barnetidtaker"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Kindertimer"
           }
         },
-        "nb": {
+        "or": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barnetidtaker"
+            "value": "ପିଲାଙ୍କ ଟାଇମର୍"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਬੱਚਿਆਂ ਦਾ ਟਾਈਮਰ"
           }
         },
         "pl": {
@@ -208,6 +286,18 @@
             "value": "Barntimer"
           }
         },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "குழந்தைகள் டைமர்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "పిల్లల టైమర్"
+          }
+        },
         "th": {
           "stringUnit": {
             "state": "translated",
@@ -226,6 +316,12 @@
             "value": "Дитячий таймер"
           }
         },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بچوں کا ٹائمر"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
@@ -238,13 +334,360 @@
             "value": "儿童倒计时"
           }
         },
-        "zh-Hant-HK": {
+        "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "兒童倒數計時"
           }
         },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兒童倒數計時"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مؤقت الأطفال"
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детски таймер"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "শিশুদের টাইমার"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporitzador"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dětská minutka"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Børnetimer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kindertimer"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρονόμετρο"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta atrás"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lasten ajastin"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minuteur enfant"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minuteur enfant"
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "બાળ ટાઇમર"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "טיימר לילדים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बच्चों का टाइमर"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dječji tajmer"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyerekidőzítő"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pewaktu Anak"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer bambini"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キッズカウントダウン"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Балалар таймері"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮಕ್ಕಳ ಟೈಮರ್"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어린이 카운트다운"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaikų laikmatis"
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "കുട്ടി ടൈമർ"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मुलांसाठी टाइमर"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemasa Kanak"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barnetidtaker"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kindertimer"
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ପିଲାଙ୍କ ଟାଇମର୍"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਬੱਚਿਆਂ ਦਾ ਟਾਈਮਰ"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutnik"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer infantil"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronometru"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детский таймер"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detská minútka"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odštevalnik"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barntimer"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "சிறார் டைமர்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "పిల్లల టైమర్"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "จับเวลาเด็ก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çocuk Sayacı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дитячий таймер"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بچوں کا ٹائمر"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hẹn giờ cho bé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儿童倒计时"
+          }
+        },
         "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兒童倒數計時"
+          }
+        },
+        "zh-Hant-HK": {
           "stringUnit": {
             "state": "translated",
             "value": "兒童倒數計時"

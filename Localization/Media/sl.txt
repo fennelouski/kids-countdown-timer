@@ -1,0 +1,4 @@
+Časovniki|Predvajanje|Izvozi video|Izvažanje videa…|Video je shranjen|Prikaži v Finderju|Izberi mesto shranjevanja…|Celotno odštevanje|Zadnji del|Sekunde
+Izberite krajši del.|Če želite izvoziti diaprojekcijo, dodajte fotografije.|Video bo vključeval vaše fotografije in prehode.|Videa ni bilo mogoče izvoziti.|Datoteka se je spremenila. Znova izberite mesto shranjevanja.
+Fotografije|Dodaj fotografije|Predogled|Ustavi|Prehod|Rez|Prelivanje|Drsenje v levo|Sekund na diapozitiv|Odstrani
+Izberite berljivo sliko, manjšo od 50 MB.|Doseženo je največje število fotografij.|Datoteke|Izberite fotografijo ali video|Te fotografije ali videa ni bilo mogoče odpreti.|Začni|Izbrane fotografije in datoteke uporabite kot ozadje odštevanja.

@@ -1,0 +1,4 @@
+Tidtakere|Avspilling|Eksporter video|Eksporterer video…|Video arkivert|Vis i Finder|Velg lagringssted…|Hele nedtellingen|Siste del|Sekunder
+Velg en kortere del.|Legg til bilder for å eksportere en lysbildeserie.|Videoen inneholder bildene og overgangene dine.|Kunne ikke eksportere videoen.|Filen er endret. Velg lagringssted på nytt.
+Bilder|Legg til bilder|Forhåndsvisning|Stopp|Overgang|Klipp|Krysstoning|Skyv til venstre|Sekunder per lysbilde|Fjern
+Velg et lesbart bilde på under 50 MB.|Du har nådd grensen for antall bilder.|Filer|Velg et bilde eller en video|Kunne ikke åpne dette bildet eller denne videoen.|Start|Bruk bildene og filene du velger, som bakgrunn for nedtellingen.

@@ -14,7 +14,7 @@ final class DesktopSessionTests: XCTestCase {
         let initial = try XCTUnwrap(session.chosen)
         XCTAssertEqual(initial.minutes, 999_999)
         let actual = initial.sample(at: now).clock
-        XCTAssertEqual(actual, [Local.digits(16_666), Local.digits(39), Local.digits(0, 2)].joined(separator: ":"))
+        XCTAssertEqual(actual, [Local.digits(16_666), Local.digits(39), Local.digits(0, 2)].joined(separator: Local.clockSeparator))
         session.pause(now: now.addingTimeInterval(13))
         let paused = try XCTUnwrap(session.chosen)
         XCTAssertEqual(paused.sample(at: now.addingTimeInterval(30)).seconds, 59_999_927)
@@ -142,5 +142,46 @@ extension DesktopSessionTests {
         let size = try await track.load(.naturalSize)
         XCTAssertEqual(size, CGSize(width: 1920, height: 1080))
         XCTAssertEqual(duration.seconds, 2, accuracy: 0.05)
+    }
+}
+
+final class DesktopLocalizationTests: XCTestCase {
+    func testDurationAndClipFieldsAcceptLocalizedDecimalDigits() {
+        XCTAssertEqual(DesktopNumber.parse(" ١٨٠ "), 180)
+        XCTAssertEqual(DesktopNumber.parse("۱۲۳۴۵۶"), 123456)
+        XCTAssertEqual(DesktopNumber.parse("৪২"), 42)
+        XCTAssertEqual(DesktopNumber.parse("３０"), 30)
+        for invalid in ["", "-1", "½", "٢٫٥", "1,000", "3:00", "123456789012345678901234"] {
+            XCTAssertNil(DesktopNumber.parse(invalid))
+        }
+    }
+
+    func testVideoClockUsesRequestedDigitsAndKeepsFieldOrder() {
+        var request = DesktopVideoRequest(title: "العد التنازلي", durationSeconds: 3723, imageURLs: [],
+                                          transition: "none", secondsPerSlide: 8, clockScale: 1,
+                                          locale: Locale(identifier: "ar_EG@numbers=arab"))
+        XCTAssertEqual(request.clockText(remaining: 3723), "١:٠٢:٠٣")
+        XCTAssertEqual(request.clockText(remaining: 0), "٠:٠٠")
+        request.locale = Locale(identifier: "fa_IR@numbers=arabext")
+        XCTAssertEqual(request.clockText(remaining: 63), "۱:۰۳")
+        request.locale = Locale(identifier: "bn_BD@numbers=beng")
+        XCTAssertEqual(request.clockText(remaining: 3723), "১:০২:০৩")
+        request.locale = Locale(identifier: "en_US")
+        XCTAssertEqual(request.clockText(remaining: 59_999_940), "16666:39:00")
+    }
+
+    @MainActor
+    func testExportFilenamePreservesLocalizedTitlesAndCompleteCharacters() {
+        var timer = Countdown.duration(title: "عيد / نور: ٢٠٢٧", minutes: 5, theme: .dusk, now: .now)
+        XCTAssertEqual(DesktopExport.filename(for: timer), "عيد – نور– ٢٠٢٧.mp4")
+        timer.title = String(repeating: "👨‍👧‍👦", count: 90)
+        let filename = DesktopExport.filename(for: timer)
+        XCTAssertLessThanOrEqual(filename.utf8.count, 255)
+        XCTAssertTrue(filename.hasSuffix(".mp4"))
+        XCTAssertFalse(filename.dropLast(4).isEmpty)
+        XCTAssertTrue(filename.dropLast(4).allSatisfy { $0 == "👨‍👧‍👦" })
+        timer.title = "Christmas"
+        timer.starterKey = "christmas-2026"
+        XCTAssertEqual(DesktopExport.filename(for: timer), tr("Christmas") + ".mp4")
     }
 }

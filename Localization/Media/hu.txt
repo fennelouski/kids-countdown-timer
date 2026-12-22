@@ -1,0 +1,4 @@
+Időzítők|Lejátszás|Videó exportálása|Videó exportálása folyamatban…|Videó mentve|Megjelenítés a Finderben|Mentés helyének kiválasztása…|Teljes visszaszámlálás|Befejező szakasz|Másodperc
+Válasszon rövidebb szakaszt.|Diavetítés exportálásához adjon hozzá fotókat.|A videó tartalmazni fogja a fotókat és az áttűnéseket.|Nem sikerült exportálni a videót.|A fájl megváltozott. Válassza ki újra a mentés helyét.
+Fotók|Fotók hozzáadása|Előnézet|Leállítás|Áttűnés|Vágás|Átúsztatás|Csúsztatás balra|Másodperc diánként|Eltávolítás
+Válasszon egy 50 MB-nál kisebb, olvasható képet.|Elérte a fotók maximális számát.|Fájlok|Válasszon fotót vagy videót|Nem sikerült megnyitni a fotót vagy videót.|Indítás|A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja.

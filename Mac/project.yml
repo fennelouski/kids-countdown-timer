@@ -12,8 +12,14 @@ targets:
   KidsCountdownMac:
     type: application
     platform: macOS
+    preBuildScripts:
+      - name: Validate local translations
+        script: python3 "$SRCROOT/../Tools/localize.py" --check
+        basedOnDependencyAnalysis: false
     sources:
       - Sources
+      - path: Resources
+        excludes: [KidsCountdownMac.entitlements]
       - ../Sources/TimerModel.swift
       - ../Sources/CoasterCourse.swift
       - ../Sources/FuseCatalog.swift
@@ -30,6 +36,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nathanfennel.KidsCountdown.Timer
         PRODUCT_NAME: Kids Countdown Timer
         PRODUCT_MODULE_NAME: KidsCountdownMac
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Use the photos and files you choose as countdown backgrounds.
+        INFOPLIST_KEY_NSDesktopFolderUsageDescription: Use the photos and files you choose as countdown backgrounds.
+        INFOPLIST_KEY_NSDocumentsFolderUsageDescription: Use the photos and files you choose as countdown backgrounds.
+        INFOPLIST_KEY_NSDownloadsFolderUsageDescription: Use the photos and files you choose as countdown backgrounds.
+        INFOPLIST_KEY_NSNetworkVolumesUsageDescription: Use the photos and files you choose as countdown backgrounds.
+        INFOPLIST_KEY_NSRemovableVolumesUsageDescription: Use the photos and files you choose as countdown backgrounds.
         INFOPLIST_KEY_CFBundleDisplayName: Kids Countdown Timer
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

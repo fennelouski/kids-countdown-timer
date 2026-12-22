@@ -12,7 +12,7 @@ enum TimerName {
 
     // Keep punctuation, possessives and intentional casing such as LEGO or iPad.
     static func titleCase(_ input: String, locale: Locale = .current) -> String {
-        let words = input.matches(of: #/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/#)
+        let words = input.matches(of: #/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/#)
         var result = input
         for (index, match) in words.enumerated().reversed() {
             let word = String(match.output)
@@ -47,6 +47,11 @@ enum Local {
     static func digits(_ number: Int, _ width: Int = 1) -> String {
         number.formatted(.number.grouping(.never).precision(.integerLength(width...)))
     }
+
+    // A colon between Arabic-Indic numbers can reorder the fields even in
+    // a left-to-right view. Mark the separators without changing the digits.
+    static let clockSeparator = Locale.current.language.characterDirection == .rightToLeft
+        ? "\u{200e}:\u{200e}" : ":"
 
     static func minutes(_ count: Int, full: Bool = false) -> String {
         unit(count, .minute, full: full)
@@ -322,6 +327,9 @@ struct Countdown: Codable, Identifiable, Equatable {
     var ride: RideAppearance?
     var webSlingLook: WebSlingLook?
     var webSlingSeed: UInt32?
+    // Persist the generated ID, format and loop duration. The source URL,
+    // album, file name and any access grants stay out of the timer.
+    var backgroundMedia: BackgroundMedia?
     var activeWebSlingSeed: UInt32 { webSlingSeed ?? withUnsafeBytes(of: id.uuid) { $0.loadUnaligned(as: UInt32.self) } }
     var textSizeOverride: CountdownTextSize?
     var textSize: CountdownTextSize { textSizeOverride ?? .standard }
@@ -347,6 +355,9 @@ struct Countdown: Codable, Identifiable, Equatable {
 
     var displayTitle: String {
         if starterKey != nil { return tr(title) }
+        if backgroundMedia != nil && title.isEmpty {
+            return kind == .duration ? tr("Timer") : targetLabel(compact: true)
+        }
         guard automaticTitle == true else { return title }
         let look = randomLook == true ? tr("Random") : theme == .coaster ? rideLook.layout.title : theme.title
         if kind == .duration { return Local.duration(durationSeconds) + " · " + look }
@@ -491,6 +502,14 @@ struct Countdown: Codable, Identifiable, Equatable {
     }
 }
 
+struct BackgroundMedia: Codable, Equatable, Sendable {
+    enum Format: String, Codable, Sendable { case photo, mov, mp4, m4v }
+    let id: UUID
+    let format: Format
+    let loopSeconds: Double
+    var isVideo: Bool { format != .photo }
+}
+
 struct DurationPrefix {
     let zero: Double
     let colon: Double
@@ -541,8 +560,8 @@ struct TimerSample {
     var done: Bool { seconds == 0 }
     var clock: String {
         let h = seconds / 3_600, m = (seconds / 60) % 60, s = seconds % 60
-        return (h > 0 ? [Local.digits(h), Local.digits(m, 2)] : [Local.digits(m)])
-            .joined(separator: ":") + ":" + Local.digits(s, 2)
+        let fields = h > 0 ? [Local.digits(h), Local.digits(m, 2)] : [Local.digits(m)]
+        return (fields + [Local.digits(s, 2)]).joined(separator: Local.clockSeparator)
     }
     private static let remainingFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
@@ -550,13 +569,20 @@ struct TimerSample {
         formatter.unitsStyle = .full
         formatter.includesTimeRemainingPhrase = true
         formatter.zeroFormattingBehavior = .dropAll
+        // Some OS versions localize the units but append an English phrase.
+        // Probe once so we can use the native sentence whenever it is available.
+        if !Local.english, formatter.string(from: 61)?.contains("remaining") == true {
+            formatter.includesTimeRemainingPhrase = false
+        }
         return formatter
     }()
 
     var spokenRemaining: String {
         if !Local.english {
             let value = Self.remainingFormatter.string(from: TimeInterval(seconds)) ?? ""
-            return value.isEmpty ? Local.digits(seconds) + " " + tr("SECONDS") : value
+            if value.isEmpty { return Local.digits(seconds) + " " + tr("SECONDS") }
+            return Self.remainingFormatter.includesTimeRemainingPhrase ? value
+                : tr("Time remaining") + " · \u{2068}" + value + "\u{2069}"
         }
         let parts = [(day, "day"), (hour, "hour"), (minute, "minute"), (second, "second")]
         let units = parts.filter { $0.0 > 0 }.map { count, unit in
@@ -764,10 +790,18 @@ struct EventRequest {
 
     private static let months: [String: Int] = {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "en_US_POSIX")
         var names = ["sept": 9]
-        for symbols in [calendar.monthSymbols, calendar.shortMonthSymbols] {
-            for (index, symbol) in symbols.enumerated() { names[symbol.lowercased()] = index + 1 }
+        for locale in [Locale(identifier: "en_US_POSIX"), .current] {
+            calendar.locale = locale
+            // Languages such as Polish use a different form inside a date.
+            for symbols in [calendar.monthSymbols, calendar.shortMonthSymbols,
+                            calendar.standaloneMonthSymbols, calendar.shortStandaloneMonthSymbols] {
+                for (index, symbol) in symbols.enumerated() where symbol.contains(where: \.isLetter) {
+                    let key = symbol.lowercased().trimmingCharacters(in: .punctuationCharacters)
+                    names[key] = index + 1
+                    if locale.language.languageCode?.identifier == "he" { names["ב" + key] = index + 1 }
+                }
+            }
         }
         return names
     }()
@@ -779,11 +813,13 @@ struct EventRequest {
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 
     private static let pattern: NSRegularExpression = {
-        let month = "(?:" + months.keys.joined(separator: "|") + ")\\.?"
-        let day = #"(?:[0-9]{1,2}(?:st|nd|rd|th)?|"# + ordinals.joined(separator: "|").replacingOccurrences(of: "-", with: "[- ]") + ")"
-        let date = "(?:(" + month + ")\\s+(?:the\\s+)?(" + day + ")|(" + day + ")\\s+(?:of\\s+)?(" + month + "))"
-        let time = #"(?:,?\s+([0-9]{4}))?(?:,?\s+(?:at\s+)?([0-9]{1,2})(?::([0-9]{2}))?\s*(am|pm)?)?"#
-        return try! NSRegularExpression(pattern: #"\b"# + date + time + #"[.!?]?$"#, options: .caseInsensitive)
+        let names = months.keys.sorted().map(NSRegularExpression.escapedPattern(for:))
+        let month = "(?:" + names.joined(separator: "|") + ")\\.?"
+        let day = #"(?:\p{Nd}{1,2}(?:st|nd|rd|th|日|일)?|"# + ordinals.joined(separator: "|").replacingOccurrences(of: "-", with: "[- ]") + ")"
+        let date = "(?:(" + month + #")(?:\s+|(?<=[月월]))(?:the\s+)?("# + day
+            + ")|(" + day + #")\.?\s+(?:(?:of|de)\s+)?("# + month + "))"
+        let time = #"(?:,?\s+(\p{Nd}{4}))?(?:,?\s+(?:at\s+)?(\p{Nd}{1,2})(?::(\p{Nd}{2}))?\s*(am|pm)?)?"#
+        return try! NSRegularExpression(pattern: #"(?:\b|(?<=[\p{Han}\p{Hangul}\p{Hiragana}\p{Katakana}])(?=\d{1,2}[月월]))"# + date + time + #"[.!?。]?$"#, options: .caseInsensitive)
     }()
 
     init?(_ input: String, now: Date = .now, calendar: Calendar = .current) {
@@ -792,7 +828,10 @@ struct EventRequest {
               let match = Self.pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let range = Range(match.range, in: text) else { return nil }
         func part(_ index: Int) -> String? {
-            Range(match.range(at: index), in: text).map { text[$0].lowercased() }
+            guard let range = Range(match.range(at: index), in: text) else { return nil }
+            let value = text[range].lowercased()
+            if index == 1 || index == 4 { return value }
+            return value.map { $0.wholeNumberValue.map(String.init) ?? String($0) }.joined()
         }
         guard let monthName = part(1) ?? part(4),
               let month = Self.months[monthName.trimmingCharacters(in: .punctuationCharacters)],
@@ -824,7 +863,9 @@ struct EventRequest {
             .replacingOccurrences(of: #"(?i)\b(?:on|for|by|until)\s+(?:the\s+)?$"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",:–-")))
         name = TimerName.titleCase(eventName)
-        preset = name.lowercased().split(whereSeparator: { !$0.isLetter }).contains("birthday") ? .birthday : .custom
+        let birthday = name.lowercased().split(whereSeparator: { !$0.isLetter }).contains("birthday")
+            || (!Local.english && name.localizedCaseInsensitiveContains(tr("Birthday")))
+        preset = birthday ? .birthday : .custom
     }
 }
 
@@ -933,7 +974,7 @@ struct TimerRequest: Equatable {
         while let last = rest.last, filler.contains(last) { rest.removeLast() }
         random = rest == ["random"] || rest.joined(separator: " ") == tr("Random").lowercased()
         // Parse normalized words, but keep the original spelling of the name.
-        let tokens = input.matches(of: #/\p{L}+|\p{N}+/#)
+        let tokens = input.matches(of: #/[\p{L}\p{M}]+|\p{N}+/#)
         if random || rest.isEmpty {
             name = ""
         } else if tokens.count == words.count,

@@ -8,9 +8,9 @@ enum PhotoTransition: String, Codable, CaseIterable, Identifiable {
     var id: Self { self }
     var name: String {
         switch self {
-        case .none: "Cut"
-        case .crossfade: "Crossfade"
-        case .slide: "Slide left"
+        case .none: tr("Cut")
+        case .crossfade: tr("Crossfade")
+        case .slide: tr("Slide left")
         }
     }
 }
@@ -106,7 +106,7 @@ enum PhotoImportFailure: LocalizedError {
     case unreadable(String)
     var errorDescription: String? {
         switch self {
-        case .unreadable(let name): "Couldn’t import “\(name)”. Choose a readable still image under 50 MB."
+        case .unreadable(let name): tr("Choose a readable image under 50 MB.") + "\n\u{2068}" + name + "\u{2069}"
         }
     }
 }

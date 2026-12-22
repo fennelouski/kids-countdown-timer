@@ -1,0 +1,4 @@
+Temporizatoare|Redare|Exportă clipul video|Se exportă clipul video…|Clip video salvat|Afișează în Finder|Alege locul de salvare…|Toată numărătoarea inversă|Segmentul final|Secunde
+Alege un segment mai scurt.|Adaugă poze pentru a exporta o diaporamă.|Clipul video va include pozele și tranzițiile tale.|Clipul video nu a putut fi exportat.|Fișierul s-a modificat. Alege din nou locul de salvare.
+Poze|Adaugă poze|Previzualizare|Oprește|Tranziție|Tăietură|Estompare încrucișată|Glisare spre stânga|Secunde pe diapozitiv|Elimină
+Alege o imagine care se poate deschide și are mai puțin de 50 MB.|S-a atins limita de poze.|Fișiere|Alege o poză sau un clip video|Nu s-a putut deschide această poză sau acest clip video.|Pornește|Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă.

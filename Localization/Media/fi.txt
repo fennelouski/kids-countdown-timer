@@ -1,0 +1,4 @@
+Ajastimet|Toisto|Vie video|Viedään videota…|Video tallennettu|Näytä Finderissa|Valitse tallennuspaikka…|Koko lähtölaskenta|Loppuosa|Sekunnit
+Valitse lyhyempi osa.|Lisää kuvia diaesityksen vientiä varten.|Video sisältää kuvasi ja siirroksesi.|Videon vienti epäonnistui.|Tiedosto on muuttunut. Valitse tallennuspaikka uudelleen.
+Kuvat|Lisää kuvia|Esikatselu|Pysäytä|Siirros|Leikkaus|Ristihäivytys|Liu’uta vasemmalle|Sekuntia diaa kohden|Poista
+Valitse luettavissa oleva alle 50 Mt:n kuva.|Kuvien enimmäismäärä on saavutettu.|Tiedostot|Valitse kuva tai video|Kuvan tai videon avaaminen epäonnistui.|Aloita|Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana.

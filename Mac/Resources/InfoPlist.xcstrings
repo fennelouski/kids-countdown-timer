@@ -1,0 +1,2782 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleDisplayName": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مؤقت الأطفال"
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детски таймер"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "শিশুদের টাইমার"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporitzador infantil"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dětská minutka"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Børnetimer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kinder-Countdown"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρονόμετρο για παιδιά"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown Timer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta atrás infantil"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta regresiva infantil"
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta regresiva infantil"
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta regresiva infantil"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lasten ajastin"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte à rebours enfant"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte à rebours enfant"
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "બાળકો માટે ટાઇમર"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "טיימר לילדים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बच्चों का टाइमर"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dječji odbrojivač"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyerekidőzítő"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pewaktu Anak"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer per bambini"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キッズカウントダウン"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Балалар таймері"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮಕ್ಕಳ ಟೈಮರ್"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어린이 카운트다운"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaikų laikmatis"
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "കുട്ടികളുടെ ടൈമർ"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मुलांसाठी टाइमर"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemasa Kanak-kanak"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barnetidtaker"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kindertimer"
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ପିଲାଙ୍କ ଟାଇମର୍"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਬੱਚਿਆਂ ਦਾ ਟਾਈਮਰ"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutnik dla dzieci"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer infantil"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador infantil"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronometru pentru copii"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детский таймер"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detská minútka"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otroški časovnik"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barntimer"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "குழந்தைகள் டைமர்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "పిల్లల టైమర్"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตัวจับเวลาสำหรับเด็ก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çocuk Sayacı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дитячий таймер"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بچوں کا ٹائمر"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hẹn giờ cho bé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儿童倒计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兒童倒數計時"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兒童倒數計時"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مؤقت الأطفال"
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детски таймер"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "শিশুদের টাইমার"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporitzador"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dětská minutka"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Børnetimer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kindertimer"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρονόμετρο"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kids Countdown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta atrás"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lasten ajastin"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minuteur enfant"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minuteur enfant"
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "બાળ ટાઇમર"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "טיימר לילדים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बच्चों का टाइमर"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dječji tajmer"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gyerekidőzítő"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pewaktu Anak"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer bambini"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キッズカウントダウン"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Балалар таймері"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮಕ್ಕಳ ಟೈಮರ್"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어린이 카운트다운"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaikų laikmatis"
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "കുട്ടി ടൈമർ"
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मुलांसाठी टाइमर"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemasa Kanak"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barnetidtaker"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kindertimer"
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ପିଲାଙ୍କ ଟାଇମର୍"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਬੱਚਿਆਂ ਦਾ ਟਾਈਮਰ"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutnik"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer infantil"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronometru"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детский таймер"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detská minútka"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odštevalnik"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barntimer"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "சிறார் டைமர்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "పిల్లల టైమర్"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "จับเวลาเด็ก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çocuk Sayacı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дитячий таймер"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بچوں کا ٹائمر"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hẹn giờ cho bé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儿童倒计时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兒童倒數計時"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兒童倒數計時"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم الصور والملفات التي تختارها كخلفيات للعد التنازلي."
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Използвайте избраните от вас снимки и файлове като фон на отброяването."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার বেছে নেওয়া ছবি ও ফাইল কাউন্টডাউনের পটভূমি হিসেবে ব্যবহার করুন।"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilitza les fotos i els fitxers que triïs com a fons del compte enrere."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybrané fotky a soubory použijte jako pozadí odpočtu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug de valgte billeder og arkiver som baggrund for nedtællingen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρησιμοποιήστε τις φωτογραφίες και τα αρχεία που επιλέγετε ως φόντο για την αντίστροφη μέτρηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta atrás."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et fichiers de votre choix en arrière-plan du compte à rebours."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours."
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તમે પસંદ કરેલા ફોટા અને ફાઇલોનો કાઉન્ટડાઉનની પૃષ્ઠભૂમિ તરીકે ઉપયોગ કરો."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התמונות והקבצים שבחרת ישמשו כרקע לספירה לאחור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी चुनी हुई तस्वीरों और फ़ाइलों को उलटी गिनती की पृष्ठभूमि के तौर पर इस्तेमाल करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le foto e i file che scegli come sfondi per il conto alla rovescia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した写真やファイルをカウントダウンの背景に使用します。"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзіңіз таңдаған фотосуреттер мен файлдарды кері санақ фоны ретінде қолданыңыз."
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಆರಿಸುವ ಫೋಟೋಗಳು ಮತ್ತು ಫೈಲ್‌ಗಳನ್ನು ಕೌಂಟ್‌ಡೌನ್ ಹಿನ್ನೆಲೆಗಳಾಗಿ ಬಳಸಲು ಅನುಮತಿಸಿ."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 사진과 파일을 카운트다운 배경으로 사용합니다."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną."
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഫോട്ടോകളും ഫയലുകളും കൗണ്ട്ഡൗണിന്റെ പശ്ചാത്തലമായി ഉപയോഗിക്കാൻ അനുവദിക്കുക."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुम्ही निवडलेले फोटो आणि फाइल्स उलटगणतीची पार्श्वभूमी म्हणून वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruk bildene og filene du velger, som bakgrunn for nedtellingen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling."
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ଆପଣ ବାଛିଥିବା ଫଟୋ ଓ ଫାଇଲ୍‌କୁ କାଉଣ୍ଟଡାଉନ୍ ପୃଷ୍ଠଭୂମି ଭାବେ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੀਆਂ ਫੋਟੋਆਂ ਅਤੇ ਫਾਈਲਾਂ ਨੂੰ ਉਲਟੀ ਗਿਣਤੀ ਦੇ ਪਿਛੋਕੜ ਵਜੋਂ ਵਰਤੋ।"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj wybranych zdjęć i plików jako tła odliczania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotos e os arquivos que você escolher como fundo da contagem regressiva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте выбранные фото и файлы в качестве фона для обратного отсчёта."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použite vybrané fotky a súbory ako pozadie odpočítavania."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izbrane fotografije in datoteke uporabite kot ozadje odštevanja."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd de bilder och filer du väljer som bakgrund till nedräkningen."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "நீங்கள் தேர்ந்தெடுக்கும் படங்களையும் கோப்புகளையும் கவுண்ட்டவுனின் பின்னணியாகப் பயன்படுத்த அனுமதியுங்கள்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీరు ఎంచుకున్న ఫోటోలు, ఫైళ్లను కౌంట్‌డౌన్ నేపథ్యాలుగా ఉపయోగించడానికి అనుమతించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้รูปภาพและไฟล์ที่คุณเลือกเป็นพื้นหลังของการนับถอยหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовуйте вибрані фото й файли як тло для зворотного відліку."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اپنی منتخب کردہ تصاویر اور فائلوں کو الٹی گنتی کے پس منظر کے طور پر استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh và tệp bạn chọn làm nền đếm ngược."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你选取的照片和文件用作倒计时背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的照片和檔案做為倒數計時背景。"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的相片和檔案作為倒數計時背景。"
+          }
+        }
+      }
+    },
+    "NSDesktopFolderUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم الصور والملفات التي تختارها كخلفيات للعد التنازلي."
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Използвайте избраните от вас снимки и файлове като фон на отброяването."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার বেছে নেওয়া ছবি ও ফাইল কাউন্টডাউনের পটভূমি হিসেবে ব্যবহার করুন।"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilitza les fotos i els fitxers que triïs com a fons del compte enrere."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybrané fotky a soubory použijte jako pozadí odpočtu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug de valgte billeder og arkiver som baggrund for nedtællingen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρησιμοποιήστε τις φωτογραφίες και τα αρχεία που επιλέγετε ως φόντο για την αντίστροφη μέτρηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta atrás."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et fichiers de votre choix en arrière-plan du compte à rebours."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours."
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તમે પસંદ કરેલા ફોટા અને ફાઇલોનો કાઉન્ટડાઉનની પૃષ્ઠભૂમિ તરીકે ઉપયોગ કરો."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התמונות והקבצים שבחרת ישמשו כרקע לספירה לאחור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी चुनी हुई तस्वीरों और फ़ाइलों को उलटी गिनती की पृष्ठभूमि के तौर पर इस्तेमाल करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le foto e i file che scegli come sfondi per il conto alla rovescia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した写真やファイルをカウントダウンの背景に使用します。"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзіңіз таңдаған фотосуреттер мен файлдарды кері санақ фоны ретінде қолданыңыз."
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಆರಿಸುವ ಫೋಟೋಗಳು ಮತ್ತು ಫೈಲ್‌ಗಳನ್ನು ಕೌಂಟ್‌ಡೌನ್ ಹಿನ್ನೆಲೆಗಳಾಗಿ ಬಳಸಲು ಅನುಮತಿಸಿ."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 사진과 파일을 카운트다운 배경으로 사용합니다."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną."
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഫോട്ടോകളും ഫയലുകളും കൗണ്ട്ഡൗണിന്റെ പശ്ചാത്തലമായി ഉപയോഗിക്കാൻ അനുവദിക്കുക."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुम्ही निवडलेले फोटो आणि फाइल्स उलटगणतीची पार्श्वभूमी म्हणून वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruk bildene og filene du velger, som bakgrunn for nedtellingen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling."
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ଆପଣ ବାଛିଥିବା ଫଟୋ ଓ ଫାଇଲ୍‌କୁ କାଉଣ୍ଟଡାଉନ୍ ପୃଷ୍ଠଭୂମି ଭାବେ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੀਆਂ ਫੋਟੋਆਂ ਅਤੇ ਫਾਈਲਾਂ ਨੂੰ ਉਲਟੀ ਗਿਣਤੀ ਦੇ ਪਿਛੋਕੜ ਵਜੋਂ ਵਰਤੋ।"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj wybranych zdjęć i plików jako tła odliczania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotos e os arquivos que você escolher como fundo da contagem regressiva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте выбранные фото и файлы в качестве фона для обратного отсчёта."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použite vybrané fotky a súbory ako pozadie odpočítavania."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izbrane fotografije in datoteke uporabite kot ozadje odštevanja."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd de bilder och filer du väljer som bakgrund till nedräkningen."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "நீங்கள் தேர்ந்தெடுக்கும் படங்களையும் கோப்புகளையும் கவுண்ட்டவுனின் பின்னணியாகப் பயன்படுத்த அனுமதியுங்கள்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీరు ఎంచుకున్న ఫోటోలు, ఫైళ్లను కౌంట్‌డౌన్ నేపథ్యాలుగా ఉపయోగించడానికి అనుమతించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้รูปภาพและไฟล์ที่คุณเลือกเป็นพื้นหลังของการนับถอยหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовуйте вибрані фото й файли як тло для зворотного відліку."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اپنی منتخب کردہ تصاویر اور فائلوں کو الٹی گنتی کے پس منظر کے طور پر استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh và tệp bạn chọn làm nền đếm ngược."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你选取的照片和文件用作倒计时背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的照片和檔案做為倒數計時背景。"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的相片和檔案作為倒數計時背景。"
+          }
+        }
+      }
+    },
+    "NSDocumentsFolderUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم الصور والملفات التي تختارها كخلفيات للعد التنازلي."
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Използвайте избраните от вас снимки и файлове като фон на отброяването."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার বেছে নেওয়া ছবি ও ফাইল কাউন্টডাউনের পটভূমি হিসেবে ব্যবহার করুন।"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilitza les fotos i els fitxers que triïs com a fons del compte enrere."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybrané fotky a soubory použijte jako pozadí odpočtu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug de valgte billeder og arkiver som baggrund for nedtællingen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρησιμοποιήστε τις φωτογραφίες και τα αρχεία που επιλέγετε ως φόντο για την αντίστροφη μέτρηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta atrás."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et fichiers de votre choix en arrière-plan du compte à rebours."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours."
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તમે પસંદ કરેલા ફોટા અને ફાઇલોનો કાઉન્ટડાઉનની પૃષ્ઠભૂમિ તરીકે ઉપયોગ કરો."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התמונות והקבצים שבחרת ישמשו כרקע לספירה לאחור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी चुनी हुई तस्वीरों और फ़ाइलों को उलटी गिनती की पृष्ठभूमि के तौर पर इस्तेमाल करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le foto e i file che scegli come sfondi per il conto alla rovescia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した写真やファイルをカウントダウンの背景に使用します。"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзіңіз таңдаған фотосуреттер мен файлдарды кері санақ фоны ретінде қолданыңыз."
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಆರಿಸುವ ಫೋಟೋಗಳು ಮತ್ತು ಫೈಲ್‌ಗಳನ್ನು ಕೌಂಟ್‌ಡೌನ್ ಹಿನ್ನೆಲೆಗಳಾಗಿ ಬಳಸಲು ಅನುಮತಿಸಿ."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 사진과 파일을 카운트다운 배경으로 사용합니다."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną."
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഫോട്ടോകളും ഫയലുകളും കൗണ്ട്ഡൗണിന്റെ പശ്ചാത്തലമായി ഉപയോഗിക്കാൻ അനുവദിക്കുക."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुम्ही निवडलेले फोटो आणि फाइल्स उलटगणतीची पार्श्वभूमी म्हणून वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruk bildene og filene du velger, som bakgrunn for nedtellingen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling."
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ଆପଣ ବାଛିଥିବା ଫଟୋ ଓ ଫାଇଲ୍‌କୁ କାଉଣ୍ଟଡାଉନ୍ ପୃଷ୍ଠଭୂମି ଭାବେ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੀਆਂ ਫੋਟੋਆਂ ਅਤੇ ਫਾਈਲਾਂ ਨੂੰ ਉਲਟੀ ਗਿਣਤੀ ਦੇ ਪਿਛੋਕੜ ਵਜੋਂ ਵਰਤੋ।"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj wybranych zdjęć i plików jako tła odliczania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotos e os arquivos que você escolher como fundo da contagem regressiva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте выбранные фото и файлы в качестве фона для обратного отсчёта."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použite vybrané fotky a súbory ako pozadie odpočítavania."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izbrane fotografije in datoteke uporabite kot ozadje odštevanja."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd de bilder och filer du väljer som bakgrund till nedräkningen."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "நீங்கள் தேர்ந்தெடுக்கும் படங்களையும் கோப்புகளையும் கவுண்ட்டவுனின் பின்னணியாகப் பயன்படுத்த அனுமதியுங்கள்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీరు ఎంచుకున్న ఫోటోలు, ఫైళ్లను కౌంట్‌డౌన్ నేపథ్యాలుగా ఉపయోగించడానికి అనుమతించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้รูปภาพและไฟล์ที่คุณเลือกเป็นพื้นหลังของการนับถอยหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовуйте вибрані фото й файли як тло для зворотного відліку."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اپنی منتخب کردہ تصاویر اور فائلوں کو الٹی گنتی کے پس منظر کے طور پر استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh và tệp bạn chọn làm nền đếm ngược."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你选取的照片和文件用作倒计时背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的照片和檔案做為倒數計時背景。"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的相片和檔案作為倒數計時背景。"
+          }
+        }
+      }
+    },
+    "NSDownloadsFolderUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم الصور والملفات التي تختارها كخلفيات للعد التنازلي."
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Използвайте избраните от вас снимки и файлове като фон на отброяването."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার বেছে নেওয়া ছবি ও ফাইল কাউন্টডাউনের পটভূমি হিসেবে ব্যবহার করুন।"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilitza les fotos i els fitxers que triïs com a fons del compte enrere."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybrané fotky a soubory použijte jako pozadí odpočtu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug de valgte billeder og arkiver som baggrund for nedtællingen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρησιμοποιήστε τις φωτογραφίες και τα αρχεία που επιλέγετε ως φόντο για την αντίστροφη μέτρηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta atrás."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et fichiers de votre choix en arrière-plan du compte à rebours."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours."
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તમે પસંદ કરેલા ફોટા અને ફાઇલોનો કાઉન્ટડાઉનની પૃષ્ઠભૂમિ તરીકે ઉપયોગ કરો."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התמונות והקבצים שבחרת ישמשו כרקע לספירה לאחור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी चुनी हुई तस्वीरों और फ़ाइलों को उलटी गिनती की पृष्ठभूमि के तौर पर इस्तेमाल करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le foto e i file che scegli come sfondi per il conto alla rovescia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した写真やファイルをカウントダウンの背景に使用します。"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзіңіз таңдаған фотосуреттер мен файлдарды кері санақ фоны ретінде қолданыңыз."
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಆರಿಸುವ ಫೋಟೋಗಳು ಮತ್ತು ಫೈಲ್‌ಗಳನ್ನು ಕೌಂಟ್‌ಡೌನ್ ಹಿನ್ನೆಲೆಗಳಾಗಿ ಬಳಸಲು ಅನುಮತಿಸಿ."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 사진과 파일을 카운트다운 배경으로 사용합니다."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną."
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഫോട്ടോകളും ഫയലുകളും കൗണ്ട്ഡൗണിന്റെ പശ്ചാത്തലമായി ഉപയോഗിക്കാൻ അനുവദിക്കുക."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुम्ही निवडलेले फोटो आणि फाइल्स उलटगणतीची पार्श्वभूमी म्हणून वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruk bildene og filene du velger, som bakgrunn for nedtellingen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling."
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ଆପଣ ବାଛିଥିବା ଫଟୋ ଓ ଫାଇଲ୍‌କୁ କାଉଣ୍ଟଡାଉନ୍ ପୃଷ୍ଠଭୂମି ଭାବେ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੀਆਂ ਫੋਟੋਆਂ ਅਤੇ ਫਾਈਲਾਂ ਨੂੰ ਉਲਟੀ ਗਿਣਤੀ ਦੇ ਪਿਛੋਕੜ ਵਜੋਂ ਵਰਤੋ।"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj wybranych zdjęć i plików jako tła odliczania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotos e os arquivos que você escolher como fundo da contagem regressiva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте выбранные фото и файлы в качестве фона для обратного отсчёта."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použite vybrané fotky a súbory ako pozadie odpočítavania."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izbrane fotografije in datoteke uporabite kot ozadje odštevanja."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd de bilder och filer du väljer som bakgrund till nedräkningen."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "நீங்கள் தேர்ந்தெடுக்கும் படங்களையும் கோப்புகளையும் கவுண்ட்டவுனின் பின்னணியாகப் பயன்படுத்த அனுமதியுங்கள்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీరు ఎంచుకున్న ఫోటోలు, ఫైళ్లను కౌంట్‌డౌన్ నేపథ్యాలుగా ఉపయోగించడానికి అనుమతించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้รูปภาพและไฟล์ที่คุณเลือกเป็นพื้นหลังของการนับถอยหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовуйте вибрані фото й файли як тло для зворотного відліку."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اپنی منتخب کردہ تصاویر اور فائلوں کو الٹی گنتی کے پس منظر کے طور پر استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh và tệp bạn chọn làm nền đếm ngược."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你选取的照片和文件用作倒计时背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的照片和檔案做為倒數計時背景。"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的相片和檔案作為倒數計時背景。"
+          }
+        }
+      }
+    },
+    "NSRemovableVolumesUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم الصور والملفات التي تختارها كخلفيات للعد التنازلي."
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Използвайте избраните от вас снимки и файлове като фон на отброяването."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার বেছে নেওয়া ছবি ও ফাইল কাউন্টডাউনের পটভূমি হিসেবে ব্যবহার করুন।"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilitza les fotos i els fitxers que triïs com a fons del compte enrere."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybrané fotky a soubory použijte jako pozadí odpočtu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug de valgte billeder og arkiver som baggrund for nedtællingen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρησιμοποιήστε τις φωτογραφίες και τα αρχεία που επιλέγετε ως φόντο για την αντίστροφη μέτρηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta atrás."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et fichiers de votre choix en arrière-plan du compte à rebours."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours."
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તમે પસંદ કરેલા ફોટા અને ફાઇલોનો કાઉન્ટડાઉનની પૃષ્ઠભૂમિ તરીકે ઉપયોગ કરો."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התמונות והקבצים שבחרת ישמשו כרקע לספירה לאחור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी चुनी हुई तस्वीरों और फ़ाइलों को उलटी गिनती की पृष्ठभूमि के तौर पर इस्तेमाल करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le foto e i file che scegli come sfondi per il conto alla rovescia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した写真やファイルをカウントダウンの背景に使用します。"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзіңіз таңдаған фотосуреттер мен файлдарды кері санақ фоны ретінде қолданыңыз."
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಆರಿಸುವ ಫೋಟೋಗಳು ಮತ್ತು ಫೈಲ್‌ಗಳನ್ನು ಕೌಂಟ್‌ಡೌನ್ ಹಿನ್ನೆಲೆಗಳಾಗಿ ಬಳಸಲು ಅನುಮತಿಸಿ."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 사진과 파일을 카운트다운 배경으로 사용합니다."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną."
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഫോട്ടോകളും ഫയലുകളും കൗണ്ട്ഡൗണിന്റെ പശ്ചാത്തലമായി ഉപയോഗിക്കാൻ അനുവദിക്കുക."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुम्ही निवडलेले फोटो आणि फाइल्स उलटगणतीची पार्श्वभूमी म्हणून वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruk bildene og filene du velger, som bakgrunn for nedtellingen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling."
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ଆପଣ ବାଛିଥିବା ଫଟୋ ଓ ଫାଇଲ୍‌କୁ କାଉଣ୍ଟଡାଉନ୍ ପୃଷ୍ଠଭୂମି ଭାବେ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੀਆਂ ਫੋਟੋਆਂ ਅਤੇ ਫਾਈਲਾਂ ਨੂੰ ਉਲਟੀ ਗਿਣਤੀ ਦੇ ਪਿਛੋਕੜ ਵਜੋਂ ਵਰਤੋ।"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj wybranych zdjęć i plików jako tła odliczania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotos e os arquivos que você escolher como fundo da contagem regressiva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте выбранные фото и файлы в качестве фона для обратного отсчёта."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použite vybrané fotky a súbory ako pozadie odpočítavania."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izbrane fotografije in datoteke uporabite kot ozadje odštevanja."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd de bilder och filer du väljer som bakgrund till nedräkningen."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "நீங்கள் தேர்ந்தெடுக்கும் படங்களையும் கோப்புகளையும் கவுண்ட்டவுனின் பின்னணியாகப் பயன்படுத்த அனுமதியுங்கள்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీరు ఎంచుకున్న ఫోటోలు, ఫైళ్లను కౌంట్‌డౌన్ నేపథ్యాలుగా ఉపయోగించడానికి అనుమతించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้รูปภาพและไฟล์ที่คุณเลือกเป็นพื้นหลังของการนับถอยหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовуйте вибрані фото й файли як тло для зворотного відліку."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اپنی منتخب کردہ تصاویر اور فائلوں کو الٹی گنتی کے پس منظر کے طور پر استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh và tệp bạn chọn làm nền đếm ngược."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你选取的照片和文件用作倒计时背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的照片和檔案做為倒數計時背景。"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的相片和檔案作為倒數計時背景。"
+          }
+        }
+      }
+    },
+    "NSNetworkVolumesUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم الصور والملفات التي تختارها كخلفيات للعد التنازلي."
+          }
+        },
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Използвайте избраните от вас снимки и файлове като фон на отброяването."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আপনার বেছে নেওয়া ছবি ও ফাইল কাউন্টডাউনের পটভূমি হিসেবে ব্যবহার করুন।"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilitza les fotos i els fitxers que triïs com a fons del compte enrere."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vybrané fotky a soubory použijte jako pozadí odpočtu."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brug de valgte billeder og arkiver som baggrund for nedtællingen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende ausgewählte Fotos und Dateien als Hintergrund für den Countdown."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Χρησιμοποιήστε τις φωτογραφίες και τα αρχεία που επιλέγετε ως φόντο για την αντίστροφη μέτρηση."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "en-IN": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photos and files you choose as countdown backgrounds."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta atrás."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "es-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa las fotos y los archivos que elijas como fondos de la cuenta regresiva."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käytä valitsemiasi kuvia ja tiedostoja lähtölaskennan taustana."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et fichiers de votre choix en arrière-plan du compte à rebours."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les photos et les fichiers de votre choix comme arrière-plan du compte à rebours."
+          }
+        },
+        "gu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "તમે પસંદ કરેલા ફોટા અને ફાઇલોનો કાઉન્ટડાઉનની પૃષ્ઠભૂમિ તરીકે ઉપયોગ કરો."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התמונות והקבצים שבחרת ישמשו כרקע לספירה לאחור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी चुनी हुई तस्वीरों और फ़ाइलों को उलटी गिनती की पृष्ठभूमि के तौर पर इस्तेमाल करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upotrijebite odabrane fotografije i datoteke kao pozadinu odbrojavanja."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kiválasztott fotókat és fájlokat a visszaszámlálás háttereként használhatja."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan file yang Anda pilih sebagai latar belakang hitung mundur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le foto e i file che scegli come sfondi per il conto alla rovescia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した写真やファイルをカウントダウンの背景に使用します。"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзіңіз таңдаған фотосуреттер мен файлдарды кері санақ фоны ретінде қолданыңыз."
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಆರಿಸುವ ಫೋಟೋಗಳು ಮತ್ತು ಫೈಲ್‌ಗಳನ್ನು ಕೌಂಟ್‌ಡೌನ್ ಹಿನ್ನೆಲೆಗಳಾಗಿ ಬಳಸಲು ಅನುಮತಿಸಿ."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 사진과 파일을 카운트다운 배경으로 사용합니다."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasirinktas nuotraukas ir failus naudokite kaip atskaitos foną."
+          }
+        },
+        "ml": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഫോട്ടോകളും ഫയലുകളും കൗണ്ട്ഡൗണിന്റെ പശ്ചാത്തലമായി ഉപയോഗിക്കാൻ അനുവദിക്കുക."
+          }
+        },
+        "mr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तुम्ही निवडलेले फोटो आणि फाइल्स उलटगणतीची पार्श्वभूमी म्हणून वापरा."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan foto dan fail pilihan anda sebagai latar belakang kira detik."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruk bildene og filene du velger, som bakgrunn for nedtellingen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de foto’s en bestanden die je kiest als achtergrond voor de aftelling."
+          }
+        },
+        "or": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ଆପଣ ବାଛିଥିବା ଫଟୋ ଓ ଫାଇଲ୍‌କୁ କାଉଣ୍ଟଡାଉନ୍ ପୃଷ୍ଠଭୂମି ଭାବେ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ।"
+          }
+        },
+        "pa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੀਆਂ ਫੋਟੋਆਂ ਅਤੇ ਫਾਈਲਾਂ ਨੂੰ ਉਲਟੀ ਗਿਣਤੀ ਦੇ ਪਿਛੋਕੜ ਵਜੋਂ ਵਰਤੋ।"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj wybranych zdjęć i plików jako tła odliczania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotos e os arquivos que você escolher como fundo da contagem regressiva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as fotografias e os ficheiros que escolher como fundo da contagem decrescente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește pozele și fișierele alese ca fundal pentru numărătoarea inversă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте выбранные фото и файлы в качестве фона для обратного отсчёта."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Použite vybrané fotky a súbory ako pozadie odpočítavania."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izbrane fotografije in datoteke uporabite kot ozadje odštevanja."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd de bilder och filer du väljer som bakgrund till nedräkningen."
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "நீங்கள் தேர்ந்தெடுக்கும் படங்களையும் கோப்புகளையும் கவுண்ட்டவுனின் பின்னணியாகப் பயன்படுத்த அனுமதியுங்கள்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "మీరు ఎంచుకున్న ఫోటోలు, ఫైళ్లను కౌంట్‌డౌన్ నేపథ్యాలుగా ఉపయోగించడానికి అనుమతించండి."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้รูปภาพและไฟล์ที่คุณเลือกเป็นพื้นหลังของการนับถอยหลัง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğiniz fotoğraf ve dosyaları geri sayım arka planı olarak kullanın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використовуйте вибрані фото й файли як тло для зворотного відліку."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اپنی منتخب کردہ تصاویر اور فائلوں کو الٹی گنتی کے پس منظر کے طور پر استعمال کریں۔"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh và tệp bạn chọn làm nền đếm ngược."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你选取的照片和文件用作倒计时背景。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的照片和檔案做為倒數計時背景。"
+          }
+        },
+        "zh-Hant-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你選擇的相片和檔案作為倒數計時背景。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

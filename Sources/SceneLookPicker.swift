@@ -56,6 +56,7 @@ struct SceneLookPicker: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(category.title(for: kind))
                             .font(.system(size: 59, weight: .heavy, design: .rounded))
+                            .lineLimit(2).minimumScaleFactor(0.65)
                             .accessibilityAddTraits(.isHeader)
                         Text(tr("Choose a theme for your countdown."))
                             .font(.title3).foregroundStyle(.secondary)
@@ -127,6 +128,7 @@ struct BackgroundPicker: View {
             HStack {
                 Text(tr("Background"))
                     .font(.system(size: 56, weight: .heavy, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.65)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(tr("Cancel"), action: cancel)
@@ -160,6 +162,7 @@ struct BackgroundPicker: View {
                             LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom)
                             Label(Theme.webSling.title, systemImage: Theme.webSling.icon)
                                 .font(.system(size: 27, weight: .heavy, design: .rounded))
+                                .lineLimit(2).minimumScaleFactor(0.65).multilineTextAlignment(.leading)
                                 .padding(20)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -382,6 +385,7 @@ struct FuseMaterialPicker: View {
         VStack(alignment: .leading, spacing: 28) {
             HStack {
                 Text(tr("Fuse type")).font(.system(size: 56, weight: .heavy, design: .rounded))
+                    .lineLimit(2).minimumScaleFactor(0.65)
                 Spacer()
                 Button(tr("Cancel"), action: cancel).buttonStyle(SoftButtonStyle())
             }

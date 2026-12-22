@@ -6,10 +6,11 @@ python3 Tools/localize.py --check
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 probe="$scratch/Probe.app/Contents"
-mkdir -p "$probe/MacOS" "$probe/Resources" "$scratch/extension"
-for folder in Sources Shelf; do
+mkdir -p "$probe/MacOS" "$probe/Resources"
+for folder in Sources Shelf Mobile Mac/Resources; do
     output="$probe/Resources"
-    if [[ "$folder" == Shelf ]]; then output="$scratch/extension"; fi
+    if [[ "$folder" != Sources ]]; then output="$scratch/$folder"; fi
+    mkdir -p "$output"
     for file in "$folder"/*.xcstrings; do
         xcrun xcstringstool compile "$file" -o "$output" --serialization-format binary
         python3 - "$file" "$output" <<'PY'
@@ -22,6 +23,19 @@ for path in Path('Localization').glob('*.txt'):
     expected = {key:v['localizations'][path.stem]['stringUnit']['value'] for key,v in strings.items()}
     if table != expected:
         sys.exit(f'{path.stem}: compiled {source} mismatch')
+    if source.stem == "InfoPlist":
+        shelf = source.parent.name == 'Shelf'
+        titles = path.read_text().splitlines()[0].split('|')
+        short = (path.parent/'Media'/path.name).read_text().split('|')[0] if shelf else titles[-1]
+        if (table.get("CFBundleDisplayName") != titles[1 if shelf else 0]
+                or table.get("CFBundleName") != short or len(short) > 15):
+            sys.exit(f'{path.stem}: wrong app name in {source}')
+        if source.parent.name in ('Mobile','Resources'):
+            purpose = (path.parent/'Media'/path.name).read_text().strip().split('|')[-1]
+            permissions = [v for k,v in table.items() if k.endswith('UsageDescription')]
+            count = 1 if source.parent.name == 'Mobile' else 6
+            if permissions != [purpose]*count:
+                sys.exit(f'{path.stem}: incomplete media permissions in {source}')
 PY
     done
 done
@@ -38,6 +52,24 @@ precondition(language == expected, "Expected \(expected), loaded \(language)")
 let example = Local.minutes(18, full: true) + " · " + tr("Bedtime")
 let parsed = TimerRequest(example)
 precondition(parsed?.minutes == 18 && parsed?.theme == .dusk, example)
+let rtl = ["ar", "he", "ur"].contains(language)
+precondition((Locale.current.language.characterDirection == .rightToLeft) == rtl, language)
+let clock = TimerSample(seconds: 3723, elapsed: 0).clock
+precondition(clock.replacingOccurrences(of: "\u{200e}", with: "") ==
+    [Local.digits(1), Local.digits(2, 2), Local.digits(3, 2)].joined(separator: ":"), clock)
+if rtl { precondition(clock.contains("\u{200e}:\u{200e}"), clock) }
+var calendar = Calendar(identifier: .gregorian)
+calendar.locale = .current
+let birthday = tr("Birthday") + " " + Local.digits(16) + " " + calendar.monthSymbols[0]
+let event = EventRequest(birthday)
+precondition(event?.preset == .birthday && calendar.component(.day, from: event!.target) == 16 &&
+             calendar.component(.month, from: event!.target) == 1, birthday)
+if ["ja","zh-Hans","zh-Hant","zh-Hant-HK"].contains(language) {
+    precondition(EventRequest("誕生日1月16日") != nil)
+}
+if language.hasPrefix("es") {
+    precondition(EventRequest("Cumpleaños 16 de enero")?.preset == .birthday)
+}
 let table = NSDictionary(contentsOfFile: Bundle.main.path(forResource: "Localizable", ofType: "strings")!)!
 for name in Theme.allCases.map(\.title) + StarterTimers.make(at: Date(), zone: .gmt).map(\.displayTitle) {
     precondition(table.allValues.contains { ($0 as? String) == name }, name)

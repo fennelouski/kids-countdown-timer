@@ -1,0 +1,4 @@
+Timer|Riproduzione|Esporta video|Esportazione video…|Video salvato|Mostra nel Finder|Scegli dove salvare…|Conto alla rovescia completo|Parte finale|Secondi
+Scegli una parte più breve.|Aggiungi foto per esportare una presentazione.|Il video include le tue foto e le transizioni.|Impossibile esportare il video.|Il file è cambiato. Scegli di nuovo la destinazione.
+Foto|Aggiungi foto|Anteprima|Interrompi|Transizione|Taglio|Dissolvenza incrociata|Scorri a sinistra|Secondi per diapositiva|Rimuovi
+Scegli un’immagine leggibile di dimensioni inferiori a 50 MB.|Hai raggiunto il limite di foto.|File|Scegli una foto o un video|Impossibile aprire la foto o il video.|Avvia|Usa le foto e i file che scegli come sfondi per il conto alla rovescia.

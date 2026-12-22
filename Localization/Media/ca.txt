@@ -1,0 +1,4 @@
+Temporitzadors|Reproducció|Exporta el vídeo|S’està exportant el vídeo…|Vídeo desat|Mostra al Finder|Tria on desar-lo…|Compte enrere complet|Tram final|Segons
+Tria un tram més curt.|Afegeix fotos per exportar una presentació.|El vídeo inclou les teves fotos i transicions.|No s’ha pogut exportar el vídeo.|El fitxer ha canviat. Torna a triar la destinació.
+Fotos|Afegeix fotos|Previsualització|Atura|Transició|Tall|Fosa encadenada|Llisca a l’esquerra|Segons per diapositiva|Elimina
+Tria una imatge llegible de menys de 50 MB.|Has arribat al límit de fotos.|Fitxers|Tria una foto o un vídeo|No s’ha pogut obrir la foto o el vídeo.|Inicia|Utilitza les fotos i els fitxers que triïs com a fons del compte enrere.

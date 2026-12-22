@@ -1,0 +1,4 @@
+Tidtagare|Uppspelning|Exportera video|Exporterar video…|Video sparad|Visa i Finder|Välj var videon ska sparas…|Hela nedräkningen|Sista delen|Sekunder
+Välj en kortare del.|Lägg till bilder för att exportera ett bildspel.|Videon innehåller dina bilder och övergångar.|Det gick inte att exportera videon.|Filen har ändrats. Välj var den ska sparas igen.
+Bilder|Lägg till bilder|Förhandsvisning|Stoppa|Övergång|Klipp|Övertoning|Skjut åt vänster|Sekunder per bild|Ta bort
+Välj en läsbar bild som är mindre än 50 MB.|Du har nått gränsen för antal bilder.|Filer|Välj en bild eller video|Det gick inte att öppna bilden eller videon.|Starta|Använd de bilder och filer du väljer som bakgrund till nedräkningen.

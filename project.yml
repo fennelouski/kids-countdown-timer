@@ -101,6 +101,10 @@ targets:
   KidsCountdownMobile:
     type: application
     platform: iOS
+    preBuildScripts:
+      - name: Validate local translations
+        script: python3 "$SRCROOT/Tools/localize.py" --check
+        basedOnDependencyAnalysis: false
     sources:
       - Mobile
       - Sources/WebSlingAutoplay.swift
@@ -120,7 +124,6 @@ targets:
       - Sources/FuseCatalog.swift
       - Sources/FuseWorld.metal
       - Sources/FuseWorld.swift
-      - Sources/InfoPlist.xcstrings
       - Sources/Localizable.xcstrings
       - Sources/MetalWorld.swift
       - Sources/PrivacyInfo.xcprivacy
@@ -137,6 +140,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Kids Countdown Timer
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_FILE: Config/Mobile.plist
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Use the photos and files you choose as countdown backgrounds.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
