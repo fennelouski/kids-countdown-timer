@@ -14,6 +14,10 @@ pl pt-BR pt-PT ro ru sk sl sv ta te th tr uk ur vi zh-Hans zh-Hant zh-Hant-HK
 """.split()
 source = root / 'Localization'
 
+feedback = dict(line.split('\t') for line in (source / 'Feedback.tsv').read_text().splitlines())
+if set(feedback) != set(locales):
+    sys.exit('Missing or unexpected feedback translations')
+
 def read(locale):
     rows = []
     for folder in [source, source / 'Media']:
@@ -21,14 +25,14 @@ def read(locale):
         if not path.is_file():
             sys.exit(f'Missing prepared translation: {path}')
         rows.extend(line.split('|') for line in path.read_text(encoding='utf8').splitlines())
-    return rows
+    return rows + [feedback[locale].split("|")]
 
 english = read('en')
 keys = sum(english, [])
 if len(keys) != len(set(keys)):
     sys.exit('Duplicate source key')
 purpose = 'Use the photos and files you choose as countdown backgrounds.'
-if keys[-1] != purpose:
+if english[-2][-1] != purpose:
     sys.exit('Missing media permission text')
 translations = {}
 for folder in [source, source / 'Media']:
@@ -47,7 +51,7 @@ for locale in locales:
             limit = 220 if i in (4, 5) else 180 if i >= 12 else 48
             if not v.strip() or v.strip() != v or '%' in v or '\\(' in v or len(v) > limit:
                 sys.exit(f'{locale}: invalid or oversized field {k}: {v}')
-    if not locale.startswith('en') and (rows[0][0] == keys[0] or rows[-1][-1] == purpose):
+    if not locale.startswith('en') and (rows[0][0] == keys[0] or rows[-2][-1] == purpose):
         sys.exit(f'{locale}: untranslated display name or media purpose')
     for key in ['Kids Countdown', 'Timers']:
         if len(translations[locale][key]) > 15:

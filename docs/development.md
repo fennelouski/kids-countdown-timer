@@ -10,6 +10,8 @@ Run these commands from the repository root. The Swift and catalog checks need m
 | --- | --- |
 | `python3 Tools/localize.py --check` | Prepared language tables and generated string catalogs agree. |
 | `Tools/check-locales` | Compiled catalogs, localized timer requests, voice labels and number formatting. |
+| `Tools/check-usage` | Counter consent, local persistence and erasure. |
+| `node --test Tests/usage.test.mjs` | [Private dashboard](../Tools/Insights/README.md), accepted counters, deduplication and report isolation. |
 | `Tools/check-mobile-media` | Local photo and video imports, saved timers and removal using synthetic files in a temporary folder. |
 | `Tools/audit-fuse-catalog` | Artwork, theme identifiers, particle references and the fuse manifest. |
 | `node --test Tests/timer-api.test.cjs` | Timer suggestions, request privacy and API validation. |

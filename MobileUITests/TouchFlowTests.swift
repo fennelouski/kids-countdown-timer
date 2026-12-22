@@ -1,6 +1,28 @@
 import XCTest
 
 final class TouchFlowTests: XCTestCase {
+    func testFeedbackRequiresAdultBeforeScreenshotPicker() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        let button = app.buttons["mobile-feedback"]
+        XCTAssertTrue(button.waitForExistence(timeout: 8))
+        button.tap()
+        let answer = app.textFields["feedback-answer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 4))
+        let screenshot = app.buttons["feedback-screenshot"]
+        XCTAssertFalse(screenshot.exists)
+        let question = app.staticTexts["feedback-question"]
+        let factors = question.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard factors.count == 2 else { return XCTFail(question.label) }
+        answer.tap()
+        answer.typeText(String(factors[0] * factors[1]))
+        app.buttons["feedback-unlock"].tap()
+        XCTAssertTrue(screenshot.waitForExistence(timeout: 4))
+        // Leave the system picker and email composer untouched.
+    }
+
     func testArabicMediaChoicesReadRightToLeft() {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]

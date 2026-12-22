@@ -13,7 +13,9 @@
 		62316397296B183544937D41 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */; };
 		636F99AFA957EE11927604B2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */; };
 		6AA26EAAA739F091E46A48BF /* DesktopSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27B37252F5D9A0B86C9057F /* DesktopSessionTests.swift */; };
+		7C2F8EAADA769C9FCBCC2876 /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7B1C3EBAB0B9B23246E9BA /* Feedback.swift */; };
 		8322506D038C6ABCD9932A30 /* DesktopEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC7BBD0E9C8C8156C2936B0B /* DesktopEditor.swift */; };
+		89F80957CD886F8C048CB657 /* Usage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951D0CB20255782A33CFEFFF /* Usage.swift */; };
 		8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F538521B7E0AFC33211E9E /* TimerModel.swift */; };
 		918F4047E5CCB547C6B950DE /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */; };
 		971E39E286E01BF6005275F1 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */; };
@@ -52,10 +54,12 @@
 		2D735CC7CF1F674D921FD71C /* MacWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWorld.swift; sourceTree = "<group>"; };
 		3F50788CF978D83748A5ADC4 /* DesktopVideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopVideoExporter.swift; sourceTree = "<group>"; };
 		43F538521B7E0AFC33211E9E /* TimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModel.swift; sourceTree = "<group>"; };
+		4F7B1C3EBAB0B9B23246E9BA /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
 		68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BehindClock.xcassets; sourceTree = "<group>"; };
 		702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		87574730B3A4C9F789C47885 /* FuseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseCatalog.swift; sourceTree = "<group>"; };
+		951D0CB20255782A33CFEFFF /* Usage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Usage.swift; sourceTree = "<group>"; };
 		972BC43D0D759D135ECB63C9 /* DesktopFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFlowTests.swift; sourceTree = "<group>"; };
 		9737DB9C3098A89012A72B1B /* KidsCountdownMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KidsCountdownMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		97B40021AE7EEDD13A06F8C8 /* DesktopExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopExport.swift; sourceTree = "<group>"; };
@@ -129,12 +133,14 @@
 				68EC2D167DAD62B05020CCBA /* BehindClock.xcassets */,
 				058C3A150CE821AB1AD2845B /* CoasterCourse.swift */,
 				CE701B545359C463372CC461 /* CountdownWorld.metal */,
+				4F7B1C3EBAB0B9B23246E9BA /* Feedback.swift */,
 				007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */,
 				87574730B3A4C9F789C47885 /* FuseCatalog.swift */,
 				702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */,
 				A9BF8EF953C57949841F20AE /* MetalWorld.swift */,
 				D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */,
 				43F538521B7E0AFC33211E9E /* TimerModel.swift */,
+				951D0CB20255782A33CFEFFF /* Usage.swift */,
 				C024DEB8E2F997B5807765B9 /* WorldScene.swift */,
 			);
 			name = Sources;
@@ -348,12 +354,14 @@
 				8322506D038C6ABCD9932A30 /* DesktopEditor.swift in Sources */,
 				CE2B22DA6BA2E062B445DA63 /* DesktopExport.swift in Sources */,
 				CEB18676577354350070FDEB /* DesktopVideoExporter.swift in Sources */,
+				7C2F8EAADA769C9FCBCC2876 /* Feedback.swift in Sources */,
 				280F7BA835FFE65AB08A22FE /* FuseCatalog.swift in Sources */,
 				58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */,
 				37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */,
 				F9F84E44B8CEC1523BCCE1D9 /* MetalWorld.swift in Sources */,
 				BA6575033FBD781B9BD4F0EC /* PhotoSlides.swift in Sources */,
 				8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */,
+				89F80957CD886F8C048CB657 /* Usage.swift in Sources */,
 				AFD950A1D65C25D123C5215E /* WorldScene.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

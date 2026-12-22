@@ -39,6 +39,7 @@
 		4DC39DECEB8E6F6DA47AA288 /* BehindClockBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF62A8B7134BFA899325929 /* BehindClockBackdrop.swift */; };
 		512F27627CD76C88D7A25333 /* BehindClockBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF62A8B7134BFA899325929 /* BehindClockBackdrop.swift */; };
 		53572537C33DBC57E4AB7631 /* FuseBurstSprites.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7326023CA130FA3A9C1391A /* FuseBurstSprites.swift */; };
+		5880A31CBB8C48703B6A8CB8 /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532F12469DDF7AB191D4279F /* Feedback.swift */; };
 		5C13B6CFF6D888884C6D2C54 /* TouchFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BF7300B4317B5E4001B6D3 /* TouchFlowTests.swift */; };
 		622C847F6B0533FD7F8744AC /* FuseBurstSpriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454992769750D4AB8B4701B2 /* FuseBurstSpriteTests.swift */; };
 		6523184E8652394A3B86EBAC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */; };
@@ -64,12 +65,14 @@
 		A0319FD6E968D0B716E6227B /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = CFF17CEE708B69D81080777D /* InfoPlist.xcstrings */; };
 		ABB25DC3D2B683B53402828D /* RecentTimers.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9085B6E7B8E0F2B3EB4A71E8 /* RecentTimers.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		ABD4BA536292E896D92DD6BA /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D302232618604AF6EB844B /* FuseCatalog.swift */; };
+		AE25D65211D2FC09C7DC4757 /* Usage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625C3337517458E62C7089E9 /* Usage.swift */; };
 		AF2983CA9194D73D5F35652F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */; };
 		AFE66D26B05A5A7F03A2EB19 /* timer-api.test.cjs in Resources */ = {isa = PBXBuildFile; fileRef = 0328AFB4210DB448A80EB173 /* timer-api.test.cjs */; };
 		B17D72643AF9FAC33FCF303B /* FuseWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = 444B68B46A3442A7642BE833 /* FuseWorld.metal */; };
 		B4FB043BC0FE38B379511FC9 /* WebSlingMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */; };
 		C1F21469463033BC535BBBDF /* TV.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D3BDF8F8789425F2D429DAB /* TV.xcassets */; };
 		C9F5CBC2BDFEFA250441E476 /* SpringMeadow.metal in Sources */ = {isa = PBXBuildFile; fileRef = 1043BD0ECE91D818E6F53887 /* SpringMeadow.metal */; };
+		D303884F7C662BC78B43EE0F /* Usage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625C3337517458E62C7089E9 /* Usage.swift */; };
 		D44C66B86DB9FF218DDC8F47 /* TVCountdownFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C86CE2EC2DBC25922E98FDB1 /* TVCountdownFace.swift */; };
 		DB753410AC130C74D6FD1058 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA9E60789302B08ACE0127B5 /* Assets.xcassets */; };
 		DB91F76E50128CE8B06EF950 /* FuseWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59BCABB4AFD6CE7719A81961 /* FuseWorld.swift */; };
@@ -80,6 +83,7 @@
 		E866E902769FB319E3DDE3C9 /* TimerMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67B26F3648380AD6ABF4E9E3 /* TimerMenu.swift */; };
 		EB403EA6AFB6661CD3B0A022 /* CountdownWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */; };
 		ED5E5A76F90E79ACBF902CD6 /* MetalWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FE903AF92592944F3580C8 /* MetalWorld.swift */; };
+		F04EF912AAB31A3A6C5EDFE1 /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532F12469DDF7AB191D4279F /* Feedback.swift */; };
 		F0D0AD3B40EAA26FAA384876 /* ContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50F103DBBAE5D1783261E7EB /* ContentProvider.swift */; };
 		F0ED4CD3D8C20EA1926F9F65 /* DuoLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09281E68335F53790160A521 /* DuoLayoutTests.swift */; };
 		F13BAA7A16C930644BAE5C72 /* CoasterCourseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C69AB3C8229CDEC228DA6F04 /* CoasterCourseTests.swift */; };
@@ -154,8 +158,10 @@
 		4B9767E2AC62AA194F828F71 /* PlaybackDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackDisplayTests.swift; sourceTree = "<group>"; };
 		4C6A31B28976A1DC40D80B62 /* RecentTimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentTimerTests.swift; sourceTree = "<group>"; };
 		50F103DBBAE5D1783261E7EB /* ContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentProvider.swift; sourceTree = "<group>"; };
+		532F12469DDF7AB191D4279F /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
 		59BCABB4AFD6CE7719A81961 /* FuseWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseWorld.swift; sourceTree = "<group>"; };
 		5E837C33670EEDA196026DE3 /* WorldScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldScene.swift; sourceTree = "<group>"; };
+		625C3337517458E62C7089E9 /* Usage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Usage.swift; sourceTree = "<group>"; };
 		67B26F3648380AD6ABF4E9E3 /* TimerMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerMenu.swift; sourceTree = "<group>"; };
 		6D1CA8411A2802B75B65559A /* FuseArt.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = FuseArt.xcassets; sourceTree = "<group>"; };
 		6E8487FF1AD0A788B9768ABD /* BehindClockBackdropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindClockBackdropTests.swift; sourceTree = "<group>"; };
@@ -262,6 +268,7 @@
 				95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */,
 				DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */,
 				248AE4F0CA2E08FA75606FFB /* Editor.swift */,
+				532F12469DDF7AB191D4279F /* Feedback.swift */,
 				6D1CA8411A2802B75B65559A /* FuseArt.xcassets */,
 				8AA3B108F5F50DBE91CF747E /* FuseBurstSprites.metal */,
 				E7326023CA130FA3A9C1391A /* FuseBurstSprites.swift */,
@@ -280,6 +287,7 @@
 				B2C1D6002C806309744893A4 /* TimerModel.swift */,
 				0D3BDF8F8789425F2D429DAB /* TV.xcassets */,
 				C86CE2EC2DBC25922E98FDB1 /* TVCountdownFace.swift */,
+				625C3337517458E62C7089E9 /* Usage.swift */,
 				AE900331CB996463181554F5 /* WebSlingAmbience.swift */,
 				E040C0B187A6114CB9C6FD0A /* WebSlingAutoplay.swift */,
 				B7367C9676FFAD30504DF1CC /* WebSlingMaterials.swift */,
@@ -673,6 +681,7 @@
 				3CEEFEEFD59A8EA04225EA96 /* CoasterCourse.swift in Sources */,
 				EB403EA6AFB6661CD3B0A022 /* CountdownWorld.metal in Sources */,
 				8485A2DAB2EBD6F868C38584 /* DuoPanes.swift in Sources */,
+				F04EF912AAB31A3A6C5EDFE1 /* Feedback.swift in Sources */,
 				08AF1F13EEF5107FCCBD6BA2 /* FuseBurstSprites.metal in Sources */,
 				53572537C33DBC57E4AB7631 /* FuseBurstSprites.swift in Sources */,
 				ABD4BA536292E896D92DD6BA /* FuseCatalog.swift in Sources */,
@@ -688,6 +697,7 @@
 				FCBAB654987847C91051441E /* TimerDisplay.swift in Sources */,
 				78DF00BB9DD9399A7205BB49 /* TimerMedia.swift in Sources */,
 				17FB2609A40E636BD436CC5E /* TimerModel.swift in Sources */,
+				D303884F7C662BC78B43EE0F /* Usage.swift in Sources */,
 				4814FC0EAB4D23FE5407C91C /* WebSlingAmbience.swift in Sources */,
 				3977C356D9805E3A5DEDACF9 /* WebSlingAutoplay.swift in Sources */,
 				9DDCD779D865F228B4EEE10C /* WebSlingMaterials.swift in Sources */,
@@ -705,6 +715,7 @@
 				24EE5D5576E96017D5DB1C77 /* CoasterCourse.swift in Sources */,
 				2F56BB90A76D4A9E976B335E /* CountdownWorld.metal in Sources */,
 				12BDF66431DC24D0F1CDC024 /* Editor.swift in Sources */,
+				5880A31CBB8C48703B6A8CB8 /* Feedback.swift in Sources */,
 				E462489E0A1A09CF8D9CD2BC /* FuseBurstSprites.metal in Sources */,
 				8420E767170E26B2447793C5 /* FuseBurstSprites.swift in Sources */,
 				4B7A21F8349AB820A91ACDC8 /* FuseCatalog.swift in Sources */,
@@ -719,6 +730,7 @@
 				D44C66B86DB9FF218DDC8F47 /* TVCountdownFace.swift in Sources */,
 				E866E902769FB319E3DDE3C9 /* TimerMenu.swift in Sources */,
 				8FD404B35E4C4CFAA509B8D1 /* TimerModel.swift in Sources */,
+				AE25D65211D2FC09C7DC4757 /* Usage.swift in Sources */,
 				0EDDCF9D9A03E06A146AD34C /* WebSlingAmbience.swift in Sources */,
 				0522EB3E1518422E03050BF1 /* WebSlingAutoplay.swift in Sources */,
 				B4FB043BC0FE38B379511FC9 /* WebSlingMaterials.swift in Sources */,

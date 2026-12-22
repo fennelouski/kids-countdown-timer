@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+cat Sources/{WorldScene,CoasterCourse,FuseCatalog,TimerModel,Usage}.swift > "$scratch/probe.swift"
+cat >> "$scratch/probe.swift" <<'SWIFT'
+@MainActor func checkCounters() {
+    let id = UUID().uuidString
+    let defaults = UserDefaults(suiteName:id)!
+    defer { defaults.removePersistentDomain(forName:id) }
+    let usage = Usage(defaults:defaults)
+    let timer = Countdown.duration(title:"Private name", minutes:3, theme:.coaster,now:.now)
+    usage.opened(timer)
+    precondition(!usage.enabled && usage.summary.isEmpty && Usage.endpoint == nil)
+    usage.enable(true)
+    usage.opened(timer)
+    usage.count(.pause,.resume,.finish)
+    let reloaded = Usage(defaults:defaults)
+    precondition(reloaded.summary == "duration=1 finish=1 pause=1 resume=1 coaster=1 short=1",reloaded.summary)
+    reloaded.enable(false)
+    precondition(!Usage(defaults:defaults).enabled && reloaded.summary.isEmpty)
+    print("Default off, rollups, persistence and revocation passed")
+}
+await checkCounters()
+SWIFT
+xcrun swift "$scratch/probe.swift"

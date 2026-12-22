@@ -861,6 +861,7 @@ struct FullTimer: View {
                 try? await Task.sleep(for: .seconds(min(86_400, max(0, timer.dueAt.timeIntervalSinceNow))))
             }
             guard !Task.isCancelled else { return }
+            if !isComplete { Usage.shared.count(.finish) }
             isComplete = true
             controlsVisible = false
             playerFocus = nil

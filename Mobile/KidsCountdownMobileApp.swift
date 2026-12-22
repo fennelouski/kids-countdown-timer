@@ -165,6 +165,7 @@ private struct DuoPreview: View {
 
 private struct MobileLibrary: View {
     @Environment(\.duoDevice) private var duo
+    @State private var feedback = false
     @State private var featuredID: UUID?
     private var featured: Countdown? {
         library.timers.first { $0.id == featuredID } ?? library.timers.first
@@ -187,6 +188,7 @@ private struct MobileLibrary: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: duo ? 134 : 155, maximum: 290), spacing: 14)], spacing: 14) {
                         ForEach(library.timers) { timer in
                             Button {
+                                Usage.shared.opened(timer)
                                 playing = library.open(timer, at: .now)
                             } label: {
                                 TimerTile(timer: timer)
@@ -195,7 +197,7 @@ private struct MobileLibrary: View {
                             .accessibilityIdentifier("mobile-preset")
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editor = EditorRoute(original: timer) }
-                                Button("Delete", systemImage: "trash", role: .destructive) { library.removeOnPhone(timer.id) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { Usage.shared.count(.delete); library.removeOnPhone(timer.id) }
                             }
                         }
                     }
@@ -204,6 +206,7 @@ private struct MobileLibrary: View {
             } preview: {
                 if let featured, playing == nil, editor == nil {
                     Button {
+                        Usage.shared.opened(featured)
                         playing = library.open(featured, at: .now)
                     } label: {
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -223,6 +226,10 @@ private struct MobileLibrary: View {
             .background(Color(red: 0.045, green: 0.061, blue: 0.112).ignoresSafeArea())
             .navigationTitle("Kids Countdown Timer")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(tr("Feedback"), systemImage: "bubble.left") { feedback = true }
+                        .accessibilityIdentifier("mobile-feedback")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New timer", systemImage: "plus", action: newTimer)
                         .accessibilityIdentifier("mobile-new-timer")
@@ -240,7 +247,9 @@ private struct MobileLibrary: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
             }
-            .task { library.refreshStarters(at: .now) }
+            .modifier(FeedbackPrompt(active: editor == nil && playing == nil && !feedback))
+            .sheet(isPresented: $feedback) { FamilyFeedback() }
+            .task { Usage.shared.launched(); library.refreshStarters(at: .now) }
             .sheet(item: $editor, onDismiss: {
                 playing = openAfterEditing
                 openAfterEditing = nil
@@ -262,6 +271,8 @@ private struct MobileLibrary: View {
     }
 
     private func saveAndOpen(_ timer: Countdown) {
+        Usage.shared.count(editor?.original == nil ? .create : .edit)
+        Usage.shared.opened(timer)
         library.saveOnPhone(timer)
         library.remember(timer.id, at: .now)
         openAfterEditing = timer
@@ -509,6 +520,7 @@ private struct MobileEditor: View {
                         .id(webLook)
                 }
             }
+            .modifier(FeedbackPrompt(active: !showingMinuteEntry && request == nil))
             .navigationTitle(tr(original == nil ? "New timer" : "Edit timer"))
             .task(id: request) {
                 guard let importing = request else { return }
@@ -795,6 +807,7 @@ private struct MobilePlayer: View {
                         .accessibilityHidden(true)
                 }
             }
+            .onChange(of: sample.done) { _, done in if done { Usage.shared.count(.finish) } }
             .onChange(of: sample.done, initial: true) { _, done in updateDisplay(complete: done) }
             .onChange(of: timer.isPaused) { _, _ in updateDisplay(complete: sample.done) }
             .onChange(of: scenePhase) { _, _ in updateDisplay(complete: sample.done) }
@@ -804,11 +817,14 @@ private struct MobilePlayer: View {
                 PhoneLandscapePlayback().frame(width: 0, height: 0)
             }
         }
+        .modifier(FeedbackPrompt(active: !showingEditor))
+        .onChange(of: display.presenting) { _, active in if active { Usage.shared.count(.airplay) } }
         .modifier(TimerDisplayConnection(session: display, timer: timer))
         .fuseImpact(for: timer, active: scenePhase == .active && !showingEditor)
         .sheet(isPresented: $showingEditor) {
             MobileEditor(original: timer) { updated in
                 hideControls()
+                Usage.shared.count(.edit)
                 save(updated)
             }.duoSheet(duo)
         }
@@ -1029,6 +1045,7 @@ private struct MobilePlayer: View {
         if abs(delta.width) > abs(delta.height) {
             guard timer.kind == .duration, !isComplete else { return }
             // Match physical remote gestures in both language directions.
+            Usage.shared.count(.adjust)
             save(timer.adjustingRemaining(by: delta.width < 0 ? 60 : -60, at: .now))
         } else if controlsVisible {
             let choices: [PlaybackControl] =
@@ -1063,7 +1080,10 @@ private struct MobilePlayer: View {
 
     private func playPause() {
         guard !finishingCoaster else { return }
-        if timer.kind == .duration && !timer.sample(at: .now).done { save(timer.toggledPause(at: .now)) }
+        if timer.kind == .duration && !timer.sample(at: .now).done {
+            Usage.shared.count(timer.isPaused ? .resume : .pause)
+            save(timer.toggledPause(at: .now))
+        }
         controlsVisible = true
         selection = nil
     }
@@ -1073,6 +1093,7 @@ private struct MobilePlayer: View {
         case .pause: playPause()
         case .restart:
             hideControls()
+            Usage.shared.count(.restart)
             save(timer.restarted(at: .now))
         case .edit: showingEditor = true
         case .library: dismiss()

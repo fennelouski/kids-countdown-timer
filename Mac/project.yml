@@ -21,6 +21,8 @@ targets:
       - path: Resources
         excludes: [KidsCountdownMac.entitlements]
       - ../Sources/TimerModel.swift
+      - ../Sources/Feedback.swift
+      - ../Sources/Usage.swift
       - ../Sources/CoasterCourse.swift
       - ../Sources/FuseCatalog.swift
       - ../Sources/Atmosphere.swift

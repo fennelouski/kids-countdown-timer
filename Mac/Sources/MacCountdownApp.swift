@@ -99,11 +99,13 @@ final class DesktopSession {
     func open(_ value: Countdown, now: Date = .now) {
         let timer = value.kind == .duration && value.ready == true ? value.restarted(at: now) : value
         if timer != value { library.save(timer) }
+        Usage.shared.opened(timer)
         selection = timer.id
         defaults.set(timer.id.uuidString, forKey: "desktop-selection")
     }
 
     func save(_ value: Countdown, slides: PhotoSlides? = nil) {
+        Usage.shared.count(library.timers.contains { $0.id == value.id } ? .edit : .create)
         if let slides { photos.set(slides, for: value.id) }
         library.save(value)
         open(value)
@@ -117,16 +119,19 @@ final class DesktopSession {
 
     func pause(now: Date = .now) {
         guard editing == nil, let chosen, chosen.kind == .duration else { return }
+        Usage.shared.count(chosen.isPaused ? .resume : .pause)
         library.save(chosen.toggledPause(at: now))
     }
 
     func restart(now: Date = .now) {
         guard canRestart, let chosen else { return }
+        Usage.shared.count(.restart)
         library.save(chosen.restarted(at: now))
     }
 
     func delete(_ timer: Countdown) {
         photos.set(PhotoSlides(), for: timer.id)
+        Usage.shared.count(.delete)
         library.remove(timer.id)
         if selection == timer.id {
             selection = nil
@@ -136,6 +141,7 @@ final class DesktopSession {
 }
 
 private struct DesktopLibrary: View {
+    @State private var feedback = false
     @Bindable var session: DesktopSession
 
     var body: some View {
@@ -144,6 +150,8 @@ private struct DesktopLibrary: View {
                 HStack {
                     Text("Timers").font(.title2.bold())
                     Spacer()
+                    Button { feedback = true } label: { Image(systemName: "bubble.left") }
+                        .buttonStyle(.plain).accessibilityLabel(Text(tr("Feedback")))
                     Button { session.editing = .new } label: {
                         Image(systemName: "plus.circle.fill").font(.title3)
                     }
@@ -196,6 +204,8 @@ private struct DesktopLibrary: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear { Usage.shared.launched() }
+        .sheet(isPresented: $feedback) { FamilyFeedback() }
         .sheet(item: $session.editing) { draft in
             DesktopEditor(timer: draft.timer, photos: session.photos) { session.save($0, slides: $1) }
         }
@@ -330,6 +340,7 @@ private struct DesktopPlayer: View {
                     }
                 }.padding(22)
             }
+            .onChange(of: sample.done) { _, done in if done { Usage.shared.count(.finish) } }
         }
     }
 }

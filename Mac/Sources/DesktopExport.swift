@@ -131,6 +131,7 @@ final class DesktopExport {
                         self?.progress = fraction
                     }
                 }
+                Usage.shared.count(.export)
                 saved = destination
             } catch is CancellationError {
                 // Cancellation is expected; the exporter never leaves a partial file.

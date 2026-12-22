@@ -132,6 +132,8 @@ targets:
       - Sources/SpringMeadow.metal
       - Sources/TVCountdownFace.swift
       - Sources/TimerModel.swift
+      - Sources/Feedback.swift
+      - Sources/Usage.swift
       - Sources/WorldScene.swift
     settings:
       base:

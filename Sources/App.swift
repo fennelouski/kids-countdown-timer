@@ -56,6 +56,7 @@ struct LibraryScreen: View {
     @State private var fromPlayer = false
     @State private var actions: TimerMenu?
     @State private var moving: Countdown?
+    @State private var feedback = false
     @State private var showingPrivacy = false
     @State private var showingEditor = false
     @State private var selected: Countdown?
@@ -87,10 +88,12 @@ struct LibraryScreen: View {
                     if starts && next.kind == .duration && (next.ready == true || next.sample(at: .now).done) {
                         next = next.restarted(at: .now)
                     }
+                    Usage.shared.count(editing == nil ? .create : .edit)
                     library.save(next)
                     showingEditor = false
                     editing = nil
                     if starts {
+                        Usage.shared.opened(next)
                         library.remember(next.id, at: .now)
                         selected = next
                     } else { focus = next.id }
@@ -104,10 +107,12 @@ struct LibraryScreen: View {
                     selected = nil
                     focus = item.id
                 } restart: {
+                    Usage.shared.count(.restart)
                     let next = item.restarted(at: .now)
                     library.save(next)
                     selected = next
                 } togglePause: {
+                    Usage.shared.count(item.isPaused ? .resume : .pause)
                     let next = item.toggledPause(at: .now)
                     library.save(next)
                     selected = next
@@ -117,6 +122,7 @@ struct LibraryScreen: View {
                     selected = nil
                     showingEditor = true
                 } adjust: { seconds in
+                    Usage.shared.count(.adjust)
                     let next = item.adjustingRemaining(by: seconds, at: .now)
                     library.save(next)
                     selected = next
@@ -124,6 +130,7 @@ struct LibraryScreen: View {
             }
         }
         .onAppear {
+            Usage.shared.launched()
             refresh()
             if let first = library.timers.first { focus = first.id }
         }
@@ -217,6 +224,9 @@ struct LibraryScreen: View {
                             .accessibilityIdentifier("timer-\(item.id)")
                     }
                 }.focusSection()
+                Button(tr("Feedback")) { feedback = true }
+                    .buttonStyle(SoftButtonStyle())
+                    .fullScreenCover(isPresented: $feedback) { FamilyFeedback() }
                 Button(tr("Privacy & credits")) { showingPrivacy = true }
                     .buttonStyle(SoftButtonStyle())
                     .accessibilityIdentifier("timer-privacy")
@@ -247,7 +257,7 @@ struct LibraryScreen: View {
             case 1: moving = item
             case 2:
                 actions = TimerMenu(title: tr("Delete") + " · " + item.displayTitle, choices: [tr("Keep timer"), tr("Delete timer")], destructive: 1) { choice in
-                    if choice == 1 { library.remove(item.id); focus = plus }
+                    if choice == 1 { Usage.shared.count(.delete); library.remove(item.id); focus = plus }
                 }
             default: focus = item.id
             }
@@ -266,6 +276,7 @@ struct LibraryScreen: View {
     }
 
     private func open(_ item: Countdown) {
+        Usage.shared.opened(item)
         selected = library.open(item, at: .now)
         updateShelf(opening: item.id)
     }
