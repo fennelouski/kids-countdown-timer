@@ -1,7 +1,5 @@
 import TVServices
 import SwiftUI
-import MetalKit
-import ImageIO
 
 @main struct KidsCountdownApp: App {
     #if DEBUG
@@ -323,11 +321,7 @@ private struct LibraryCard: View {
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
             .background {
                 if let timer {
-                    if timer.randomLook == true {
-                        RandomPreview(timer: timer)
-                    } else {
-                        TimerStill(key: StillKey(timer))
-                    }
+                    LibraryArtwork(timer: timer)
                 } else {
                     LinearGradient(colors: [Color(red: 0.04, green: 0.31, blue: 0.36),
                                             Color(red: 0.05, green: 0.12, blue: 0.23)],
@@ -379,138 +373,6 @@ private struct LibraryCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 30))
             .contentShape(RoundedRectangle(cornerRadius: 30))
             .accessibilityElement(children: .combine)
-    }
-}
-
-private struct RandomPreview: View {
-    let timer: Countdown
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var phase
-    @State private var current = 0
-
-    private static let looks: [Theme] = [.clockBalloonValley, .fuseDragon, .clockNebula, .clockCoralGarden]
-
-    var body: some View {
-        let cycling = !reduceMotion && phase == .active
-        ZStack {
-            // Keep the outgoing picture opaque beneath the incoming one so the
-            // background never darkens between pictures, including at wraparound.
-            ForEach(Self.looks.indices, id: \.self) { i in
-                let previous = (current + Self.looks.count - 1) % Self.looks.count
-                TimerStill(key: StillKey(timer, previewTheme: Self.looks[i]))
-                    .opacity(i == current || i == previous ? 1 : 0)
-                    .animation(cycling ? .easeInOut(duration: 1.25) : nil, value: current)
-                    .zIndex(i == current ? 2 : i == previous ? 1 : 0)
-            }
-        }
-        .task(id: cycling) {
-            guard cycling else { return }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(4)) } catch { return }
-                current = (current + 1) % Self.looks.count
-            }
-        }
-    }
-}
-
-// Keep the per-second library status and private timer names out of the preview cache.
-struct TimerStill: View {
-    let key: StillKey
-    @State private var image: CGImage?
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.32)
-            if let style = key.dateIllustration {
-                CalendarScene(style: style, animate: false, thumbnail: true)
-            } else if let image {
-                Image(decorative: image, scale: 1).resizable().scaledToFill()
-            } else {
-                Image(systemName: key.theme.icon).font(.largeTitle).foregroundStyle(key.theme.colors.1)
-            }
-        }
-        .accessibilityHidden(true)
-        .task(id: key, priority: .utility) {
-            image = nil
-            guard key.dateIllustration == nil else { return }
-            let result = await StillStore.shared.image(for: key)
-            if !Task.isCancelled { image = result }
-        }
-    }
-}
-
-/// Serialize offscreen work. Only small, immutable images survive a render.
-actor StillStore {
-    static let shared = StillStore()
-    private var images: [StillKey: CGImage] = [:]
-    private let width: Int, height: Int
-
-    init(width: Int = 640, height: Int = 360) {
-        self.width = width
-        self.height = height
-    }
-
-    func image(for key: StillKey) -> CGImage? {
-        if let image = images[key] { return image }
-        guard !Task.isCancelled, let image = autoreleasepool(invoking: { render(key) }) else { return nil }
-        if images.count >= 16, let victim = images.keys.first { images.removeValue(forKey: victim) }
-        images[key] = image
-        return image
-    }
-
-    private func render(_ key: StillKey) -> CGImage? {
-        if let plate = key.theme.behindClockPlate {
-            guard let data = NSDataAsset(name: plate.imageName)?.data,
-                  let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: width
-            ] as CFDictionary)
-        }
-        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
-        let size = CGSize(width: width, height: height)
-        let pass = MTLRenderPassDescriptor()
-        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
-        desc.usage = .renderTarget
-        desc.storageMode = .shared
-        guard let target = device.makeTexture(descriptor: desc) else { return nil }
-        pass.colorAttachments[0].texture = target
-        pass.colorAttachments[0].storeAction = .store
-        if let style = FuseStyle(theme: key.theme) {
-            let renderer = FuseRenderer()
-            renderer.sample(FuseWorld(style: style, progress: 0, animate: false, completeAge: nil,
-                                      calm: false, span: key.fuseSpan, seed: key.seed, material: key.material))
-            guard let command = renderer.frame(pass, size: size) else { return nil }
-            command.commit()
-            command.waitUntilCompleted()
-            guard command.status == .completed else { return nil }
-        } else {
-            desc.pixelFormat = .depth32Float
-            desc.storageMode = .private
-            guard let depth = device.makeTexture(descriptor: desc) else { return nil }
-            pass.depthAttachment.texture = depth
-            pass.depthAttachment.loadAction = .clear
-            pass.depthAttachment.clearDepth = 1
-            let renderer = WorldRenderer()
-            let sample = Date(timeIntervalSinceReferenceDate: 0)
-            renderer.update(theme: key.theme, progress: 0.24, animate: false, completeAge: nil, calm: false,
-                            span: 60, ride: key.ride, deadline: sample.addingTimeInterval(12), pausedAt: sample,
-                            skipOutro: false, onRideCollapseFinished: nil)
-            guard let command = renderer.render(pass, size: size, drawable: nil) else { return nil }
-            command.waitUntilCompleted()
-            guard command.status == .completed else { return nil }
-        }
-        let row = width * 4
-        var pixels = Data(count: row * height)
-        pixels.withUnsafeMutableBytes {
-            target.getBytes($0.baseAddress!, bytesPerRow: row, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-        }
-        guard let provider = CGDataProvider(data: pixels as CFData) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       bitmapInfo: [.byteOrder32Little, CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue)],
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }
 

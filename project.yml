@@ -115,6 +115,7 @@ targets:
       - path: Resources/native-tv
         type: folder
         buildPhase: resources
+      - Sources/TimerStill.swift
       - Sources/Atmosphere.swift
       - Sources/BehindClockBackdrop.swift
       - Sources/BehindClock.xcassets

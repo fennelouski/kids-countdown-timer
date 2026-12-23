@@ -1,6 +1,30 @@
 import XCTest
 
 final class DesktopFlowTests: XCTestCase {
+    func testBackgroundGallerySelection() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_MAC_QA_SUITE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let newTimer = app.buttons["desktop-new-timer"]
+        XCTAssertTrue(newTimer.waitForExistence(timeout: 8))
+        newTimer.click()
+        let background = app.buttons["desktop-background"]
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        background.click()
+        let choice = app.buttons["Goodnight Castle"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.click()
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        background.click()
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        XCTAssertTrue(choice.isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Background gallery"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testKeyboardAndMaximumDuration() {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_MAC_QA_SUITE"] = UUID().uuidString

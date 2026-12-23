@@ -296,6 +296,9 @@ struct VisualCard: View {
                 .shadow(color: .black.opacity(0.7), radius: 6, y: 2)
                 .padding(.horizontal, size * 0.8).padding(.bottom, size * 0.64)
             }
+            .overlay(alignment: .topLeading) {
+                if let liveTheme { WorldBadge(theme: liveTheme) }
+            }
             .overlay(alignment: .topTrailing) {
                 if selected {
                     Image(systemName: "checkmark.circle.fill")

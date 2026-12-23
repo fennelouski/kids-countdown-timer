@@ -377,32 +377,27 @@ private struct TimerTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Image(systemName: timer.mobileIcon)
-                .font(.system(size: 29, weight: .semibold))
-                .foregroundStyle(timer.theme.colors.1)
-                .accessibilityHidden(true)
-            Spacer(minLength: 7)
+            Spacer(minLength: 48)
             Text(timer.mobileTitle)
                 .font(.system(.headline, design: .rounded))
                 .lineLimit(2)
             Text(timer.mobileDetail)
                 .font(.footnote.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.9))
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
+        .foregroundStyle(.white)
+        .background(LinearGradient(colors: [.clear, .black.opacity(0.78), .black.opacity(0.92)],
+                                   startPoint: UnitPoint(x: 0.5, y: 0.28), endPoint: .bottom))
         .background {
             if let media = timer.backgroundMedia {
                 BackdropPoster(media: media, maxPixels: 640)
-                    .overlay(LinearGradient(colors: [.black.opacity(0.32), .black.opacity(0.84)],
-                                            startPoint: .top, endPoint: .bottom))
-                    .clipShape(RoundedRectangle(cornerRadius: 23))
             } else {
-                RoundedRectangle(cornerRadius: 23)
-                    .fill(LinearGradient(colors: [timer.theme.colors.0.opacity(0.72), .black.opacity(0.72)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                LibraryArtwork(timer: timer)
             }
         }
+        .clipShape(.rect(cornerRadius: 23))
         .overlay {
             RoundedRectangle(cornerRadius: 23).strokeBorder(.white.opacity(0.12))
         }
@@ -426,6 +421,7 @@ private struct MobileEditor: View {
     @State private var pendingImport: ImportedBackground?
     @State private var request: BackgroundSource?
     @State private var importFailed = false
+    @State private var showingBackgrounds = false
     @State private var draftID = UUID()
     @State private var draftSeed = UInt32.random(in: .min ... .max)
 
@@ -490,18 +486,29 @@ private struct MobileEditor: View {
                     }
                     Section {
                         if media == nil {
-                            Picker("Background", selection: $theme) {
-                                Text(Theme.webSling.title).tag(Theme.webSling)
-                                ForEach(Theme.allCases.filter { $0 != .webSling }) { look in Text(look.title).tag(look) }
+                            Button { showingBackgrounds = true } label: {
+                                HStack {
+                                    Text("Background")
+                                    Spacer()
+                                    Text(theme.title).foregroundStyle(.primary)
+                                    Image(systemName: "chevron.forward").font(.caption.bold())
+                                }
                             }
                             .accessibilityIdentifier("mobile-background")
                             if theme == .webSling {
-                                Picker(tr("World"), selection: $webLook.world) {
-                                    ForEach(WebSlingLook.World.allCases, id: \.self) { Text($0.title).tag($0) }
+                                webChoices(tr("World"), WebSlingLook.World.allCases, $webLook.world, WebChoice.world)
+                                webChoices(tr("Activity"), WebSlingLook.Activity.allCases, $webLook.activity, WebChoice.activity)
+                            }
+                        }
+                        let timer = draft(at: .now)
+                        TimerSampleCard {
+                            ZStack {
+                                if let media {
+                                    BackdropPoster(media: media, maxPixels: 844)
+                                } else {
+                                    TimerArtwork(timer: timer)
                                 }
-                                Picker(tr("Activity"), selection: $webLook.activity) {
-                                    ForEach(WebSlingLook.Activity.allCases, id: \.self) { Text($0.title).tag($0) }
-                                }
+                                MobileReadout(sample: timer.sample(at: timer.beganAt), kind: kind, size: textSize)
                             }
                         }
                         Picker("Countdown size", selection: $textSize) {
@@ -537,6 +544,9 @@ private struct MobileEditor: View {
             .alert("Couldn’t open this photo or video.", isPresented: $importFailed) {
                 Button("Done", role: .cancel) {}
             }
+            .sheet(isPresented: $showingBackgrounds) {
+                BackgroundGallery(timer: draft(at: .now), selection: $theme)
+            }
             .sheet(isPresented: $showingMinuteEntry) {
                 MobileMinuteEntry(initial: durationSeconds < 60 ? "" : String(durationSeconds / 60)) { value in
                     durationSeconds = value * 60
@@ -548,6 +558,33 @@ private struct MobileEditor: View {
                     Button("Start", action: start)
                         .disabled(request != nil || (kind == .date && target <= .now))
                         .accessibilityIdentifier("mobile-start")
+                }
+            }
+        }
+    }
+
+    private func webChoices<Value: Hashable>(_ title: String, _ values: [Value],
+                                             _ selection: Binding<Value>, _ choice: @escaping (Value) -> WebChoice) -> some View {
+        VStack(alignment: .leading) {
+            Text(title)
+            ScrollView(.horizontal) {
+                HStack(alignment: .top) {
+                    ForEach(values, id: \.self) { value in
+                        let item = choice(value)
+                        let selected = value == selection.wrappedValue
+                        Button { selection.wrappedValue = value } label: {
+                            VStack {
+                                item.preview.frame(width: 112, height: 63)
+                                    .clipShape(.rect(cornerRadius: 9))
+                                    .overlay {
+                                        if selected { RoundedRectangle(cornerRadius: 9).strokeBorder(.mint, lineWidth: 3) }
+                                    }
+                                Text(item.title).font(.caption.bold())
+                            }.frame(width: 112)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
                 }
             }
         }

@@ -25,6 +25,7 @@ targets:
       - ../Sources/Usage.swift
       - ../Sources/CoasterCourse.swift
       - ../Sources/FuseCatalog.swift
+      - ../Sources/TimerStill.swift
       - ../Sources/Atmosphere.swift
       - ../Sources/WorldScene.swift
       - ../Sources/MetalWorld.swift

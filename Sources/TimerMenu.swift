@@ -17,6 +17,7 @@ struct TimerMenu: Identifiable {
     let choices: [String]
     var destructive: Int? = nil
     var initial = 0
+    var previews: [WebChoice]? = nil
     let choose: (Int) -> Void
 }
 
@@ -53,15 +54,22 @@ private struct TimerMenuPanel: View {
                                 close()
                                 options.choose(index)
                             } label: {
-                                Text(options.choices[index])
-                                    .foregroundStyle(index == options.destructive ? Color(red: 1, green: 0.51, blue: 0.49) : .white)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                HStack {
+                                    if let previews = options.previews {
+                                        previews[index].preview.frame(width: 144, height: 81)
+                                            .clipShape(.rect(cornerRadius: 9))
+                                            .padding(.vertical, 7)
+                                    }
+                                    Text(options.choices[index])
+                                        .foregroundStyle(index == options.destructive ? Color(red: 1, green: 0.51, blue: 0.49) : .white)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
                             }
                             .buttonStyle(SoftButtonStyle())
                             .focused($focus, equals: index)
                         }
                     }.padding(3)
-                }.frame(height: CGFloat(min(7, options.choices.count)) * 75)
+                }.frame(height: CGFloat(min(7, options.choices.count)) * (options.previews == nil ? 75 : 110))
             }
             .padding(40)
             .frame(width: 610)

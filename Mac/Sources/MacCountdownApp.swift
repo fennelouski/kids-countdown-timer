@@ -143,6 +143,8 @@ final class DesktopSession {
 private struct DesktopLibrary: View {
     @State private var feedback = false
     @Bindable var session: DesktopSession
+    @State private var hoveredTimer: UUID?
+    private static let quickTimer = Countdown.duration(title: "", minutes: 5, theme: .dusk, now: .now)
 
     var body: some View {
         HStack(spacing: 0) {
@@ -165,19 +167,30 @@ private struct DesktopLibrary: View {
                         ForEach(session.library.timers) { timer in
                             Button { session.open(timer) } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: timer.theme.icon)
-                                        .foregroundStyle(timer.theme.colors.1)
-                                        .frame(width: 23)
-                                    Text(timer.displayTitle).lineLimit(2)
+                                    Text(timer.displayTitle).font(.headline).lineLimit(2)
                                     Spacer(minLength: 0)
                                     if session.selection == timer.id { Image(systemName: "chevron.forward").font(.caption2.bold()) }
                                 }
-                                .padding(.horizontal, 11).padding(.vertical, 10)
-                                .background(session.selection == timer.id ? Color.white.opacity(0.15) : .clear,
-                                            in: .rect(cornerRadius: 9))
+                                .foregroundStyle(.white)
+                                .padding(11)
+                                .frame(height: 108, alignment: .bottom)
+                                .background(LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .center, endPoint: .bottom))
+                                .background {
+                                    DesktopArtwork(timer: timer, slides: session.photos.sequence(for: timer.id), photos: session.photos)
+                                }
+                                .clipShape(.rect(cornerRadius: 10))
+                                .overlay {
+                                    if session.selection == timer.id {
+                                        RoundedRectangle(cornerRadius: 10).strokeBorder(.mint, lineWidth: 2)
+                                    }
+                                }
                                 .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
+                            .onHover { inside in
+                                if inside { hoveredTimer = timer.id }
+                                else if hoveredTimer == timer.id { hoveredTimer = nil }
+                            }
                             .accessibilityAddTraits(session.selection == timer.id ? [.isSelected] : [])
                             .contextMenu {
                                 Button(tr("Edit") + "…") { session.editing = .init(timer: timer) }
@@ -238,7 +251,9 @@ private struct DesktopLibrary: View {
 
     private var empty: some View {
         ZStack {
-            Atmosphere(theme: .dusk, ambient: false, elapsed: 0, complete: false, fullBleed: false)
+            let featured = session.library.timers.first { $0.id == hoveredTimer } ?? session.library.timers.first ?? Self.quickTimer
+            DesktopArtwork(timer: featured, slides: session.photos.sequence(for: featured.id), photos: session.photos)
+                .overlay(.black.opacity(0.48))
             VStack(spacing: 18) {
                 Image(systemName: "timer").font(.system(size: 58, weight: .light))
                     .foregroundStyle(.mint)
@@ -345,7 +360,7 @@ private struct DesktopPlayer: View {
     }
 }
 
-private struct DesktopReadout: View {
+struct DesktopReadout: View {
     let timer: Countdown
     let sample: TimerSample
 

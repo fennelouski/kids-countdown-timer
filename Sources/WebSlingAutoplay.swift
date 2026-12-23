@@ -1110,6 +1110,83 @@ final class BuilderPanel: UIView {
 }
 
 @MainActor
+/// Keep only the first frame, not a running SceneKit view for every saved timer.
+struct WebSlingStill: View {
+    let seed: UInt32
+    let look: WebSlingLook
+    private struct Key: Hashable {
+        let seed: UInt32
+        let look: WebSlingLook
+    }
+    @State private var image: UIImage?
+    @MainActor private static var cache: [Key: UIImage] = [:]
+
+    var body: some View {
+        let key = Key(seed: seed, look: look)
+        Color.black.overlay {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: Theme.webSling.icon)
+            }
+        }
+        .clipped()
+        .accessibilityHidden(true)
+        .task(id: key) { @MainActor in
+            image = Self.cache[key]
+            guard image == nil else { return }
+            let model = WebSlingScene()
+            await model.show(seed: seed, look: look, animate: false)
+            guard !Task.isCancelled, model.ready else { return }
+            let renderer = SCNRenderer(device: nil, options: nil)
+            renderer.scene = model.scene
+            renderer.pointOfView = model.camera
+            let frame = renderer.snapshot(atTime: 0, with: CGSize(width: 480, height: 270), antialiasingMode: .none)
+            if Self.cache.count >= 12, let victim = Self.cache.keys.first { Self.cache.removeValue(forKey: victim) }
+            Self.cache[key] = frame
+            image = frame
+        }
+    }
+}
+
+enum WebChoice {
+    case world(WebSlingLook.World)
+    case activity(WebSlingLook.Activity)
+
+    var title: String {
+        switch self {
+        case .world(let world): world.title
+        case .activity(let activity): activity.title
+        }
+    }
+
+    var preview: some View {
+        ZStack {
+            switch self {
+            case .world(.surprise), .activity(.surprise):
+                Rectangle().fill(Color.indigo.gradient)
+                Image(systemName: "shuffle").font(.title)
+            case .world(let world):
+                WebSlingStill(seed: 172, look: .init(world: world, activity: .explore))
+            case .activity(let activity):
+                WebSlingStill(seed: 172, look: .init(world: .meadow, activity: activity))
+                Image(systemName: activityIcon(activity))
+                    .font(.title3).padding(6).background(.black.opacity(0.65), in: Circle())
+            }
+        }.foregroundStyle(.white).accessibilityHidden(true)
+    }
+
+    private func activityIcon(_ activity: WebSlingLook.Activity) -> String {
+        switch activity {
+        case .explore: "map.fill"
+        case .cabin: "house.fill"
+        case .tower: "building.2.fill"
+        case .barter: "arrow.left.arrow.right"
+        case .surprise: "shuffle"
+        }
+    }
+}
+
 struct WebSlingAutoplayView: View {
     var seed: UInt32
     var look: WebSlingLook

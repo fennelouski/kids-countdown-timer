@@ -550,7 +550,8 @@ struct EditorScreen: View {
         HStack(spacing: 12) {
             Button {
                 let values = WebSlingLook.World.allCases
-                menu = TimerMenu(title: tr("World"), choices: values.map(\.title), initial: values.firstIndex(of: webSlingLook.world) ?? 0) {
+                menu = TimerMenu(title: tr("World"), choices: values.map(\.title), initial: values.firstIndex(of: webSlingLook.world) ?? 0,
+                                 previews: values.map(WebChoice.world)) {
                     webSlingLook.world = values[$0]
                 }
             } label: {
@@ -559,7 +560,8 @@ struct EditorScreen: View {
             .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("websling-world")
             Button {
                 let values = WebSlingLook.Activity.allCases
-                menu = TimerMenu(title: tr("Activity"), choices: values.map(\.title), initial: values.firstIndex(of: webSlingLook.activity) ?? 0) {
+                menu = TimerMenu(title: tr("Activity"), choices: values.map(\.title), initial: values.firstIndex(of: webSlingLook.activity) ?? 0,
+                                 previews: values.map(WebChoice.activity)) {
                     webSlingLook.activity = values[$0]
                 }
             } label: {
@@ -1213,10 +1215,7 @@ private struct CountdownSizePicker: View {
                         Button { finish(size) } label: {
                             Color.black.aspectRatio(16.0 / 9, contentMode: .fit)
                                 .overlay {
-                                    if timer.theme == .webSling {
-                                        LinearGradient(colors: [.teal.opacity(0.35), .black],
-                                                       startPoint: .top, endPoint: .bottom)
-                                    } else { TimerStill(key: StillKey(timer)) }
+                                    TimerArtwork(timer: timer)
                                 }
                                 .overlay {
                                     GeometryReader { frame in

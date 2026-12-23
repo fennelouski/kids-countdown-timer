@@ -1,6 +1,43 @@
 import XCTest
 
 final class TouchFlowTests: XCTestCase {
+    func testBackgroundGallerySelection() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let newTimer = app.buttons["mobile-new-timer"]
+        XCTAssertTrue(newTimer.waitForExistence(timeout: 8))
+        newTimer.tap()
+        let background = app.buttons["mobile-background"]
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        background.tap()
+        let choice = app.buttons["Goodnight Castle"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        XCTAssertTrue(background.waitForExistence(timeout: 5))
+        background.tap()
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        XCTAssertTrue(choice.isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Background gallery"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["WebSling Autoplay"].firstMatch.tap()
+        let meadow = app.buttons["Meadow"].firstMatch
+        XCTAssertTrue(meadow.waitForExistence(timeout: 5))
+        meadow.tap()
+        XCTAssertTrue(meadow.isSelected)
+        let explore = app.buttons["Explore"].firstMatch
+        explore.tap()
+        XCTAssertTrue(explore.isSelected)
+        let web = XCTAttachment(screenshot: app.screenshot())
+        web.name = "WebSling options"
+        web.lifetime = .keepAlways
+        add(web)
+    }
+
     func testFeedbackRequiresAdultBeforeScreenshotPicker() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

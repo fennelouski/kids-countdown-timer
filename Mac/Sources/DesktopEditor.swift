@@ -19,6 +19,8 @@ struct DesktopEditor: View {
     @State private var staged: [CountdownPhoto] = []
     @State private var pending: Task<Void, Never>?
     @State private var importError: String?
+    @State private var showingBackgrounds = false
+    @State private var draftID = UUID()
     @State private var preview = false
     @State private var previewStart = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,8 +64,18 @@ struct DesktopEditor: View {
                 } else {
                     DatePicker("Date", selection: $date, displayedComponents: [.date, .hourAndMinute])
                 }
-                Picker("Background", selection: $theme) {
-                    ForEach(Theme.allCases.filter { $0 != .webSling }) { look in Label(look.title, systemImage: look.icon).tag(look) }
+                if draft.photos.isEmpty {
+                    LabeledContent("Background") {
+                        Button(theme.title) { showingBackgrounds = true }
+                            .accessibilityIdentifier("desktop-background")
+                    }
+                }
+                let sample = previewTimer
+                TimerSampleCard {
+                    ZStack {
+                        DesktopArtwork(timer: sample, slides: draft, photos: photos)
+                        DesktopReadout(timer: sample, sample: sample.sample(at: sample.beganAt))
+                    }
                 }
                 Picker("Countdown size", selection: $size) {
                     ForEach(CountdownTextSize.allCases, id: \.self) { option in
@@ -89,12 +101,26 @@ struct DesktopEditor: View {
         }
         .padding(26)
         .frame(width: 550, height: 625)
+        .sheet(isPresented: $showingBackgrounds) {
+            BackgroundGallery(timer: previewTimer, selection: $theme)
+        }
         .fileImporter(isPresented: $addingPhotos, allowedContentTypes: [.image],
                       allowsMultipleSelection: true, onCompletion: importPhotos)
         .onDisappear {
             pending?.cancel()
             photos.deleteUnreferenced(staged)
         }
+    }
+
+    private var previewTimer: Countdown {
+        let now = Date.now
+        let duration = value ?? 5
+        var timer = Countdown(id: original?.id ?? draftID, title: title, theme: theme, kind: kind,
+                              minutes: duration, beganAt: now,
+                              dueAt: kind == .date ? date : now.addingTimeInterval(Double(duration * 60)),
+                              ride: original?.ride)
+        timer.textSizeOverride = size
+        return timer
     }
 
     private var photoOptions: some View {

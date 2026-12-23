@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		280F7BA835FFE65AB08A22FE /* FuseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87574730B3A4C9F789C47885 /* FuseCatalog.swift */; };
+		341E8AD8CDE31FC5FDE002A2 /* TimerStill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 349D7605406A3C81B7A09A75 /* TimerStill.swift */; };
 		37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D735CC7CF1F674D921FD71C /* MacWorld.swift */; };
 		3C217D49623F89985B3F75C8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FC19388490E1607681A576E1 /* Assets.xcassets */; };
 		58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C144A024EF6780D21FBC5D78 /* MacCountdownApp.swift */; };
@@ -53,6 +54,7 @@
 		007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = FuseArt.xcassets; sourceTree = "<group>"; };
 		058C3A150CE821AB1AD2845B /* CoasterCourse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoasterCourse.swift; sourceTree = "<group>"; };
 		2D735CC7CF1F674D921FD71C /* MacWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWorld.swift; sourceTree = "<group>"; };
+		349D7605406A3C81B7A09A75 /* TimerStill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerStill.swift; sourceTree = "<group>"; };
 		3F50788CF978D83748A5ADC4 /* DesktopVideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopVideoExporter.swift; sourceTree = "<group>"; };
 		43F538521B7E0AFC33211E9E /* TimerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerModel.swift; sourceTree = "<group>"; };
 		4F7B1C3EBAB0B9B23246E9BA /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
@@ -143,6 +145,7 @@
 				A9BF8EF953C57949841F20AE /* MetalWorld.swift */,
 				D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */,
 				43F538521B7E0AFC33211E9E /* TimerModel.swift */,
+				349D7605406A3C81B7A09A75 /* TimerStill.swift */,
 				951D0CB20255782A33CFEFFF /* Usage.swift */,
 				C024DEB8E2F997B5807765B9 /* WorldScene.swift */,
 			);
@@ -365,6 +368,7 @@
 				F9F84E44B8CEC1523BCCE1D9 /* MetalWorld.swift in Sources */,
 				BA6575033FBD781B9BD4F0EC /* PhotoSlides.swift in Sources */,
 				8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */,
+				341E8AD8CDE31FC5FDE002A2 /* TimerStill.swift in Sources */,
 				89F80957CD886F8C048CB657 /* Usage.swift in Sources */,
 				AFD950A1D65C25D123C5215E /* WorldScene.swift in Sources */,
 			);

@@ -52,7 +52,7 @@ struct MacBackdrop: View {
         ZStack {
             Atmosphere(theme: timer.theme, ambient: motion, elapsed: sample.elapsed,
                        complete: sample.done, fullBleed: false)
-            if let image = Self.plate(timer.theme) {
+            if let image = Self.plate(timer.theme == .goodnight ? .clockMoonCastle : timer.theme) {
                 GeometryReader { space in
                     Image(nsImage: image).resizable().scaledToFill()
                         .frame(width: space.size.width, height: space.size.height).clipped()
@@ -89,5 +89,21 @@ struct MacBackdrop: View {
         guard let data = NSDataAsset(name: name)?.data, let image = NSImage(data: data) else { return nil }
         plates.setObject(image, forKey: key)
         return image
+    }
+}
+
+struct DesktopArtwork: View {
+    let timer: Countdown
+    let slides: PhotoSlides
+    let photos: DesktopPhotos
+
+    var body: some View {
+        if let photo = slides.photos.first, let image = photos.image(photo) {
+            Color.black.overlay {
+                Image(nsImage: image).resizable().scaledToFill()
+            }.clipped().accessibilityHidden(true)
+        } else {
+            LibraryArtwork(timer: timer)
+        }
     }
 }
