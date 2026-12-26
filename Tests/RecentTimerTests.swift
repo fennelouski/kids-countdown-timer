@@ -118,3 +118,75 @@ extension RecentTimerTests {
         XCTAssertNotNil(RecentTimer.carousel([legacy], in: bundle)?.items.first?.imageURL(for: .screenScale2x))
     }
 }
+
+extension RecentTimerTests {
+    func testPreviewCacheAcrossLaunches() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = PreviewCache(directory: directory, limit: 2)
+        let timer = Countdown.duration(title: "Private name", minutes: 3, theme: .clockValley, now: .now)
+        let key = StillKey(timer)
+        let id = try XCTUnwrap(key.previewID)
+        let store = StillStore(cache: cache)
+        async let first = store.image(for: key)
+        async let second = store.image(for: key)
+        let (one, two) = await (first, second)
+        let original = try XCTUnwrap(one)
+        XCTAssertTrue(original === two)
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 1)
+        let file = try XCTUnwrap(files.first)
+        XCTAssertFalse(file.lastPathComponent.contains(timer.title))
+
+        // A new instance has no memory entries and no renderer.
+        let reloaded = await PreviewCache(directory: directory).image(id)
+        XCTAssertEqual(reloaded?.width, original.width)
+        XCTAssertEqual(reloaded?.height, original.height)
+
+        try Data("truncated".utf8).write(to: file)
+        let cold = PreviewCache(directory: directory, limit: 2)
+        let miss = await cold.image(id)
+        XCTAssertNil(miss)
+        let repaired = await StillStore(cache: cold).image(for: key)
+        XCTAssertNotNil(repaired)
+        let restored = await PreviewCache(directory: directory).image(id)
+        XCTAssertNotNil(restored)
+        await cold.store(original, as: "second")
+        await cold.store(original, as: "third")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).count, 2)
+    }
+
+    func testPreviewIdentityTracksVisualChoices() throws {
+        var timer = Countdown.duration(title: "Read", minutes: 5, theme: .fuseDragon, now: .now)
+        timer.fuseSeed = 25
+        timer.fuseMaterial = .jade
+        let first = try XCTUnwrap(StillKey(timer).previewID)
+        timer.title = "Renamed"
+        XCTAssertEqual(first, StillKey(timer.toggledPause(at: .now)).previewID)
+        timer.fuseMaterial = .rose
+        XCTAssertNotEqual(first, StillKey(timer).previewID)
+        timer.fuseMaterial = .jade
+        timer.kind = .date
+        XCTAssertNotEqual(first, StillKey(timer).previewID)
+        timer.theme = .coaster
+        timer.ride = RideAppearance(seed: 56)
+        let ride = try XCTUnwrap(StillKey(timer).previewID)
+        let copy = try JSONDecoder().decode(Countdown.self, from: JSONEncoder().encode(timer))
+        XCTAssertEqual(ride, StillKey(copy).previewID)
+        timer.ride?.paint = .mint
+        XCTAssertNotEqual(ride, StillKey(timer).previewID)
+    }
+
+    @MainActor func testWebSlingCardArtwork() {
+        var names = Set<String>()
+        for world in WebSlingLook.World.allCases where world != .surprise {
+            for activity in WebSlingLook.Activity.allCases where activity != .surprise {
+                let name = WebSlingLook(world: world, activity: activity).artwork(seed: 0)
+                XCTAssertNotNil(UIImage(named: name), name)
+                names.insert(name)
+            }
+        }
+        XCTAssertEqual(names.count, 12)
+        XCTAssertEqual(Set((0..<12).map { WebSlingLook().artwork(seed: 172, offset: $0) }), names)
+    }
+}

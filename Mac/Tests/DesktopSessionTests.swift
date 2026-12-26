@@ -4,6 +4,25 @@ import XCTest
 
 final class DesktopSessionTests: XCTestCase {
     @MainActor
+    func testSharedScenePlaybackAndSuggestions() async throws {
+        let scene = WebSlingScene()
+        await scene.show(seed: 172, look: .init(world: .meadow, activity: .cabin), animate: false)
+        XCTAssertTrue(scene.ready)
+        XCTAssertGreaterThan(scene.scene.rootNode.childNodes.count, 4)
+        let request = try XCTUnwrap(TimerRequest("18 minutes for Sam bedtime"))
+        let suggestion = try XCTUnwrap(TimerSuggestion(request, currentSize: .large))
+        XCTAssertEqual(suggestion.cues, ["sleep"])
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(suggestion), as: UTF8.self).contains("Sam"))
+        let timer = Countdown.duration(title: "", minutes: 1, theme: .pumpkin, now: .now)
+        XCTAssertEqual(timer.readoutOpacity(at: timer.beganAt), 0.5)
+        for second in 0...10 {
+            XCTAssertEqual(FinaleDigit(remaining: Double(second), reduceMotion: false)?.number, second)
+        }
+        XCTAssertEqual(FinaleDigit(remaining: 3, reduceMotion: true)?.burst, 0)
+        XCTAssertEqual(timer.readoutOpacity(at: timer.dueAt.addingTimeInterval(1)), 0)
+    }
+
+    @MainActor
     func testDurationAndPauseSurviveLibraryReopen() throws {
         let name = "KidsCountdownMacModelQA." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -183,5 +202,24 @@ final class DesktopLocalizationTests: XCTestCase {
         timer.title = "Christmas"
         timer.starterKey = "christmas-2026"
         XCTAssertEqual(DesktopExport.filename(for: timer), tr("Christmas") + ".mp4")
+    }
+}
+
+extension DesktopSessionTests {
+    func testCardPreviewSurvivesRelaunch() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = StillStore(cache: PreviewCache(directory: directory))
+        for theme in [Theme.fuseDragon, .clockRedwoods, .dusk] {
+            let key = StillKey(.duration(title: "", minutes: 5, theme: theme, now: .now))
+            let frame = await store.image(for: key)
+            let image = try XCTUnwrap(frame)
+            let id = try XCTUnwrap(key.previewID)
+            let newSession = PreviewCache(directory: directory)
+            let disk = await newSession.image(id)
+            XCTAssertEqual(disk?.width, image.width)
+            XCTAssertEqual(disk?.height, image.height)
+            XCTAssertNotNil(newSession.resident(id))
+        }
     }
 }

@@ -42,11 +42,19 @@ struct KidsCountdownMobileApp: App {
                                                beganAt: .now, dueAt: Date.now.addingTimeInterval(300000)))
                 }
             }
+            if let scene = ProcessInfo.processInfo.environment["COUNTDOWN_CAPTURE"],
+               let timer = Countdown.screenshotTimer(scene) {
+                testLibrary.save(timer)
+                testLibrary.remember(timer.id, at: .now)
+            }
+            PreviewCache.preload(testLibrary.timers)
             _library = State(initialValue: testLibrary)
             return
         }
         #endif
-        _library = State(initialValue: Library())
+        let library = Library()
+        PreviewCache.preload(library.timers)
+        _library = State(initialValue: library)
     }
 
     var body: some Scene {
@@ -152,6 +160,7 @@ private struct DuoPreview: View {
             LinearGradient(colors: [.black.opacity(0.42), .clear, .black.opacity(0.65)],
                            startPoint: .top, endPoint: .bottom)
             MobileReadout(sample: sample, kind: timer.kind, size: timer.textSize)
+                .opacity(timer.readoutOpacity(at: date))
             VStack {
                 Label(timer.mobileTitle, systemImage: timer.mobileIcon)
                     .font(.headline).lineLimit(2)
@@ -414,6 +423,9 @@ private struct MobileEditor: View {
     @State private var kind: Kind
     @State private var target: Date
     @State private var theme: Theme
+    @State private var ride: RideAppearance
+    @State private var material: FuseMaterial?
+    @State private var random: Bool
     @State private var webLook: WebSlingLook
     @State private var textSize: CountdownTextSize
     @State private var motion: Bool
@@ -434,6 +446,9 @@ private struct MobileEditor: View {
         _durationSeconds = State(initialValue: original?.durationSeconds ?? 300)
         _kind = State(initialValue: original?.kind ?? .duration)
         _target = State(initialValue: original?.dueAt ?? Date.now.addingTimeInterval(3600))
+        _ride = State(initialValue: original?.rideLook ?? RideAppearance(seed: .random(in: .min ... .max), inversions: .couple))
+        _material = State(initialValue: original?.fuseMaterial)
+        _random = State(initialValue: original?.randomLook == true)
         _theme = State(initialValue: original?.theme ?? .beams)
         _webLook = State(initialValue: original?.webSlingLook ?? .init(world: .meadow, activity: .cabin))
         _textSize = State(initialValue: original?.textSize ?? .standard)
@@ -445,6 +460,8 @@ private struct MobileEditor: View {
             DuoWorkspace {
                 Form {
                     Section {
+                        TimerDescriptionField(title: $name, kind: $kind, target: $target, theme: $theme,
+                                              size: $textSize, random: $random) { durationSeconds = $0 * 60 }
                         TextField("Timer name", text: $name)
                             .accessibilityIdentifier("mobile-name")
                         Picker("Timer", selection: $kind) {
@@ -490,15 +507,12 @@ private struct MobileEditor: View {
                                 HStack {
                                     Text("Background")
                                     Spacer()
-                                    Text(theme.title).foregroundStyle(.primary)
+                                    Text(random && kind == .duration ? tr("Random") : theme.title).foregroundStyle(.primary)
                                     Image(systemName: "chevron.forward").font(.caption.bold())
                                 }
                             }
                             .accessibilityIdentifier("mobile-background")
-                            if theme == .webSling {
-                                webChoices(tr("World"), WebSlingLook.World.allCases, $webLook.world, WebChoice.world)
-                                webChoices(tr("Activity"), WebSlingLook.Activity.allCases, $webLook.activity, WebChoice.activity)
-                            }
+                            SceneOptions(timer: draft(at: .now), ride: $ride, material: $material, webLook: $webLook, random: $random)
                         }
                         let timer = draft(at: .now)
                         TimerSampleCard {
@@ -506,9 +520,10 @@ private struct MobileEditor: View {
                                 if let media {
                                     BackdropPoster(media: media, maxPixels: 844)
                                 } else {
-                                    TimerArtwork(timer: timer)
+                                    LibraryArtwork(timer: timer)
                                 }
                                 MobileReadout(sample: timer.sample(at: timer.beganAt), kind: kind, size: textSize)
+                                    .opacity(timer.readoutOpacity(at: timer.beganAt))
                             }
                         }
                         Picker("Countdown size", selection: $textSize) {
@@ -545,7 +560,7 @@ private struct MobileEditor: View {
                 Button("Done", role: .cancel) {}
             }
             .sheet(isPresented: $showingBackgrounds) {
-                BackgroundGallery(timer: draft(at: .now), selection: $theme)
+                BackgroundGallery(timer: draft(at: .now), selection: Binding(get: { theme }, set: { theme = $0; random = false }))
             }
             .sheet(isPresented: $showingMinuteEntry) {
                 MobileMinuteEntry(initial: durationSeconds < 60 ? "" : String(durationSeconds / 60)) { value in
@@ -563,33 +578,6 @@ private struct MobileEditor: View {
         }
     }
 
-    private func webChoices<Value: Hashable>(_ title: String, _ values: [Value],
-                                             _ selection: Binding<Value>, _ choice: @escaping (Value) -> WebChoice) -> some View {
-        VStack(alignment: .leading) {
-            Text(title)
-            ScrollView(.horizontal) {
-                HStack(alignment: .top) {
-                    ForEach(values, id: \.self) { value in
-                        let item = choice(value)
-                        let selected = value == selection.wrappedValue
-                        Button { selection.wrappedValue = value } label: {
-                            VStack {
-                                item.preview.frame(width: 112, height: 63)
-                                    .clipShape(.rect(cornerRadius: 9))
-                                    .overlay {
-                                        if selected { RoundedRectangle(cornerRadius: 9).strokeBorder(.mint, lineWidth: 3) }
-                                    }
-                                Text(item.title).font(.caption.bold())
-                            }.frame(width: 112)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-            }
-        }
-    }
-
     private func draft(at now: Date) -> Countdown {
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let limit = kind == .duration ? durationSeconds : 60
@@ -599,7 +587,9 @@ private struct MobileEditor: View {
                               theme: builtIn, kind: kind, minutes: limit / 60, extraSeconds: limit % 60, beganAt: now,
                               dueAt: kind == .duration ? now.addingTimeInterval(Double(limit)) : target,
                               targetTimeZone: kind == .date ? TimeZone.current.identifier : nil,
-                              ride: original?.ride, landscapeMotion: motion)
+                              ride: builtIn == .coaster ? ride : original?.ride, landscapeMotion: motion)
+        timer.fuseMaterial = material
+        timer.randomLook = kind == .duration && media == nil && random ? true : nil
         timer.backgroundMedia = media
         timer.automaticTitle = label.isEmpty
         if builtIn == .webSling {
@@ -611,7 +601,8 @@ private struct MobileEditor: View {
     }
 
     private func start() {
-        let timer = draft(at: .now)
+        var timer = draft(at: .now)
+        if timer.randomLook == true { timer = timer.restarted(at: .now) }
         pendingImport?.keep()
         dismiss()
         onSave(timer)
@@ -900,9 +891,13 @@ private struct MobilePlayer: View {
             LinearGradient(colors: [.black.opacity(0.56), .black.opacity(0.15), .black.opacity(0.5)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
-            let readout = MobileReadout(sample: sample, kind: timer.kind, size: timer.textSize)
+            let readout = LiveReadout(timer: timer, now: date) { value in
+                MobileReadout(sample: value, kind: timer.kind, size: timer.textSize)
+            }
                 .allowsHitTesting(false)
-            if timer.kind == .date {
+            if timer.dueAt.timeIntervalSince(timer.pausedAt ?? date) <= Double(FinaleDigit.start + 1) {
+                readout.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if timer.kind == .date {
                 GeometryReader { screen in
                     // Center the whole row in the bottom third of the physical display.
                     // Leave equal room above and below it, clear of the home indicator.
@@ -1012,9 +1007,11 @@ private struct MobilePlayer: View {
                     if !folded && (timer.kind == .date || timer.theme != .webSling) {
                         Spacer(minLength: 0)
                     }
-                    MobileReadout(sample: sample, kind: timer.kind, size: timer.textSize,
-                                  expanded: folded || min(size.width, size.height) > 500)
-                        .frame(maxHeight: folded ? .infinity : desk.height * (timer.theme == .webSling ? 0.23 : 0.32))
+                    LiveReadout(timer: timer, now: date) { value in
+                        MobileReadout(sample: value, kind: timer.kind, size: timer.textSize,
+                                      expanded: folded || min(size.width, size.height) > 500)
+                    }
+                        .frame(maxHeight: folded || sample.seconds <= FinaleDigit.start + 1 ? .infinity : desk.height * (timer.theme == .webSling ? 0.23 : 0.32))
                     if !folded && timer.kind != .date { Spacer(minLength: 0) }
                 }
                 .padding(.vertical, edge)

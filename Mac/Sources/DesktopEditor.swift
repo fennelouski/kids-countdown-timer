@@ -11,6 +11,10 @@ struct DesktopEditor: View {
     @State private var minutes: String
     @State private var date: Date
     @State private var theme: Theme
+    @State private var ride: RideAppearance
+    @State private var material: FuseMaterial?
+    @State private var random: Bool
+    @State private var webLook: WebSlingLook
     @State private var size: CountdownTextSize
     @State private var showsProgress: Bool
     @State private var motion: Bool
@@ -34,6 +38,10 @@ struct DesktopEditor: View {
         _kind = State(initialValue: timer?.kind ?? .duration)
         _minutes = State(initialValue: Local.digits(timer?.minutes ?? 5))
         _date = State(initialValue: timer?.kind == .date ? timer?.dueAt ?? .now : .now.addingTimeInterval(86_400))
+        _webLook = State(initialValue: timer?.webSlingLook ?? .init(world: .meadow, activity: .cabin))
+        _ride = State(initialValue: timer?.rideLook ?? RideAppearance(seed: .random(in: .min ... .max), inversions: .couple))
+        _material = State(initialValue: timer?.fuseMaterial)
+        _random = State(initialValue: timer?.randomLook == true)
         _theme = State(initialValue: timer?.theme ?? .dusk)
         _size = State(initialValue: timer?.textSize ?? .standard)
         _showsProgress = State(initialValue: timer?.showProgressBarOverride ?? true)
@@ -51,6 +59,8 @@ struct DesktopEditor: View {
             Text(original == nil ? tr("Create a countdown") : tr("Edit countdown"))
                 .font(.system(.largeTitle, design: .rounded, weight: .heavy))
             Form {
+                TimerDescriptionField(title: $title, kind: $kind, target: $date, theme: $theme,
+                                      size: $size, random: $random) { minutes = Local.digits($0) }
                 TextField("Timer name", text: $title)
                     .accessibilityIdentifier("desktop-timer-name")
                 Picker("Timer", selection: $kind) {
@@ -66,15 +76,17 @@ struct DesktopEditor: View {
                 }
                 if draft.photos.isEmpty {
                     LabeledContent("Background") {
-                        Button(theme.title) { showingBackgrounds = true }
+                        Button(random && kind == .duration ? tr("Random") : theme.title) { showingBackgrounds = true }
                             .accessibilityIdentifier("desktop-background")
                     }
+                    SceneOptions(timer: previewTimer, ride: $ride, material: $material, webLook: $webLook, random: $random)
                 }
                 let sample = previewTimer
                 TimerSampleCard {
                     ZStack {
                         DesktopArtwork(timer: sample, slides: draft, photos: photos)
                         DesktopReadout(timer: sample, sample: sample.sample(at: sample.beganAt))
+                            .opacity(sample.readoutOpacity(at: sample.beganAt))
                     }
                 }
                 Picker("Countdown size", selection: $size) {
@@ -102,7 +114,7 @@ struct DesktopEditor: View {
         .padding(26)
         .frame(width: 550, height: 625)
         .sheet(isPresented: $showingBackgrounds) {
-            BackgroundGallery(timer: previewTimer, selection: $theme)
+            BackgroundGallery(timer: previewTimer, selection: Binding(get: { theme }, set: { theme = $0; random = false }))
         }
         .fileImporter(isPresented: $addingPhotos, allowedContentTypes: [.image],
                       allowsMultipleSelection: true, onCompletion: importPhotos)
@@ -119,6 +131,7 @@ struct DesktopEditor: View {
                               minutes: duration, beganAt: now,
                               dueAt: kind == .date ? date : now.addingTimeInterval(Double(duration * 60)),
                               ride: original?.ride)
+        applyScene(to: &timer)
         timer.textSizeOverride = size
         return timer
     }
@@ -219,6 +232,16 @@ struct DesktopEditor: View {
         }
     }
 
+    private func applyScene(to timer: inout Countdown) {
+        timer.randomLook = kind == .duration && draft.photos.isEmpty && random ? true : nil
+        timer.fuseMaterial = material
+        if theme == .coaster { timer.ride = ride }
+        if theme == .webSling {
+            timer.webSlingLook = webLook
+            timer.webSlingSeed = original?.webSlingSeed
+        }
+    }
+
     private func save() {
         let now = Date.now
         let name = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
@@ -245,6 +268,8 @@ struct DesktopEditor: View {
         timer.textSizeOverride = size == .standard ? nil : size
         timer.showProgressBarOverride = showsProgress
         timer.landscapeMotionOverride = motion
+        applyScene(to: &timer)
+        if timer.randomLook == true && original?.randomLook != true { timer = timer.restarted(at: now) }
         finish(timer, draft)
         dismiss()
     }

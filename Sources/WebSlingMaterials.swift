@@ -1,5 +1,8 @@
-#if os(tvOS) || os(iOS)
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
 // Original 16-texel material library. These small, repeatable patterns are
 // shared by scenery, the in-hand block, inventory and break fragments.
@@ -149,4 +152,3 @@ enum WebSlingMaterials {
         }
     }
 }
-#endif

@@ -1,37 +1,5 @@
 import SwiftUI
 
-enum LookCategory: String, CaseIterable, Identifiable {
-    case worlds = "Animated worlds"
-    case webSling = "WebSling Autoplay"
-    case coasters = "Roller coasters"
-    case landscapes = "Scenery"
-    case trails = "Fuses"
-    case random = "Random each start"
-    var id: Self { self }
-
-    func title(for kind: Kind) -> String {
-        self == .trails && kind == .date ? tr("Illustrations") : tr(rawValue)
-    }
-
-    static func category(for theme: Theme) -> Self {
-        if theme == .webSling { return .webSling }
-        if theme == .coaster { return .coasters }
-        if theme.behindClockPlate != nil { return .landscapes }
-        if FuseStyle(theme: theme) != nil { return .trails }
-        return .worlds
-    }
-
-    var first: Theme {
-        switch self {
-        case .webSling: .webSling
-        case .coasters: .coaster
-        case .landscapes: .clockRedwoods
-        case .trails: .pumpkin
-        case .worlds, .random: .beams
-        }
-    }
-}
-
 struct SceneLookPicker: View {
     let category: LookCategory
     let kind: Kind
@@ -158,7 +126,7 @@ struct BackgroundPicker: View {
                 Button { choose(category) } label: {
                     if category == .webSling {
                         ZStack(alignment: .bottomLeading) {
-                            WebSlingAutoplayView(seed: 172, look: .init(world: .meadow, activity: .explore), animate: false)
+                            WebSlingStill(seed: 172, look: .init(world: .meadow, activity: .cabin))
                             LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom)
                             Label(Theme.webSling.title, systemImage: Theme.webSling.icon)
                                 .font(.system(size: 27, weight: .heavy, design: .rounded))

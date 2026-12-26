@@ -193,10 +193,7 @@ struct EditorScreen: View {
                         else if random {
                             Image(systemName: "shuffle").font(.system(size: 72, weight: .bold)).foregroundStyle(.mint)
                         } else if theme == .webSling {
-                            WebSlingAutoplayView(seed: webSlingSeed, look: webSlingLook, animate: false,
-                                                 buildSeconds: kind == .duration ? Double(durationSeconds) : nil)
-                                .id(durationSeconds)
-                                .id(webSlingLook)
+                            WebSlingStill(seed: webSlingSeed, look: webSlingLook)
                         } else if theme.isCastle && (theme == .goodnight || landscapeMotion) {
                             BedtimeScene(progress: 0.18, seconds: 29)
                         } else if theme == .coaster {
@@ -1261,81 +1258,5 @@ private struct CountdownSizePicker: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.03, green: 0.06, blue: 0.14).ignoresSafeArea())
         .onExitCommand { finish(nil) }
-    }
-}
-
-// Only controlled vocabulary leaves the editor. The local parser owns names and timing.
-struct TimerSuggestion: Encodable, Equatable {
-    let seconds: Int
-    let cues: [String]
-    let size: Int
-
-    init?(_ request: TimerRequest, currentSize: CountdownTextSize) {
-        guard !request.random else { return nil }
-        let words = Set(request.name.lowercased().split { !$0.isLetter }.map(String.init))
-        let rules = [
-            ("dragon", "dragon dragons"), ("coaster", "coaster coasters rollercoaster"),
-            ("castle", "castle"), ("balloon", "balloons balloon"), ("lantern", "lanterns lantern"),
-            ("valley", "meadow valley spring"), ("ocean", "ocean coral aquarium fish underwater sea beach swim"),
-            ("space", "space stars planets"), ("party", "party celebration birthday"), ("bath", "bath bathtime"),
-            ("sleep", "bed bedtime sleep pajamas pyjamas sleepy goodnight nap"), ("clean", "cleanup tidy cleaning clean toys chores"),
-            ("read", "read reading story stories storytime books book"), ("focus", "study studying homework practice focus pomodoro"),
-            ("relax", "breathe breathing rest calm meditate quiet yoga"), ("play", "play playtime recess games break")
-        ]
-        cues = rules.compactMap { cue, terms in
-            words.isDisjoint(with: terms.components(separatedBy: " ")) ? nil : cue
-        }
-        guard !cues.isEmpty else { return nil }
-        guard request.minutes <= 1_440 else { return nil } // Keep the public suggestion API contract unchanged.
-        seconds = request.minutes * 60
-        size = (Self.requestedSize(words) ?? currentSize).suggestionSize
-    }
-
-    static func requestedSize(_ words: Set<String>) -> CountdownTextSize? {
-        guard !words.isDisjoint(with: ["digits", "text", "numbers", "font"]) else { return nil }
-        if words.contains("huge") || words.contains("giant") { return .huge }
-        if words.isSuperset(of: ["extra","large"]) { return .extraLarge }
-        if words.contains("big") || words.contains("large") { return .large }
-        return words.contains("small") ? .small : nil
-    }
-
-    struct Result: Decodable {
-        let mode: String
-        let theme: Theme
-        let seconds: Int
-        let size: Int
-    }
-
-    func resolve() async -> Theme? {
-        let url = URL(string: "https://countdown.nathanfennel.com/api/timer")!
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 9)
-        request.httpMethod = "POST"
-        request.httpShouldHandleCookies = false
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONEncoder().encode(self)
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.invalidateAndCancel() }
-        guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200, response.url == url, data.count <= 2048,
-              let result = try? JSONDecoder().decode(Result.self, from: data),
-              result.mode == "duration", result.seconds == seconds, result.size == size else { return nil }
-        return result.theme
-    }
-}
-
-struct SuggestionLatency {
-    let defaults: UserDefaults
-    private let key = "timer-suggestion-latency"
-    func shouldSkip(at now: Date) -> Bool {
-        defaults.double(forKey: key + "-until") > now.timeIntervalSince1970
-    }
-    func record(seconds: Double, at now: Date) {
-        var samples = defaults.array(forKey: key) as? [Double] ?? []
-        samples = Array(samples.suffix(4)) + [seconds]
-        if samples.count == 5 && samples.reduce(0, +) > 25 {
-            defaults.set(now.timeIntervalSince1970 + 1800, forKey: key + "-until")
-            samples.removeAll()
-        }
-        defaults.set(samples, forKey: key)
     }
 }

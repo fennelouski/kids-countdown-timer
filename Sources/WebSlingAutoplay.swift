@@ -1,7 +1,10 @@
-#if os(tvOS) || os(iOS)
 import SwiftUI
 import SceneKit
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 import JavaScriptCore
 import Security
 
@@ -546,7 +549,7 @@ final class WebSlingScene: ObservableObject {
             node.addChildNode(try mesher.node(group.1.mesh, blended: true))
             let drop = SCNAction.customAction(duration: SceneryFall.end) { object, _ in
                 let fraction = SceneryFall.fraction(age: Date().timeIntervalSince(deadline), item: i)
-                object.position.y = -120 * Float(fraction)
+                object.simdPosition.y = -120 * Float(fraction)
             }
             node.runAction(drop, completionHandler: nil)
             falling.append(node)
@@ -654,6 +657,9 @@ struct BuilderKit: Decodable, Equatable, Sendable {
 
 @MainActor
 private struct BuilderOverlay: UIViewRepresentable {
+    #if os(macOS)
+    typealias NSViewType = BuilderPanel
+    #endif
     let kit: BuilderKit
     func makeUIView(context: Context) -> BuilderPanel { BuilderPanel() }
     func updateUIView(_ view: BuilderPanel, context: Context) { view.kit = kit }
@@ -679,12 +685,21 @@ final class BuilderPanel: UIView {
     private var mix: CGFloat { window == nil ? 1 : min(1, (CACurrentMediaTime()-began)/0.05) }
     private var displayedSwing: CGFloat { priorSwing + ((kit?.swing ?? 0)-priorSwing)*mix }
     private var displayedProgress: CGFloat { priorProgress + ((kit?.actionProgress ?? 0)-priorProgress)*mix }
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
+    #if os(macOS)
+    override var isFlipped: Bool { true }
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); resetDisplay() }
+    #else
+    override func didMoveToWindow() { super.didMoveToWindow(); resetDisplay() }
+    #endif
+    private func resetDisplay() {
         display?.invalidate()
         display = nil
         guard window != nil else { return }
+        #if os(macOS)
+        let link = displayLink(target: self, selector: #selector(refreshMotion))
+        #else
         let link = CADisplayLink(target:self, selector:#selector(refreshMotion))
+        #endif
         link.isPaused = true
         link.add(to:.main, forMode:.common)
         display = link
@@ -697,9 +712,11 @@ final class BuilderPanel: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        #if !os(macOS)
         isOpaque = false
         isUserInteractionEnabled = false
         contentMode = .redraw
+        #endif
     }
     required init?(coder: NSCoder) { nil }
 
@@ -1109,42 +1126,55 @@ final class BuilderPanel: UIView {
     }
 }
 
-@MainActor
-/// Keep only the first frame, not a running SceneKit view for every saved timer.
+/// Mirror the bundled world's seed selection for Surprise Me. Cards have a
+/// packaged view even before the first run or after the OS clears Caches.
+extension WebSlingLook {
+    func artwork(seed: UInt32, offset: Int = 0) -> String {
+        let worlds: [World] = [.meadow, .snowfield, .desert]
+        let activities: [Activity] = [.explore, .cabin, .tower, .barter]
+        let place = world == .surprise ? worlds[(Int(seed) + offset) % worlds.count] : world
+        let action = activity == .surprise ? activities[(Int(seed / 7) + offset) % activities.count] : activity
+        return "web-\(place.rawValue)-\(action.rawValue)"
+    }
+
+    func previewID(seed: UInt32) -> String {
+        "\(artwork(seed: seed))-\(seed)"
+    }
+}
+
 struct WebSlingStill: View {
     let seed: UInt32
     let look: WebSlingLook
-    private struct Key: Hashable {
-        let seed: UInt32
-        let look: WebSlingLook
-    }
-    @State private var image: UIImage?
-    @MainActor private static var cache: [Key: UIImage] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var image: CGImage?
+    @State private var offset = 0
 
     var body: some View {
-        let key = Key(seed: seed, look: look)
+        let id = look.previewID(seed: seed)
+        let cycle = (look.world == .surprise || look.activity == .surprise) && !reduceMotion && phase == .active
         Color.black.overlay {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+            if let image = image ?? PreviewCache.shared.resident(id) {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
-                Image(systemName: Theme.webSling.icon)
+                Image(look.artwork(seed: seed, offset: offset)).resizable().scaledToFill()
+                    .id(offset).transition(.opacity)
             }
         }
         .clipped()
         .accessibilityHidden(true)
-        .task(id: key) { @MainActor in
-            image = Self.cache[key]
-            guard image == nil else { return }
-            let model = WebSlingScene()
-            await model.show(seed: seed, look: look, animate: false)
-            guard !Task.isCancelled, model.ready else { return }
-            let renderer = SCNRenderer(device: nil, options: nil)
-            renderer.scene = model.scene
-            renderer.pointOfView = model.camera
-            let frame = renderer.snapshot(atTime: 0, with: CGSize(width: 480, height: 270), antialiasingMode: .none)
-            if Self.cache.count >= 12, let victim = Self.cache.keys.first { Self.cache.removeValue(forKey: victim) }
-            Self.cache[key] = frame
-            image = frame
+        .task(id: id) {
+            image = nil
+            offset = 0
+            let saved = await PreviewCache.shared.image(id)
+            if !Task.isCancelled { image = saved }
+        }
+        .task(id: cycle && image == nil) {
+            guard cycle, image == nil else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                withAnimation(.easeInOut(duration: 0.8)) { offset = (offset + 1) % 12 }
+            }
         }
     }
 }
@@ -1198,6 +1228,7 @@ struct WebSlingAutoplayView: View {
     var buildDeadline: Date? = nil
     var runDuration: TimeInterval = 0
     @State private var revealing = false
+    @State private var capturedTour = false
     @StateObject private var model = WebSlingScene()
 
     var body: some View {
@@ -1213,6 +1244,21 @@ struct WebSlingAutoplayView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+        }
+        // Only an actual completed building tour replaces the packaged image.
+        // Wait until the camera has pulled clear of the last block.
+        .task(id: model.ready && model.kit == nil && animate && !finished) {
+            guard model.ready, model.kit == nil, animate, !finished, !capturedTour else { return }
+            do { try await Task.sleep(for: .milliseconds(900)) } catch { return }
+            guard !Task.isCancelled, model.kit == nil else { return }
+            let renderer = SCNRenderer(device: nil, options: nil)
+            renderer.scene = model.scene
+            renderer.pointOfView = model.camera
+            let frame = renderer.snapshot(atTime: CACurrentMediaTime(), with: CGSize(width: 640, height: 360),
+                                          antialiasingMode: .none)
+            guard let image = frame.cgImage else { return }
+            capturedTour = true
+            await PreviewCache.shared.store(image, as: look.previewID(seed: seed))
         }
         .onChange(of: runDuration) { _, value in model.runDuration = value }
         .onChange(of: buildDeadline) { _, value in model.countdownDeadline = value }
@@ -1236,6 +1282,9 @@ struct WebSlingAutoplayView: View {
     }
 
     private struct Surface: UIViewRepresentable {
+        #if os(macOS)
+        typealias NSViewType = SCNView
+        #endif
         let scene: SCNScene
         let camera: SCNNode
         let playing: Bool
@@ -1247,8 +1296,10 @@ struct WebSlingAutoplayView: View {
             view.preferredFramesPerSecond = 40
             view.antialiasingMode = .multisampling2X
             view.allowsCameraControl = false
-            view.isUserInteractionEnabled = false
+            #if !os(macOS)
+        view.isUserInteractionEnabled = false
             view.accessibilityElementsHidden = true
+            #endif
             view.isPlaying = playing
             return view
         }
@@ -1261,4 +1312,3 @@ struct WebSlingAutoplayView: View {
         static func dismantleUIView(_ view: SCNView, coordinator: Void) { view.isPlaying = false }
     }
 }
-#endif

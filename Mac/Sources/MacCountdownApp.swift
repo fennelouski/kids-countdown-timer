@@ -16,7 +16,14 @@ struct MacCountdownApp: App {
             photoDirectory = URL.temporaryDirectory.appendingPathComponent("KidsCountdownMacQA-\(id.uuidString)", isDirectory: true)
         }
         #endif
-        _session = State(initialValue: DesktopSession(defaults: defaults, photoDirectory: photoDirectory))
+        let session = DesktopSession(defaults: defaults, photoDirectory: photoDirectory)
+        #if DEBUG
+        if photoDirectory != nil, let scene = ProcessInfo.processInfo.environment["COUNTDOWN_CAPTURE"] {
+            if let timer = Countdown.screenshotTimer(scene) { session.save(timer) }
+        }
+        #endif
+        PreviewCache.preload(session.library.timers)
+        _session = State(initialValue: session)
     }
 
     var body: some Scene {
@@ -328,7 +335,9 @@ private struct DesktopPlayer: View {
                         toolbar
                         toolbar.labelStyle(.iconOnly)
                     }
-                    DesktopReadout(timer: timer, sample: sample)
+                    LiveReadout(timer: timer, now: timeline.date) { value in
+                        DesktopReadout(timer: timer, sample: value)
+                    }
                     if timer.kind == .duration {
                         HStack(spacing: 14) {
                             if !sample.done {
@@ -355,6 +364,7 @@ private struct DesktopPlayer: View {
                     }
                 }.padding(22)
             }
+            .fuseImpact(for: timer, active: sequence.photos.isEmpty && scenePhase == .active)
             .onChange(of: sample.done) { _, done in if done { Usage.shared.count(.finish) } }
         }
     }

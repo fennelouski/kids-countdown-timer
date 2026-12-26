@@ -26,7 +26,13 @@ import SwiftUI
 
 struct LibraryScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var library = Library(defaults: Self.launchDefaults)
+    @State private var library: Library
+
+    init() {
+        let library = Library(defaults: Self.launchDefaults)
+        PreviewCache.preload(library.timers)
+        _library = State(initialValue: library)
+    }
 
     private static var launchDefaults: UserDefaults {
         #if DEBUG
@@ -229,17 +235,7 @@ struct LibraryScreen: View {
                     .buttonStyle(SoftButtonStyle())
                     .accessibilityIdentifier("timer-privacy")
                     .fullScreenCover(isPresented: $showingPrivacy) {
-                        VStack(alignment: .leading, spacing: 32) {
-                            Text(tr("Privacy & credits")).font(.title.bold())
-                            Text(tr("Timers stay on this Apple TV. Nathan Fennel collects no personal data. No accounts, ads or tracking."))
-                            Text(tr("Recent timers are visible on the Home Screen. Hold Select and choose Delete to remove a timer."))
-                            Text(tr("Apple handles dictation. The app receives text only."))
-                            Text(tr("Privacy questions") + " · \u{2066}Nathan Fennel · nathan@nathanfennel.com\u{2069}")
-                            Text(tr("Castle stars") + " · \u{2066}David Nash · HYG 4.1 (adapt.) · CC BY-SA 4.0\u{2069}").foregroundStyle(.secondary)
-                            Button(tr("Done")) { showingPrivacy = false }.buttonStyle(SoftButtonStyle())
-                        }
-                        .font(.system(size: 31)).frame(maxWidth: 1380)
-                        .onExitCommand { showingPrivacy = false }
+                        PrivacyCreditsScreen { showingPrivacy = false }
                     }
             }.padding(.horizontal, 74).padding(.vertical, 30)
         }
@@ -277,6 +273,120 @@ struct LibraryScreen: View {
         Usage.shared.opened(item)
         selected = library.open(item, at: .now)
         updateShelf(opening: item.id)
+    }
+}
+
+private struct PrivacyCreditsScreen: View {
+    let close: () -> Void
+    @FocusState private var doneFocused: Bool
+
+    var body: some View {
+        ZStack {
+            // A full-screen cover must own its canvas; the library atmosphere
+            // belongs to the presenting view and is not a readable backdrop here.
+            LinearGradient(colors: [Color(red: 0.045, green: 0.12, blue: 0.20),
+                                    Color(red: 0.012, green: 0.035, blue: 0.075)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 34) {
+                HStack(alignment: .center, spacing: 24) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 45, weight: .semibold))
+                        .foregroundStyle(.mint)
+                        .accessibilityHidden(true)
+                    Text(tr("Privacy & credits"))
+                        .font(.system(size: 56, weight: .heavy, design: .rounded))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("privacy-title")
+                    Spacer(minLength: 24)
+                    Button(action: close) {
+                        Text(tr("Done"))
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .foregroundStyle(doneFocused ? Color(red: 0.025, green: 0.08, blue: 0.12) : .white)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 22)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.mint)
+                    .focused($doneFocused)
+                    .accessibilityIdentifier("privacy-done")
+                }
+                ScrollView {
+                    HStack(alignment: .top, spacing: 32) {
+                        VStack(alignment: .leading, spacing: 27) {
+                            detail("internaldrive.fill", tr("Timers stay on this Apple TV. Nathan Fennel collects no personal data. No accounts, ads or tracking."))
+                                .accessibilityIdentifier("privacy-local-timers")
+                            Divider().overlay(.white.opacity(0.13))
+                            detail("rectangle.on.rectangle", tr("Recent timers are visible on the Home Screen. Hold Select and choose Delete to remove a timer."))
+                            Divider().overlay(.white.opacity(0.13))
+                            detail("mic.fill", tr("Apple handles dictation. The app receives text only."))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(34)
+                        .background(panel, in: RoundedRectangle(cornerRadius: 28))
+
+                        VStack(alignment: .leading, spacing: 30) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                heading("envelope.fill", tr("Privacy questions"))
+                                Text(verbatim: "Nathan Fennel")
+                                Text(verbatim: "nathan@nathanfennel.com")
+                                    .foregroundStyle(.mint)
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .accessibilityIdentifier("privacy-contact")
+                            }
+                            Divider().overlay(.white.opacity(0.13))
+                            VStack(alignment: .leading, spacing: 14) {
+                                heading("sparkles", tr("Castle stars"))
+                                Text(verbatim: "David Nash")
+                                Text(verbatim: "HYG 4.1 (adapt.) · CC BY-SA 4.0")
+                                    .foregroundStyle(Color.white.opacity(0.84))
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .accessibilityIdentifier("privacy-credits")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(34)
+                        .background(panel, in: RoundedRectangle(cornerRadius: 28))
+                    }
+                    .font(.system(size: 34, weight: .medium, design: .rounded))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 28)
+                }
+                .focusSection()
+                .defaultScrollAnchor(.top)
+            }
+            .padding(.horizontal, 90)
+            .padding(.vertical, 64)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .foregroundStyle(.white)
+        .preferredColorScheme(.dark)
+        .defaultFocus($doneFocused, true)
+        .onExitCommand(perform: close)
+    }
+
+    private var panel: Color { Color(red: 0.085, green: 0.16, blue: 0.24) }
+
+    private func detail(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 20) {
+            Image(systemName: symbol)
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(.mint)
+                .frame(width: 42)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(Color.white.opacity(0.93))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func heading(_ symbol: String, _ title: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.system(size: 36, weight: .bold, design: .rounded))
+            .foregroundStyle(.mint)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

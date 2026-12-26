@@ -267,9 +267,17 @@ extension FuseBurstSpriteTests {
                     XCTAssertGreaterThan(active, age < 4 ? 500 : 10, "\(style) at \(age)")
                     continue
                 }
+                // The TV illustration falls away before the rest frame. Compare
+                // particles against the same pose, including the late drop.
+                var baseline = rest
+                #if DEBUG
+                renderer.omitParticlesForComparison = true
+                defer { renderer.omitParticlesForComparison = false }
+                baseline = try frame(age, capture: false)
+                #endif
                 var center = 0, outside = 0
                 for i in stride(from: 0, to: pixels.count, by: 4) {
-                    guard abs(Int(pixels[i+1]) - Int(rest[i+1])) > 24 else { continue }
+                    guard abs(Int(pixels[i+1]) - Int(baseline[i+1])) > 24 else { continue }
                     let x = abs(i / 4 % width - width / 2)
                     let y = abs(i / 4 / width - height / 2)
                     if x < 55 && y < 55 { center += 1 }

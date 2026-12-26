@@ -1,6 +1,9 @@
-#if os(iOS) || os(tvOS)
 import SceneKit
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 // World time belongs to the timer, independent of the builder's work rate.
 // Keep the same clock when the builder moves to the next lot.
 final class WebSlingAmbience {
@@ -139,7 +142,7 @@ final class WebSlingAmbience {
             moon.isHidden = axis.y > 0.07
             stars.opacity = CGFloat(night)
             stars.isHidden = night < 0.001
-            stars.eulerAngles.y = angle*2
+            stars.simdEulerAngles.y = angle*2
         }
         return night
     }
@@ -238,7 +241,7 @@ final class WebSlingAmbience {
                 surface.writesToDepthBuffer = false
                 patch.materials = [surface]
                 let shadow = SCNNode(geometry:patch)
-                shadow.position.y = 0.01
+                shadow.simdPosition.y = 0.01
                 shadow.opacity = 0.21
                 root.addChildNode(shadow)
             }
@@ -281,22 +284,22 @@ final class WebSlingAmbience {
             let clearance = (simd_distance(eye,p)-1.7)*0.8
             root.opacity = CGFloat(light*WebSlingAmbience.ease(min(fade,clearance)))
             root.simdPosition = p
-            root.eulerAngles.y = heading
+            root.simdEulerAngles.y = heading
             if flying {
                 let beat: Float = kind == .bat ? 17 : 7.7
                 let strength: Float = kind == .bat ? 1 : WebSlingAmbience.ease(sin(offset*1.8)+0.5)
                 let angle = 0.17+0.65*strength*sin(beat*offset)
-                wings[0].eulerAngles.z = -angle
-                wings[1].eulerAngles.z = angle
-                body.eulerAngles.z = 0.18*sin(offset*1.4)
+                wings[0].simdEulerAngles.z = -angle
+                wings[1].simdEulerAngles.z = angle
+                body.simdEulerAngles.z = 0.18*sin(offset*1.4)
             } else {
                 let moving = (age<first || (age>first+pause && age<travel+pause) || (home>0 && home<travel))
                 let sniff = WebSlingAmbience.ease(min(age-first,first+pause-age)*2)
-                head.eulerAngles.x = sniff*(0.9+0.17*sin(offset*6)) + 0.08*sin(offset*1.5)
-                head.eulerAngles.y = 0.44*sin(offset*1.8)
-                body.position.y = 0.012*sin(offset*3) + 0.024*abs(sin(stride*9))
-                tail.eulerAngles.y = 0.35*sin(offset*3.4)
-                tail.eulerAngles.x = 0.25 + 0.15*sin(offset*4.3)
+                head.simdEulerAngles.x = sniff*(0.9+0.17*sin(offset*6)) + 0.08*sin(offset*1.5)
+                head.simdEulerAngles.y = 0.44*sin(offset*1.8)
+                body.simdPosition.y = 0.012*sin(offset*3) + 0.024*abs(sin(stride*9))
+                tail.simdEulerAngles.y = 0.35*sin(offset*3.4)
+                tail.simdEulerAngles.x = 0.25 + 0.15*sin(offset*4.3)
                 let beetle = kind == .prowler
                 // Stance travels backward relative to the body at exactly
                 // ground speed. Lift each foot only during its return arc.
@@ -350,4 +353,3 @@ final class WebSlingAmbience {
         }
     }
 }
-#endif

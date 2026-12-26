@@ -1,6 +1,106 @@
 import SwiftUI
 import MetalKit
 import ImageIO
+import CryptoKit
+import UniformTypeIdentifiers
+
+extension StillKey {
+    // Stable across launches. Never encode a timer, its label or its deadline.
+    var previewID: String? {
+        if let ride {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            guard let data = try? encoder.encode(ride) else { return nil }
+            return "ride-" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        }
+        if let dateIllustration { return "calendar-\(theme.rawValue)-\(dateIllustration.rawValue)" }
+        return "\(theme.rawValue)-\(seed)-\(material.rawValue)-\(Int(fuseSpan))"
+    }
+}
+
+/// Only generated scenes belong here. Personal media already has a local poster.
+/// Disk lookup runs separately from the serialized Metal work, so a cold render
+/// cannot hold up the rest of a warm library.
+actor PreviewCache {
+    static let shared = PreviewCache(directory: URL.cachesDirectory.appending(path: "TimerPreviews"))
+    private let directory: URL
+    private let limit: Int
+    // NSCache supports concurrent access. The first SwiftUI pass can use
+    // already-decoded images synchronously without touching the filesystem.
+    private final class Images: NSCache<NSString, CGImage>, @unchecked Sendable {}
+    private nonisolated let memory = Images()
+
+    init(directory: URL, limit: Int = 96) {
+        self.directory = directory
+        self.limit = limit
+        memory.countLimit = 24
+        memory.totalCostLimit = 24 * 1024 * 1024
+    }
+
+    nonisolated func resident(_ id: String) -> CGImage? {
+        memory.object(forKey: id as NSString)
+    }
+
+    // Start decoding the first screen while SwiftUI constructs the library.
+    // Only read existing files here. Visible cards handle any cache misses.
+    nonisolated static func preload(_ timers: [Countdown]) {
+        let first = Array(timers.prefix(12))
+        Task(priority: .userInitiated) {
+            for timer in first where timer.backgroundMedia == nil {
+                if timer.randomLook == true {
+                    if let id = StillKey(timer, previewTheme: RandomPreview.looks[0]).previewID {
+                        _ = await shared.image(id)
+                    }
+                } else if timer.theme == .webSling {
+                    let look = timer.webSlingLook ?? .init()
+                    _ = await shared.image(look.previewID(seed: timer.activeWebSlingSeed))
+                } else if let id = StillKey(timer).previewID {
+                    _ = await shared.image(id)
+                }
+            }
+        }
+    }
+
+    private func file(_ id: String) -> URL {
+        // Bump the format version when the artwork or camera changes.
+        directory.appending(path: "v1-\(id).jpg")
+    }
+
+    func image(_ id: String) -> CGImage? {
+        if let image = resident(id) { return image }
+        let url = file(id)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              CGImageSourceGetStatus(source) == .statusComplete,
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [
+                kCGImageSourceShouldCacheImmediately: true
+              ] as CFDictionary) else { return nil }
+        memory.setObject(image, forKey: id as NSString, cost: image.bytesPerRow * image.height)
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+        return image
+    }
+
+    func store(_ image: CGImage, as id: String) {
+        memory.setObject(image, forKey: id as NSString, cost: image.bytesPerRow * image.height)
+        let bytes = NSMutableData()
+        guard let writer = CGImageDestinationCreateWithData(bytes, UTType.jpeg.identifier as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(writer, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+        guard CGImageDestinationFinalize(writer) else { return }
+        let manager = FileManager.default
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try bytes.write(to: file(id), options: .atomic)
+            let files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+                .filter { $0.pathExtension == "jpg" }
+            guard files.count > limit else { return }
+            let dated = files.map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+            for (url, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(limit) {
+                try? manager.removeItem(at: url)
+            }
+        } catch {
+            // The OS may purge Caches or decline writes. The memory hit still works.
+        }
+    }
+}
 
 // Keep the per-second library status and private timer names out of the preview cache.
 struct TimerStill: View {
@@ -10,18 +110,15 @@ struct TimerStill: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.32)
-            if let style = key.dateIllustration {
-                CalendarScene(style: style, animate: false, thumbnail: true)
-            } else if let image {
+            if let image = image ?? key.previewID.flatMap(PreviewCache.shared.resident) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
                 Image(systemName: key.theme.icon).font(.largeTitle).foregroundStyle(key.theme.colors.1)
             }
         }
         .accessibilityHidden(true)
-        .task(id: key, priority: .utility) {
+        .task(id: key, priority: .userInitiated) {
             image = nil
-            guard key.dateIllustration == nil else { return }
             let result = await StillStore.shared.image(for: key)
             if !Task.isCancelled { image = result }
         }
@@ -31,23 +128,55 @@ struct TimerStill: View {
 /// Serialize offscreen work. Only small, immutable images survive a render.
 actor StillStore {
     static let shared = StillStore()
-    private var images: [StillKey: CGImage] = [:]
-    private let width: Int, height: Int
+    private let renderer: StillRenderer
+    private let cache: PreviewCache
+    private var pending: [StillKey: Task<CGImage?, Never>] = [:]
 
-    init(width: Int = 640, height: Int = 360) {
+    init(width: Int = 640, height: Int = 360, cache: PreviewCache = .shared) {
+        renderer = StillRenderer(width: width, height: height)
+        self.cache = cache
+    }
+
+    func image(for key: StillKey) async -> CGImage? {
+        // Full-resolution artwork exports always render from source.
+        guard renderer.width == 640, renderer.height == 360 else { return await renderer.render(key) }
+        if let work = pending[key] { return await work.value }
+        let work = Task<CGImage?, Never> {
+            guard let id = key.previewID else { return await makeStill(key) }
+            if let image = await cache.image(id) { return image }
+            guard let image = await makeStill(key) else { return nil }
+            await cache.store(image, as: id)
+            return image
+        }
+        pending[key] = work
+        defer { pending[key] = nil }
+        return await work.value
+    }
+
+    private func makeStill(_ key: StillKey) async -> CGImage? {
+        if let style = key.dateIllustration {
+            return await MainActor.run {
+                let scene = CalendarScene(style: style, animate: false, thumbnail: true)
+                return ImageRenderer(content: scene.frame(width: 640, height: 360)).cgImage
+            }
+        }
+        return await renderer.render(key)
+    }
+}
+
+private actor StillRenderer {
+    let width: Int, height: Int
+
+    init(width: Int, height: Int) {
         self.width = width
         self.height = height
     }
 
-    func image(for key: StillKey) -> CGImage? {
-        if let image = images[key] { return image }
-        guard !Task.isCancelled, let image = autoreleasepool(invoking: { render(key) }) else { return nil }
-        if images.count >= 16, let victim = images.keys.first { images.removeValue(forKey: victim) }
-        images[key] = image
-        return image
+    func render(_ key: StillKey) -> CGImage? {
+        autoreleasepool { renderFrame(key) }
     }
 
-    private func render(_ key: StillKey) -> CGImage? {
+    private func renderFrame(_ key: StillKey) -> CGImage? {
         #if os(macOS)
         let plateName = key.theme.rawValue.hasPrefix("clock") ? "Standby" + key.theme.rawValue.dropFirst(5) : nil
         #else
@@ -72,9 +201,6 @@ actor StillStore {
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].storeAction = .store
         if let style = FuseStyle(theme: key.theme) {
-            #if os(macOS)
-            return nil
-            #else
             let renderer = FuseRenderer()
             renderer.sample(FuseWorld(style: style, progress: 0, animate: false, completeAge: nil,
                                       calm: false, span: key.fuseSpan, seed: key.seed, material: key.material))
@@ -82,7 +208,6 @@ actor StillStore {
             command.commit()
             command.waitUntilCompleted()
             guard command.status == .completed else { return nil }
-            #endif
         } else {
             desc.pixelFormat = .depth32Float
             desc.storageMode = .private
@@ -118,19 +243,11 @@ struct TimerArtwork: View {
 
     var body: some View {
         Color.black.overlay {
-            #if os(macOS)
-            if FuseStyle(theme: timer.theme) != nil {
-                MacBackdrop(timer: timer, sample: timer.sample(at: timer.beganAt), motion: false, reducedMotion: true)
-            } else {
-                TimerStill(key: StillKey(timer))
-            }
-            #else
             if timer.theme == .webSling {
                 WebSlingStill(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init())
             } else {
                 TimerStill(key: StillKey(timer))
             }
-            #endif
         }
         .clipped()
         .allowsHitTesting(false)
@@ -156,7 +273,7 @@ struct RandomPreview: View {
     @Environment(\.scenePhase) private var phase
     @State private var current = 0
 
-    private static let looks: [Theme] = [.clockBalloonValley, .fuseDragon, .clockNebula, .clockCoralGarden]
+    nonisolated static let looks: [Theme] = [.clockBalloonValley, .fuseDragon, .clockNebula, .clockCoralGarden]
 
     private func example(_ theme: Theme) -> Countdown {
         var value = timer
@@ -211,12 +328,29 @@ struct BackgroundGallery: View {
     @Binding var selection: Theme
     @Environment(\.dismiss) private var dismiss
 
+    @State private var filter: LookCategory?
     private var themes: [Theme] {
-        #if os(macOS)
-        Theme.allCases.filter { $0 != .webSling }
-        #else
-        Theme.allCases
-        #endif
+        Theme.allCases.filter { filter == nil || LookCategory.category(for: $0) == filter || (filter == .worlds && $0 == .webSling) }
+    }
+
+    private var categories: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                ForEach(LookCategory.allCases.filter { $0 != .random && $0 != .webSling }) { category in
+                    let selected = category == filter
+                    Button {
+                        filter = selected ? nil : category
+                    } label: {
+                        Label(category.title(for: timer.kind), systemImage: selected ? "xmark.circle.fill" : category.first.icon)
+                            .font(.subheadline.bold()).padding(.horizontal, 12).padding(.vertical, 9)
+                            .background(selected ? Color.mint : Color.secondary.opacity(0.14), in: Capsule())
+                            .foregroundStyle(selected ? Color.black : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }.padding(.horizontal, 16)
+        }.padding(.vertical, 6)
     }
 
     private func example(_ theme: Theme) -> Countdown {
@@ -227,7 +361,9 @@ struct BackgroundGallery: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { reader in
+            VStack(spacing: 0) {
+                categories
+                ScrollViewReader { reader in
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 240), spacing: 12)], spacing: 16) {
                         ForEach(themes) { theme in
@@ -263,6 +399,8 @@ struct BackgroundGallery: View {
                     }.padding(16)
                 }
                 .onAppear { reader.scrollTo(selection, anchor: .center) }
+                .id(filter)
+                }
             }
             .navigationTitle("Background")
             .toolbar {

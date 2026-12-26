@@ -982,10 +982,30 @@ extension RemoteFlowTests {
         activatePrivacy(app)
     }
 
+    func testPrivacyAndCreditsTVPresentation() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        activate(app.buttons["timer-privacy"], in: app)
+        let done = app.buttons["privacy-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["privacy-title"].exists)
+        XCTAssertTrue(app.staticTexts["privacy-contact"].exists)
+        XCTAssertTrue(app.staticTexts["privacy-credits"].exists)
+        XCTAssertTrue(done.hasFocus)
+        capture("Privacy and credits", app: app)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["timer-add"].waitForExistence(timeout: 8))
+        activate(app.buttons["timer-privacy"], in: app)
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        remote.press(.menu)
+        XCTAssertTrue(app.buttons["timer-add"].waitForExistence(timeout: 8))
+    }
+
     private func activatePrivacy(_ app: XCUIApplication) {
         app.launch()
         activate(app.buttons["timer-privacy"], in: app)
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["privacy-done"].waitForExistence(timeout: 6))
         remote.press(.menu)
         XCTAssertTrue(app.buttons["timer-add"].waitForExistence(timeout: 6))
         app.terminate()

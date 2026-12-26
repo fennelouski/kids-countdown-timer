@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: 5.0
-    CURRENT_PROJECT_VERSION: 16
+    CURRENT_PROJECT_VERSION: 17
     COUNTDOWN_APP_ID: com.nathanfennel.KidsCountdown.TimerDev
   configs:
     Release:
@@ -109,12 +109,15 @@ targets:
         basedOnDependencyAnalysis: false
     sources:
       - Mobile
+      - Sources/WebSlingPreviews.xcassets
       - Sources/WebSlingAutoplay.swift
       - Sources/WebSlingAmbience.swift
       - Sources/WebSlingMaterials.swift
       - path: Resources/native-tv
         type: folder
         buildPhase: resources
+      - Sources/TimerSetup.swift
+      - Sources/Finale.swift
       - Sources/TimerStill.swift
       - Sources/Atmosphere.swift
       - Sources/BehindClockBackdrop.swift

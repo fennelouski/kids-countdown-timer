@@ -52,7 +52,24 @@ struct MacBackdrop: View {
         ZStack {
             Atmosphere(theme: timer.theme, ambient: motion, elapsed: sample.elapsed,
                        complete: sample.done, fullBleed: false)
-            if let image = Self.plate(timer.theme == .goodnight ? .clockMoonCastle : timer.theme) {
+            let age = sample.done ? Date.now.timeIntervalSince(timer.dueAt) : nil
+            if timer.theme == .webSling {
+                WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
+                                     animate: motion, finished: sample.done,
+                                     pullBack: timer.animatesLandscape && !reducedMotion,
+                                     buildSeconds: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.pausedAt ?? .now) : nil,
+                                     buildDeadline: timer.kind == .duration ? timer.dueAt : nil,
+                                     runDuration: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.beganAt) : 0)
+                    .id(timer.activeWebSlingSeed)
+            } else if let art = timer.dateIllustration {
+                CalendarScene(style: art, animate: motion, finishAge: age)
+            } else if let style = timer.burningFuse, Self.metalAvailable {
+                FuseWorld(style: style, progress: sample.elapsed,
+                          animate: motion || (age ?? 9) < 7 && !reducedMotion,
+                          completeAge: age, calm: !motion && !sample.done || reducedMotion,
+                          span: timer.dueAt.timeIntervalSince(timer.beganAt), seed: timer.fuseRun,
+                          deadline: timer.dueAt, material: timer.activeFuseMaterial)
+            } else if let image = Self.plate(timer.theme == .goodnight ? .clockMoonCastle : timer.theme) {
                 GeometryReader { space in
                     Image(nsImage: image).resizable().scaledToFill()
                         .frame(width: space.size.width, height: space.size.height).clipped()

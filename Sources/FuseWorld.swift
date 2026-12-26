@@ -1,7 +1,11 @@
 import SwiftUI
 import MetalKit
 import QuartzCore
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 import AVFoundation
 
 // Tie the one-shot to the live player, outside the animation timelines.
@@ -26,7 +30,9 @@ struct FuseImpact: Equatable {
             }
             try Task.checkCancellation()
             guard let data = NSDataAsset(name: "FuseBoom")?.data else { return }
+            #if !os(macOS)
             try AVAudioSession.sharedInstance().setCategory(.ambient)
+            #endif
             let player = try AVAudioPlayer(data: data)
             player.volume = 0.7
             try await schedule(player)
@@ -79,7 +85,10 @@ struct FusePlaybackClock {
 // A braided perimeter fuse burns down to the illustrated finish.
 // The drawable uses the actual countdown state, not a video or a looping fill.
 struct FuseWorld: UIViewRepresentable {
-    static let celebrationDuration: TimeInterval = 7.0
+    #if os(macOS)
+    typealias NSViewType = MTKView
+    #endif
+    nonisolated static let celebrationDuration: TimeInterval = 7.0
     let style: FuseStyle
     let progress: Double
     let animate: Bool
@@ -99,8 +108,10 @@ struct FuseWorld: UIViewRepresentable {
         view.preferredFramesPerSecond = 30
         view.colorPixelFormat = .bgra8Unorm
         view.clearColor = .init(red: 0.045, green: 0.055, blue: 0.09, alpha: 1)
+        #if !os(macOS)
         view.isUserInteractionEnabled = false
         view.contentScaleFactor = min(view.contentScaleFactor, 1)
+        #endif
         return view
     }
 
@@ -204,7 +215,9 @@ final class FuseRenderer: NSObject, MTKViewDelegate {
             stopSound()
             guard let bytes = NSDataAsset(name: name)?.data,
                   let loop = try? AVAudioPlayer(data: bytes) else { return }
+            #if !os(macOS)
             try? AVAudioSession.sharedInstance().setCategory(.ambient)
+            #endif
             loop.numberOfLoops = -1
             loop.volume = 0
             guard loop.play() else { return }
@@ -300,6 +313,11 @@ final class FuseRenderer: NSObject, MTKViewDelegate {
         command.present(target)
         command.commit()
     }
+
+    #if DEBUG && os(tvOS)
+    // Reference pass for pixel comparisons while the illustration itself falls.
+    var omitParticlesForComparison = false
+    #endif
 
     // Use the same render pass for on-screen playback and fixed-time GPU checks.
     func frame(_ pass: MTLRenderPassDescriptor, size: CGSize) -> MTLCommandBuffer? {
@@ -409,6 +427,12 @@ final class FuseRenderer: NSObject, MTKViewDelegate {
                 encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: input.calm ? 1 : 43)
             }
         }
+        #if DEBUG && os(tvOS)
+        if omitParticlesForComparison {
+            encoder.endEncoding()
+            return command
+        }
+        #endif
         if let sparks, age >= 0, age < FuseWorld.celebrationDuration, !input.calm {
             encoder.setRenderPipelineState(sparks)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout.size(ofValue: uniforms), index: 0)
