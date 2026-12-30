@@ -455,9 +455,12 @@ struct Countdown: Codable, Identifiable, Equatable {
     func adjustingRemaining(by seconds: TimeInterval, at now: Date) -> Self {
         let clock = pausedAt ?? now
         guard kind == .duration, dueAt > clock else { return self }
+        // A shortcut can skip to the finale, but subtracting time during it
+        // must never make the clock count back up to ten.
+        let minimum = min(dueAt, clock.addingTimeInterval(10))
         var next = self
         next.dueAt = min(clock.addingTimeInterval(Double(Self.maximumMinutes) * 60),
-                         max(clock.addingTimeInterval(10), dueAt.addingTimeInterval(seconds)))
+                         max(minimum, dueAt.addingTimeInterval(seconds)))
         return next
     }
 
@@ -476,7 +479,8 @@ struct Countdown: Codable, Identifiable, Equatable {
         guard kind == .duration else { return self }
         var next = self
         if let pausedAt {
-            let offset = max(0, now.timeIntervalSince(pausedAt))
+            // Shift both ends even if the device clock moved back while paused.
+            let offset = now.timeIntervalSince(pausedAt)
             next.beganAt = beganAt.addingTimeInterval(offset)
             next.dueAt = dueAt.addingTimeInterval(offset)
             next.pausedAt = nil
@@ -646,17 +650,41 @@ enum EventPreset: String, Codable, CaseIterable, Identifiable {
 final class Library {
     private(set) var timers: [Countdown] = []
     private let defaults: UserDefaults
+    @ObservationIgnored private var unreadable: [(index: Int, record: Any)] = []
     static let key = "countdown-library-v1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.key), let decoded = try? JSONDecoder().decode([Countdown].self, from: data) {
+        guard let data = defaults.data(forKey: Self.key) else { return }
+        let decoder = JSONDecoder()
+        if let decoded = try? decoder.decode([Countdown].self, from: data) {
             timers = decoded
+            return
+        }
+        // A scene from a newer build should neither hide the rest of the
+        // library nor disappear when the user saves another timer.
+        guard let records = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return }
+        for (index, record) in records.enumerated() {
+            if let entry = try? JSONSerialization.data(withJSONObject: record, options: .fragmentsAllowed),
+               let timer = try? decoder.decode(Countdown.self, from: entry) {
+                timers.append(timer)
+            } else {
+                unreadable.append((index, record))
+            }
         }
     }
 
     private func persist() {
-        if let encoded = try? JSONEncoder().encode(timers) { defaults.set(encoded, forKey: Self.key) }
+        guard var encoded = try? JSONEncoder().encode(timers) else { return }
+        if !unreadable.isEmpty {
+            guard var records = try? JSONSerialization.jsonObject(with: encoded) as? [Any] else { return }
+            for (index, record) in unreadable {
+                records.insert(record, at: min(index, records.count))
+            }
+            guard let merged = try? JSONSerialization.data(withJSONObject: records) else { return }
+            encoded = merged
+        }
+        defaults.set(encoded, forKey: Self.key)
     }
 
     func save(_ timer: Countdown) {
@@ -711,15 +739,19 @@ final class Library {
         defaults.set(now, forKey: "last-active")
     }
 
+    var lastPlayedID: UUID? {
+        defaults.string(forKey: "last-played").flatMap(UUID.init(uuidString:))
+    }
+
     func lastActiveAge(at now: Date) -> TimeInterval? {
         (defaults.object(forKey: "last-active") as? Date).map { now.timeIntervalSince($0) }
     }
 
     func canResume(_ item: Countdown, at now: Date) -> Bool {
         guard item.kind == .duration, item.ready != true, !item.sample(at: now).done,
-              defaults.string(forKey: "last-played") == item.id.uuidString,
-              let last = defaults.object(forKey: "last-active") as? Date else { return false }
-        return (0...1200).contains(now.timeIntervalSince(last))
+              lastPlayedID == item.id, let age = lastActiveAge(at: now) else { return false }
+        // A clock correction cannot change a paused timer's frozen remainder.
+        return age <= 1200 && (age >= 0 || item.isPaused)
     }
 
     func open(_ item: Countdown, at now: Date) -> Countdown {
@@ -740,13 +772,18 @@ enum StarterTimers {
             calendar.date(from: DateComponents(year: year + (nextYear ? 1 : 0), month: month, day: day))!
         }
         var items: [Countdown] = []
-        func quick(_ key: String, _ title: String, _ minutes: Int, _ theme: Theme) {
-            var item = Countdown.duration(title: title, minutes: minutes, theme: theme, now: now)
+        func quick(_ key: String, _ title: String, _ minutes: Int, _ theme: Theme, extraSeconds: Int = 0) {
+            var item = Countdown(title: title, theme: theme, kind: .duration, minutes: minutes,
+                                 extraSeconds: extraSeconds, beganAt: now,
+                                 dueAt: now.addingTimeInterval(Double(minutes * 60 + extraSeconds)))
             item.starterKey = key
             item.ready = true
             if key == "random" { item.randomLook = true }
             items.append(item)
         }
+        #if os(iOS)
+        quick("balloon", "Balloon Valley", 0, .clockBalloonValley, extraSeconds: 30)
+        #endif
         quick("cleanup", "Cleanup", 5, .blocks)
         quick("ride", "Coaster Ride", 15, .coaster)
         quick("bedtime", "Get Ready for Bed", 20, .goodnight)

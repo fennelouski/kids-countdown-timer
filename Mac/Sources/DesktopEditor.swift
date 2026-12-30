@@ -9,6 +9,7 @@ struct DesktopEditor: View {
     @State private var title: String
     @State private var kind: Kind
     @State private var minutes: String
+    @State private var halfMinute: Bool
     @State private var date: Date
     @State private var theme: Theme
     @State private var ride: RideAppearance
@@ -30,39 +31,44 @@ struct DesktopEditor: View {
     @State private var previewStart = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(timer: Countdown?, photos: DesktopPhotos, finish: @escaping (Countdown, PhotoSlides) -> Void) {
+    init(timer: Countdown?, quick: DesktopSession.QuickTimer, photos: DesktopPhotos,
+         finish: @escaping (Countdown, PhotoSlides) -> Void) {
         original = timer
         self.photos = photos
         self.finish = finish
         _draft = State(initialValue: photos.sequence(for: timer?.id))
         _title = State(initialValue: timer?.automaticTitle == true ? "" : timer?.displayTitle ?? "")
         _kind = State(initialValue: timer?.kind ?? .duration)
-        _minutes = State(initialValue: Local.digits(timer?.minutes ?? 5))
+        _minutes = State(initialValue: Local.digits(timer?.minutes ?? quick.seconds / 60))
+        _halfMinute = State(initialValue: timer.map { $0.extraSeconds == 30 } ?? (quick.seconds % 60 == 30))
         _date = State(initialValue: timer?.kind == .date ? timer?.dueAt ?? .now : .now.addingTimeInterval(86_400))
         _webLook = State(initialValue: timer?.webSlingLook ?? .init(world: .meadow, activity: .cabin))
         _hwvhTrack = State(initialValue: timer?.hwvhTrack)
         _ride = State(initialValue: timer?.rideLook ?? RideAppearance(seed: .random(in: .min ... .max), inversions: .couple))
         _material = State(initialValue: timer?.fuseMaterial)
         _random = State(initialValue: timer?.randomLook == true)
-        _theme = State(initialValue: timer?.theme ?? .dusk)
+        _theme = State(initialValue: timer?.theme ?? quick.theme)
         _size = State(initialValue: timer?.textSize ?? .standard)
         _showsProgress = State(initialValue: timer?.showProgressBarOverride ?? true)
         _motion = State(initialValue: timer?.animatesLandscape ?? true)
     }
 
-    private var value: Int? {
-        guard let result = DesktopNumber.parse(minutes),
-              (1...Countdown.maximumMinutes).contains(result) else { return nil }
-        return result
+    private var duration: Int? {
+        guard let amount = DesktopNumber.parse(minutes) else { return nil }
+        let seconds = amount * 60 + (halfMinute ? 30 : 0)
+        return (30...(Countdown.maximumMinutes * 60)).contains(seconds) ? seconds : nil
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text(original == nil ? tr("Create a countdown") : tr("Edit countdown"))
-                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+            Text(original == nil ? tr("New timer") : tr("Edit timer"))
+                .font(.system(.title, design: .rounded, weight: .heavy))
             Form {
                 TimerDescriptionField(title: $title, kind: $kind, target: $date, theme: $theme,
-                                      size: $size, random: $random) { minutes = Local.digits($0) }
+                                      size: $size, random: $random) {
+                    minutes = Local.digits($0)
+                    halfMinute = false
+                }
                 TextField("Timer name", text: $title)
                     .accessibilityIdentifier("desktop-timer-name")
                 Picker("Timer", selection: $kind) {
@@ -70,11 +76,21 @@ struct DesktopEditor: View {
                     Text("Date").tag(Kind.date)
                 }.pickerStyle(.segmented)
                 if kind == .duration {
-                    TextField("Minutes", text: $minutes)
-                        .accessibilityIdentifier("desktop-duration")
-                    Text(verbatim: "\(Local.digits(1))–\(Countdown.maximumMinutes.formatted())").font(.caption).foregroundStyle(.secondary)
+                    LabeledContent("Minutes") {
+                        TextField("Minutes", text: $minutes)
+                            .labelsHidden()
+                            .frame(width: 90)
+                            .accessibilityIdentifier("desktop-duration")
+                        Toggle("+ " + Local.duration(30), isOn: $halfMinute)
+                            .toggleStyle(.button)
+                            .accessibilityIdentifier("desktop-half-minute")
+                    }
+                    if duration == nil {
+                        Text(verbatim: Local.duration(30) + " – " + Local.minutes(Countdown.maximumMinutes))
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 } else {
-                    DatePicker("Date", selection: $date, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("Date", selection: $date, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
                 }
                 if draft.photos.isEmpty {
                     LabeledContent("Background") {
@@ -89,7 +105,6 @@ struct DesktopEditor: View {
                     ZStack {
                         DesktopArtwork(timer: sample, slides: draft, photos: photos)
                         DesktopReadout(timer: sample, sample: sample.sample(at: sample.beganAt))
-                            .opacity(sample.readoutOpacity(at: sample.beganAt))
                     }
                 }
                 Picker("Countdown size", selection: $size) {
@@ -111,7 +126,7 @@ struct DesktopEditor: View {
                     .buttonStyle(DesktopAction(primary: true))
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("desktop-save-timer")
-                    .disabled(pending != nil || (kind == .duration ? value == nil : date <= .now))
+                    .disabled(pending != nil || (kind == .duration ? duration == nil : date <= .now))
             }
         }
         .padding(26)
@@ -129,10 +144,10 @@ struct DesktopEditor: View {
 
     private var previewTimer: Countdown {
         let now = Date.now
-        let duration = value ?? 5
+        let seconds = duration ?? 300
         var timer = Countdown(id: original?.id ?? draftID, title: title, theme: theme, kind: kind,
-                              minutes: duration, beganAt: now,
-                              dueAt: kind == .date ? date : now.addingTimeInterval(Double(duration * 60)),
+                              minutes: seconds / 60, extraSeconds: seconds % 60, beganAt: now,
+                              dueAt: kind == .date ? date : now.addingTimeInterval(Double(seconds)),
                               ride: original?.ride)
         applyScene(to: &timer)
         timer.textSizeOverride = size
@@ -152,10 +167,7 @@ struct DesktopEditor: View {
                     .foregroundStyle(.secondary)
             }
             if let importError { Text(importError).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
-            if draft.photos.isEmpty {
-                Text("Add photos to export a slideshow.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            } else {
+            if !draft.photos.isEmpty {
                 HStack(spacing: 12) {
                     TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !preview)) { timeline in
                         DesktopSlides(sequence: draft, photos: photos,
@@ -253,18 +265,22 @@ struct DesktopEditor: View {
         var timer: Countdown
         switch kind {
         case .duration:
-            guard let value else { return }
-            if let original, original.kind == .duration, original.minutes == value {
+            guard let duration else { return }
+            if let original, original.kind == .duration, original.durationSeconds == duration {
                 timer = original
             } else {
                 timer = Countdown(id: original?.id ?? draftID, title: name, theme: theme,
-                                  kind: kind, minutes: value, beganAt: now,
-                                  dueAt: now.addingTimeInterval(Double(value) * 60))
+                                  kind: kind, minutes: duration / 60, extraSeconds: duration % 60, beganAt: now,
+                                  dueAt: now.addingTimeInterval(Double(duration)))
             }
         case .date:
             guard date > now else { return }
-            timer = Countdown(id: original?.id ?? draftID, title: name, theme: theme, kind: kind,
-                              minutes: 1, beganAt: now, dueAt: date, targetTimeZone: TimeZone.current.identifier)
+            if let original, original.kind == .date, original.dueAt == date {
+                timer = original
+            } else {
+                timer = Countdown(id: original?.id ?? draftID, title: name, theme: theme, kind: kind,
+                                  minutes: 1, beganAt: now, dueAt: date, targetTimeZone: TimeZone.current.identifier)
+            }
         }
         timer.title = name
         timer.theme = theme

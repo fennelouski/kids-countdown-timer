@@ -82,13 +82,6 @@ struct EditorScreen: View {
     private var random: Bool { kind == .duration && randomLook }
     private var category: LookCategory { random ? .random : .category(for: theme) }
     private var lookName: String { random ? tr("Random") : theme == .coaster ? ride.layout.title : theme.title }
-    private var lookDetail: String {
-        if random { return tr("A different background on each new run.") }
-        if theme == .coaster { return "\(ride.backdrop.title) · \(ride.paint.title)" }
-        if theme == .hwvh { return hwvhTrack?.title ?? tr("Random") }
-        if theme.behindClockPlate != nil { return tr("Scenery") }
-        return chosenTheme == nil ? tr("Choose a theme for your countdown.") : theme.title
-    }
     private var generatedName: String {
         if kind == .duration { return "\(Local.duration(durationSeconds)) · \(lookName)" }
         let name = event == .custom ? "" : "\(tr(event.rawValue)) · "
@@ -125,9 +118,11 @@ struct EditorScreen: View {
             HStack(alignment: .top, spacing: 56) {
                 VStack(alignment: .leading, spacing: 14) {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
-                            Text(editing == nil ? tr("Create a countdown") : tr("Edit countdown"))
-                                .font(.system(size: 55, weight: .black, design: .rounded))
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(editing == nil ? tr("New timer") : tr("Edit countdown"))
+                                .font(.system(size: 52, weight: .black, design: .rounded))
+                                .lineLimit(2).minimumScaleFactor(0.7)
+                                .accessibilityAddTraits(.isHeader)
                             if editing == nil { quickEntry }
                             HStack {
                                 ForEach(Kind.allCases) { option in
@@ -166,7 +161,7 @@ struct EditorScreen: View {
                                 .overlay {
                                     HStack(spacing: 15) {
                                         Image(systemName: "pencil").foregroundStyle(.mint)
-                                        Text(cleanTitle)
+                                        Text(customName.isEmpty ? tr("Timer name") : customName)
                                             .foregroundStyle(customName.isEmpty ? .white.opacity(0.73) : .white)
                                             .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.middle)
                                         Spacer(minLength: 0)
@@ -180,30 +175,27 @@ struct EditorScreen: View {
                                 .focusEffectDisabled()
                                 .accessibilityIdentifier("timer-name").focused($nameFocused)
                                 .accessibilityLabel(tr("Timer name"))
-                            Text(tr("Clear the name to use the automatic title."))
-                                .font(.system(size: 20)).foregroundStyle(.secondary)
+                                .accessibilityHint(tr("Clear the name to use the automatic title."))
                         }.padding(10)
                     }
                     HStack(spacing: 20) {
                         Button(tr("Back"), action: dismiss).buttonStyle(SoftButtonStyle())
                             .accessibilityIdentifier("timer-editor-back")
                         Button(action: finish) {
-                            Text(editing == nil ? tr("Save and start") : tr("Save changes"))
+                            Label(editing == nil ? tr("Save and start") : tr("Save changes"),
+                                  systemImage: editing == nil ? "playpause.fill" : "checkmark")
+                                .font(.system(size: 29, weight: .heavy, design: .rounded))
+                                .lineLimit(1).minimumScaleFactor(0.65)
                                 .frame(maxWidth: .infinity)
-                        }.buttonStyle(SoftButtonStyle(active: true))
+                        }.buttonStyle(EditorSaveStyle())
                             .accessibilityIdentifier("timer-save").disabled(!valid).focused($saveFocused)
                     }.padding(.horizontal, 10).focusSection()
                 }
                 VStack(alignment: .leading, spacing: 17) {
-                    Text(cleanTitle)
-                        .font(.system(size: 31, weight: .heavy, design: .rounded))
-                        .lineLimit(3).minimumScaleFactor(0.7)
-                        .accessibilityIdentifier("timer-title-preview")
-                    Text(tr("Background").localizedUppercase).font(.system(size: 18, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.mint)
                     ZStack {
                         if showingSize || showingCategories || showingMaterials || showingLooks { Color.clear }
                         else if random {
-                            Image(systemName: "shuffle").font(.system(size: 72, weight: .bold)).foregroundStyle(.mint)
+                            RandomPreview(timer: previewTimer)
                         } else if theme == .webSling {
                             WebSlingStill(seed: webSlingSeed, look: webSlingLook)
                         } else if theme == .hwvh {
@@ -224,18 +216,24 @@ struct EditorScreen: View {
                                       material: fuseMaterial ?? .shuffled(seed: seed))
                                 .accessibilityHidden(true)
                         } else {
-                            Atmosphere(theme: theme, ambient: false, elapsed: 0.23, complete: false, fullBleed: false)
-                            Image(systemName: theme.icon).font(.system(size: 61, weight: .semibold))
-                                .foregroundStyle(theme.colors.1)
-                                .shadow(radius: 12)
+                            TimerArtwork(timer: previewTimer)
                         }
                     }
-                    .frame(height: 192).clipShape(.rect(cornerRadius: 26))
-                    Text(lookName).font(.system(size: 35, weight: .heavy, design: .rounded))
-                        .lineLimit(2).minimumScaleFactor(0.65)
-                    Text(lookDetail)
-                        .font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.78))
-                        .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 512, height: 288)
+                    .clipShape(.rect(cornerRadius: 26))
+                    .accessibilityHidden(true)
+                    Text(cleanTitle)
+                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .lineLimit(3).minimumScaleFactor(0.7)
+                        .accessibilityIdentifier("timer-title-preview")
+                    if random {
+                        Text(tr("A different background on each new run."))
+                            .font(.system(size: 23, weight: .medium)).foregroundStyle(.secondary)
+                    } else if !customName.isEmpty || category == .landscapes || category == .trails {
+                        Text(lookName)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded))
+                            .lineLimit(2).minimumScaleFactor(0.65).foregroundStyle(.mint)
+                    }
                     if category == .landscapes || category.first.isAutoplay {
                         Toggle(tr("Animate landscape"), isOn: $landscapeMotion)
                             .font(.system(size: 23, weight: .semibold))
@@ -249,8 +247,7 @@ struct EditorScreen: View {
                         Toggle(tr("Fuse sound"), isOn: $fuseSound)
                             .font(.system(size: 23, weight: .semibold))
                             .accessibilityIdentifier("timer-fuse-sound")
-                        Text(tr("Each new fuse picks a sizzle at random."))
-                            .font(.system(size: 20)).foregroundStyle(.secondary)
+                            .accessibilityHint(tr("Each new fuse picks a sizzle at random."))
                     }
                     if kind == .duration {
                         Toggle(tr("Show progress bar"), isOn: $showProgressBar)
@@ -258,23 +255,21 @@ struct EditorScreen: View {
                             .accessibilityIdentifier("timer-show-progress")
                     }
                 }
-                .frame(width: 414, alignment: .leading)
+                .frame(width: 512, alignment: .leading)
                 .padding(29)
                 .background(Color.black.opacity(0.57), in: RoundedRectangle(cornerRadius: 35))
                 .overlay { RoundedRectangle(cornerRadius: 35).strokeBorder(.white.opacity(0.16)) }
             }
             .padding(.horizontal, 65).padding(.vertical, 46)
-            .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89))
-            .disabled(pendingSuggestion != nil)
-            if pendingSuggestion != nil {
-                Color.black.opacity(0.78).ignoresSafeArea()
-                VStack(spacing: 32) {
-                    ProgressView().controlSize(.large)
-                    Text(tr("Create a countdown")).font(.title.bold())
-                    Button(tr("Cancel")) { finishSuggestion(nil, cancelled: true) }
-                        .buttonStyle(SoftButtonStyle())
-                }.accessibilityIdentifier("timer-suggestion-loading")
-            }
+            .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89).ignoresSafeArea())
+        }
+        // Keep the local preview and Save available while looking up a scene.
+        // A manual edit always wins, including a visit to the theme picker.
+        .onChange(of: title) { pendingSuggestion = nil }
+        .onChange(of: durationSeconds) { pendingSuggestion = nil }
+        .onChange(of: kind) { pendingSuggestion = nil }
+        .onChange(of: showingCategories || showingLooks || showingSize || showingRideChoices || showingMaterials) {
+            pendingSuggestion = nil
         }
         .task(id: pendingSuggestion) {
             guard let query = pendingSuggestion else { return }
@@ -326,14 +321,19 @@ struct EditorScreen: View {
             }
         }
         .onExitCommand {
-            if pendingSuggestion != nil { finishSuggestion(nil, cancelled: true) }
-            else if menu == nil { dismiss() }
+            if menu == nil { dismiss() }
+        }
+        .onPlayPauseCommand {
+            guard editing == nil, menu == nil, !showingLooks, !showingCategories, !showingMaterials,
+                  !showingRideChoices, !showingSize else { return }
+            finish()
         }
         .toggleStyle(TimerToggleStyle())
         .timerMenu($menu)
     }
 
     private func previewDescription(_ phrase: String) {
+        if !phrase.isEmpty { pendingSuggestion = nil }
         if let prior = beforeDescription {
             kind = prior.kind
             title = prior.title
@@ -377,23 +377,18 @@ struct EditorScreen: View {
         }
         let words = Set(request.name.lowercased().split { !$0.isLetter }.map(String.init))
         if let size = TimerSuggestion.requestedSize(words) { textSize = size }
-        guard let query = TimerSuggestion(request, currentSize: textSize), !latency.shouldSkip(at: .now) else {
-            saveFocused = true
-            return
-        }
+        saveFocused = true
+        guard let query = TimerSuggestion(request, currentSize: textSize), !latency.shouldSkip(at: .now) else { return }
         suggestionStart = .now
         pendingSuggestion = query
     }
 
-    private func finishSuggestion(_ result: Theme?, cancelled: Bool = false) {
+    private func finishSuggestion(_ result: Theme?) {
         guard pendingSuggestion != nil else { return }
         let elapsed = suggestionStart.duration(to: .now)
-        if !cancelled {
-            latency.record(seconds: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18, at: .now)
-            if let result, elapsed < .milliseconds(9500) { chosenTheme = result }
-        }
+        latency.record(seconds: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18, at: .now)
+        if let result, elapsed < .milliseconds(9500) { chosenTheme = result }
         pendingSuggestion = nil
-        saveFocused = true
     }
 
     private var quickEntry: some View {
@@ -405,9 +400,15 @@ struct EditorScreen: View {
                 .overlay {
                     HStack(spacing: 14) {
                         Image(systemName: "mic.fill").foregroundStyle(.mint)
-                        Text(requestText.isEmpty ? Local.minutes(18, full: true) + " · " + tr("Bedtime") : requestText)
+                        Text(requestText.isEmpty ? tr("Describe a timer") : requestText)
                             .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.middle)
                         Spacer(minLength: 0)
+                        if pendingSuggestion != nil {
+                            ProgressView().controlSize(.small)
+                        } else if requestText.isEmpty && requestFocused {
+                            Text(Local.minutes(18, full: true) + " · " + tr("Bedtime"))
+                                .lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.secondary)
+                        }
                     }
                     .font(.system(size: 25, weight: .semibold))
                     .padding(.horizontal, 23).frame(height: 64)
@@ -431,9 +432,6 @@ struct EditorScreen: View {
                         .font(.system(size: 21)).foregroundStyle(.yellow)
                     Button(tr("Clear")) { requestText = "" }.buttonStyle(SoftButtonStyle())
                 }
-            } else {
-                Text(tr("Open the keyboard to dictate with the remote or type a description."))
-                    .font(.system(size: 20)).foregroundStyle(.secondary)
             }
         }
     }
@@ -783,6 +781,21 @@ private struct RideOptionsScreen: View {
     }
 }
 
+private struct EditorSaveStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.isFocused) private var focused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Color(red: 0.018, green: 0.09, blue: 0.14))
+            .frame(minHeight: 70)
+            .background(focused ? Color.white : .mint, in: Capsule())
+            .overlay { Capsule().strokeBorder(focused ? Color.mint : .clear, lineWidth: 5) }
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
+            .focusEffectDisabled()
+    }
+}
+
 struct SoftButtonStyle: ButtonStyle {
     var active = false
     @Environment(\.isEnabled) private var enabled
@@ -951,6 +964,16 @@ struct FullTimer: View {
             TimelineView(.periodic(from: .now, by: reduceMotion || timer.isPaused ? 0.2 : interval)) { clock in
                 face(at: clock.date, deadline: deadline, eventName: eventName)
             }
+            if timer.isPaused && !controlsVisible && !finishing {
+                Label(tr("Paused"), systemImage: "pause.fill")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 22).padding(.vertical, 13)
+                    .background(.black.opacity(0.72), in: Capsule())
+                    .accessibilityIdentifier("timer-paused-status")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 60).padding(.top, 38)
+                    .allowsHitTesting(false)
+            }
             // Keep Select on the picture until the viewer navigates into the menu.
             if !finishing {
                 Color.clear
@@ -1060,8 +1083,8 @@ struct FullTimer: View {
             adjust(direction == .left ? 60 : -60)
             return
         }
-        guard controlsVisible else { return }
         guard direction == .up || direction == .down else { return }
+        controlsVisible = true
         var stops: [PlayerFocus] = [.edit, .library]
         if timer.kind == .duration { stops.insert(.restart, at: 0) }
         if timer.kind == .duration && !isComplete { stops.insert(.pause, at: 0) }

@@ -578,6 +578,39 @@ final class RemoteFlowTests: XCTestCase {
 }
 
 extension RemoteFlowTests {
+    func testFirstLaunchPlayPauseAndPresetShortcut() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        let cleanup = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Cleanup'")).firstMatch
+        XCTAssertTrue(cleanup.waitForExistence(timeout: 8))
+        XCTAssertTrue(cleanup.hasFocus)
+        remote.press(.select)
+        let digits = app.staticTexts["timer-countdown-value"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 8))
+        remote.press(.down)
+        let pause = app.buttons["timer-pause-resume"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 4))
+        XCTAssertTrue(pause.hasFocus)
+        remote.press(.select)
+        let remaining = digits.label
+        remote.press(.menu)
+        XCTAssertTrue(app.descendants(matching: .any)["timer-paused-status"].firstMatch.waitForExistence(timeout: 4))
+        remote.press(.menu)
+        XCTAssertTrue(cleanup.waitForExistence(timeout: 5))
+        XCTAssertTrue(cleanup.hasFocus)
+        XCTAssertTrue(cleanup.label.contains("Paused"))
+        XCTAssertTrue(cleanup.label.contains(remaining))
+        capture("Resume from library", app: app)
+
+        activate(app.buttons["timer-add"], in: app)
+        activate(app.buttons["minutes-5"], in: app)
+        capture("Quick start editor", app: app)
+        remote.press(.playPause)
+        XCTAssertTrue(digits.waitForExistence(timeout: 8))
+        XCTAssertTrue(["5:00", "4:59", "4:58"].contains(digits.label), digits.label)
+    }
+
     func testStarterRemoteControlsAndBack() {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString

@@ -222,68 +222,106 @@ struct LibraryScreen: View {
 
     private var libraryGrid: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 21) {
-                HStack(spacing: 19) {
-                    Image(systemName: "hourglass").font(.system(size: 37, weight: .bold)).foregroundStyle(.mint)
-                    Text(tr("Kids Countdown Timer"))
+            VStack(alignment: .leading, spacing: 32) {
+                HStack(spacing: 20) {
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 37, weight: .bold))
+                        .foregroundStyle(.mint)
+                        .accessibilityHidden(true)
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? tr("Kids Countdown Timer"))
                         .font(.system(size: 60, weight: .black, design: .rounded))
                         .lineLimit(2).minimumScaleFactor(0.65)
                         .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 35)
+                    if !library.timers.isEmpty {
+                        Text(tr("Select a timer to start. Hold Select to edit, reorder or delete."))
+                            .font(.system(size: 25, weight: .medium, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(2).minimumScaleFactor(0.76)
+                            .frame(maxWidth: 840, alignment: .trailing)
+                    }
                 }
-                Text(tr("Select a timer to start. Hold Select to edit, reorder or delete."))
-                    .font(.system(size: 29, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.74))
-                    .padding(.bottom, 12)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 3), alignment: .leading, spacing: 22) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 32), count: 3), spacing: 30) {
                     Button { editing = nil; fromPlayer = false; showingEditor = true } label: {
-                        LibraryCard(title: tr("New timer"), detail: tr("Say or type a timer, or choose a date"), timer: nil)
+                        LibraryCard(title: tr("New timer"), detail: "", timer: nil)
                     }.buttonStyle(CardStyle()).focused($focus, equals: plus)
                         .accessibilityIdentifier("timer-add")
+                        .accessibilityHint(tr("Say or type a timer, or choose a date"))
                     ForEach(library.timers) { item in
-                        Button { if actions == nil { open(item) } } label: {
-                            TimelineView(.periodic(from: .now, by: 1)) { tick in
-                                LibraryCard(title: item.displayTitle, detail: item.kind == .date
-                                            ? item.targetLabel(compact: true) : Local.duration(item.durationSeconds),
-                                            timer: item, status: status(item, at: tick.date))
-                            }
-                        }.buttonStyle(CardStyle()).focused($focus, equals: item.id)
-                            .accessibilityIdentifier("timer-\(item.id)")
+                        libraryButton(item)
                     }
                 }.focusSection()
-                Button(tr("Feedback")) { feedback = true }
-                    .buttonStyle(SoftButtonStyle())
-                    .fullScreenCover(isPresented: $feedback) { FamilyFeedback() }
-                Button(tr("Privacy & credits")) { showingPrivacy = true }
-                    .buttonStyle(SoftButtonStyle())
-                    .accessibilityIdentifier("timer-privacy")
-                    .fullScreenCover(isPresented: $showingPrivacy) {
-                        PrivacyCreditsScreen { showingPrivacy = false }
-                    }
+                HStack(spacing: 20) {
+                    Button(tr("Feedback"), systemImage: "bubble.left") { feedback = true }
+                        .fullScreenCover(isPresented: $feedback) { FamilyFeedback() }
+                    Button(tr("Privacy & credits"), systemImage: "lock.shield") { showingPrivacy = true }
+                        .accessibilityIdentifier("timer-privacy")
+                        .fullScreenCover(isPresented: $showingPrivacy) {
+                            PrivacyCreditsScreen { showingPrivacy = false }
+                        }
+                }
+                .buttonStyle(SoftButtonStyle())
+                .focusSection()
             }.padding(.horizontal, 74).padding(.vertical, 30)
         }
+    }
+
+    private func libraryButton(_ item: Countdown) -> some View {
+        Button { if actions == nil { open(item) } } label: {
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                let canResume = library.canResume(item, at: tick.date)
+                let sample = item.sample(at: tick.date)
+                let title = item.automaticTitle == true ? automaticCardTitle(item) : item.displayTitle
+                let status = item.kind == .date ? (sample.done ? tr("Finished") : tr("Upcoming"))
+                    : canResume ? (item.isPaused ? tr("Paused") : tr("Running")) : nil
+                let detail = item.kind == .date ? item.targetLabel(compact: true) + (item.automaticTitle == true ? " · " + item.targetClock() : "")
+                    : canResume ? sample.clock : Local.duration(item.durationSeconds)
+                LibraryCard(title: title, detail: detail, timer: item, status: status,
+                            remaining: canResume ? 1 - sample.elapsed : nil)
+            }
+        }
+        .buttonStyle(CardStyle())
+        .focused($focus, equals: item.id)
+        .accessibilityIdentifier("timer-\(item.id)")
+        .accessibilityAction(named: tr("Edit")) { edit(item) }
+        .accessibilityAction(named: tr("Reorder")) { moving = item }
+        .accessibilityAction(named: tr("Delete")) { confirmDeletion(item) }
+    }
+
+    // The date or duration already has its own line on the card.
+    private func automaticCardTitle(_ item: Countdown) -> String {
+        if item.kind == .date, let event = item.eventPreset, event != .custom { return tr(event.rawValue) }
+        if item.randomLook == true { return tr("Random") }
+        return item.theme == .coaster ? item.rideLook.layout.title : item.theme.title
     }
 
     private func showActions(_ item: Countdown) {
         actions = TimerMenu(title: item.displayTitle, choices: [tr("Edit"), tr("Reorder"), tr("Delete"), tr("Cancel")], destructive: 2) { index in
             switch index {
-            case 0:
-                editing = item
-                fromPlayer = false
-                showingEditor = true
+            case 0: edit(item)
             case 1: moving = item
-            case 2:
-                actions = TimerMenu(title: tr("Delete") + " · " + item.displayTitle, choices: [tr("Keep timer"), tr("Delete timer")], destructive: 1) { choice in
-                    if choice == 1 { Usage.shared.count(.delete); library.remove(item.id); focus = plus }
-                }
+            case 2: confirmDeletion(item)
             default: focus = item.id
             }
         }
     }
 
-    private func status(_ item: Countdown, at date: Date) -> String {
-        if item.kind == .date { return item.sample(at: date).done ? tr("Finished") : tr("Upcoming") }
-        guard library.canResume(item, at: date) else { return tr("Ready") }
-        return item.isPaused ? tr("Paused") : tr("Running")
+    private func edit(_ item: Countdown) {
+        editing = item
+        fromPlayer = false
+        showingEditor = true
+    }
+
+    private func confirmDeletion(_ item: Countdown) {
+        actions = TimerMenu(title: tr("Delete") + " · " + item.displayTitle,
+                            choices: [tr("Keep timer"), tr("Delete timer")], destructive: 1) { choice in
+            if choice == 1 {
+                Usage.shared.count(.delete)
+                library.remove(item.id)
+                focus = plus
+            } else { focus = item.id }
+        }
     }
 
     private func refresh() {
@@ -427,7 +465,7 @@ private struct MoveTimerScreen: View {
                     ForEach(Array(timers.enumerated()), id: \.element.id) { index, item in
                         Button { finish(index) } label: {
                             LibraryCard(title: item.displayTitle, detail: tr("Position") + " " + (index + 1).formatted(), timer: item,
-                                        status: item.id == timer.id ? tr("Moving") : nil)
+                                        status: item.id == timer.id ? tr("Moving") : nil, moving: true)
                         }.buttonStyle(CardStyle())
                             .focused($destination, equals: item.id)
                             .accessibilityIdentifier("move-to-\(index)")
@@ -446,7 +484,10 @@ private struct LibraryCard: View {
     let title: String
     let detail: String
     let timer: Countdown?
-    var status: String? = nil
+    var status: String?
+    var remaining: Double?
+    var moving = false
+    @Environment(\.isFocused) private var focused
 
     var body: some View {
         Color.clear
@@ -454,6 +495,12 @@ private struct LibraryCard: View {
             .background {
                 if let timer {
                     LibraryArtwork(timer: timer)
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0.32),
+                        .init(color: .black.opacity(0.22), location: 0.55),
+                        .init(color: .black.opacity(0.75), location: 0.86),
+                        .init(color: .black.opacity(0.90), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
                 } else {
                     LinearGradient(colors: [Color(red: 0.04, green: 0.31, blue: 0.36),
                                             Color(red: 0.05, green: 0.12, blue: 0.23)],
@@ -461,47 +508,68 @@ private struct LibraryCard: View {
                 }
             }
             .overlay {
-                if timer != nil {
-                    LinearGradient(stops: [
-                        .init(color: .clear, location: 0.26),
-                        .init(color: .black.opacity(0.18), location: 0.49),
-                        .init(color: .black.opacity(0.74), location: 0.83),
-                        .init(color: .black.opacity(0.90), location: 1)
-                    ], startPoint: .top, endPoint: .bottom)
+                if timer == nil {
+                    VStack(spacing: 18) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 44, weight: .bold))
+                            .foregroundStyle(.mint).frame(width: 88, height: 88)
+                            .background(.mint.opacity(0.14), in: Circle())
+                            .accessibilityHidden(true)
+                        Text(title).font(.system(size: 36, weight: .heavy, design: .rounded))
+                            .lineLimit(2).minimumScaleFactor(0.7)
+                    }
+                    .padding(24)
                 }
             }
             .overlay(alignment: .topLeading) {
                 if let status {
-                    HStack(spacing: 8) {
-                        if timer?.randomLook == true {
-                            Image(systemName: "shuffle").accessibilityLabel(tr("Random"))
-                        }
-                        Text(status)
-                    }
-                    .font(.system(size: 19, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(.black.opacity(0.65), in: Capsule())
-                    .padding(20)
+                    Text(status)
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.72)
+                        .padding(.horizontal, 15).padding(.vertical, 8)
+                        .foregroundStyle(remaining == nil ? Color.white : .black)
+                        .background(remaining == nil ? Color.black.opacity(0.7) : .mint, in: Capsule())
+                        .padding(20)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if timer != nil && focused && !moving {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 25, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 58, height: 58)
+                        .background(.white, in: Circle())
+                        .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+                        .padding(22)
+                        .accessibilityHidden(true)
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if timer == nil {
-                        Image(systemName: "plus").font(.system(size: 42, weight: .bold))
-                            .foregroundStyle(.mint).frame(width: 84, height: 84)
-                            .background(.mint.opacity(0.14), in: Circle()).accessibilityHidden(true)
-                            .padding(.bottom, 16)
+                if let timer {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(title)
+                            .font(.system(size: 36, weight: .heavy, design: .rounded))
+                            .lineLimit(2).minimumScaleFactor(0.7)
+                        HStack(spacing: 10) {
+                            if !moving {
+                                Image(systemName: timer.randomLook == true ? "shuffle" : timer.kind == .date ? "calendar" : "timer")
+                                    .font(.system(size: 21, weight: .semibold)).accessibilityHidden(true)
+                            }
+                            Text(detail).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                        }
+                        .font(.system(size: 25, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.92))
+                        if let remaining {
+                            ProgressView(value: remaining)
+                                .progressViewStyle(.linear).tint(.mint)
+                                .accessibilityHidden(true)
+                        }
                     }
-                    Text(title).font(.system(size: 36, weight: .heavy, design: .rounded))
-                        .lineLimit(2).minimumScaleFactor(0.7)
-                    Text(detail).font(.system(size: 23, weight: .medium, design: .rounded))
-                        .lineLimit(2).minimumScaleFactor(0.62).foregroundStyle(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.8), radius: 5, y: 2)
+                    .padding(.horizontal, 25).padding(.bottom, 22)
                 }
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.8), radius: 5, y: 2)
-                .padding(.horizontal, 25).padding(.bottom, 22)
             }
+            .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 30))
             .contentShape(RoundedRectangle(cornerRadius: 30))
             .accessibilityElement(children: .combine)

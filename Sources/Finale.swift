@@ -141,7 +141,7 @@ struct LiveReadout<Clock: View>: View {
     var body: some View {
         let remaining = timer.dueAt.timeIntervalSince(timer.pausedAt ?? now)
         if remaining > Double(FinaleDigit.start + 1) {
-            clock(timer.sample(at: now)).opacity(timer.readoutOpacity(at: now))
+            clock(timer.sample(at: now))
         } else if remaining > -1 {
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: timer.isPaused)) { tick in
                 let left = timer.dueAt.timeIntervalSince(timer.pausedAt ?? tick.date)
@@ -168,10 +168,14 @@ struct LiveReadout<Clock: View>: View {
                                 .minimumScaleFactor(0.3).lineLimit(1)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .accessibilityLabel(sample.clock)
+                                .opacity(timer.readoutOpacity(at: tick.date))
+                                #if os(iOS)
+                                .accessibilityIdentifier("mobile-readout")
+                                #endif
                         } else {
                             clock(sample)
                         }
-                    }.opacity(timer.readoutOpacity(at: tick.date))
+                    }
                 }
             }
         } else {

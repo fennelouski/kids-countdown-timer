@@ -102,7 +102,7 @@ struct MacBackdrop: View {
         return cache
     }()
 
-    private static func plate(_ theme: Theme) -> NSImage? {
+    static func plate(_ theme: Theme) -> NSImage? {
         guard theme.rawValue.hasPrefix("clock") else { return nil }
         let name = "Standby" + theme.rawValue.dropFirst(5)
         let key = name as NSString

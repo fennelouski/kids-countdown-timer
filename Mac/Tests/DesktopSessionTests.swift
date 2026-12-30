@@ -4,6 +4,55 @@ import XCTest
 
 final class DesktopSessionTests: XCTestCase {
     @MainActor
+    func testStarterLaunchAndReplayRespectSavedChanges() throws {
+        let name = "KidsCountdownMacModelQA." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let session = DesktopSession(defaults: defaults)
+        XCTAssertNil(session.chosen)
+        let starter = try XCTUnwrap(session.library.timers.first { $0.starterKey == "cleanup" })
+        let now = Date.now
+        session.open(starter, now: now)
+        let first = try XCTUnwrap(session.chosen)
+        XCTAssertEqual(first.beganAt, now)
+        XCTAssertEqual(first.sample(at: now).seconds, 300)
+
+        session.leavePlayback()
+        session.open(first, now: now.addingTimeInterval(20))
+        XCTAssertEqual(session.chosen?.dueAt, first.dueAt)
+        session.leavePlayback()
+        session.open(first, now: first.dueAt)
+        XCTAssertEqual(session.chosen?.sample(at: first.dueAt).seconds, 300)
+        XCTAssertEqual(session.chosen?.id, starter.id)
+        session.delete(first)
+        let reopened = DesktopSession(defaults: defaults)
+        XCTAssertFalse(reopened.library.timers.contains { $0.starterKey == "cleanup" })
+    }
+
+    @MainActor
+    func testQuickStartPreviewMatchesPlaybackAndAdjustmentPreservesRestart() throws {
+        let name = "KidsCountdownMacModelQA." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let now = Date.now
+        let session = DesktopSession(defaults: defaults)
+        session.quick.theme = .clockCoralGarden
+        session.quick.seconds = 30
+        let preview = session.quick.timer(at: now)
+        session.startQuick(now: now)
+        XCTAssertEqual(session.chosen, preview)
+        session.pause(now: now.addingTimeInterval(10))
+        session.adjust(by: 60, now: now.addingTimeInterval(20))
+        XCTAssertEqual(session.chosen?.sample(at: now.addingTimeInterval(50)).seconds, 80)
+        session.restart(now: now.addingTimeInterval(50))
+        XCTAssertEqual(session.chosen?.sample(at: now.addingTimeInterval(50)).seconds, 30)
+        session.leavePlayback()
+        session.startQuick(now: now.addingTimeInterval(60))
+        XCTAssertNotEqual(session.chosen?.id, preview.id)
+        XCTAssertEqual(session.library.timers.first { $0.id == preview.id }?.dueAt, now.addingTimeInterval(80))
+    }
+
+    @MainActor
     func testHWvHCameraRewindsAfterChangingTracks() {
         let series = HWvHSeries(track: nil, seed: 13, duration: 300)
         let scene = HWvHScene()
@@ -71,7 +120,8 @@ final class DesktopSessionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: name) }
         let now = Date.now
         let session = DesktopSession(defaults: defaults)
-        session.add(Countdown.maximumMinutes, now: now)
+        session.quick.seconds = Countdown.maximumMinutes * 60
+        session.startQuick(now: now)
         let initial = try XCTUnwrap(session.chosen)
         XCTAssertEqual(initial.minutes, 999_999)
         let actual = initial.sample(at: now).clock
@@ -99,7 +149,7 @@ final class DesktopSessionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let session = DesktopSession(defaults: defaults)
-        session.add(5)
+        session.startQuick()
         XCTAssertTrue(session.canPause)
         XCTAssertTrue(session.canRestart)
         let original = try XCTUnwrap(session.chosen)

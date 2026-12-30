@@ -142,17 +142,7 @@ struct BackgroundChoices: View {
 
     var body: some View {
         Section {
-            if let media = selection {
-                BackdropPoster(media: media, maxPixels: 1024)
-                    .aspectRatio(16/9, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .overlay(alignment: .bottomTrailing) {
-                        if media.isVideo {
-                            Image(systemName: "video.fill")
-                                .padding(10).background(.ultraThinMaterial, in: Circle()).padding(10)
-                        }
-                    }
-                    .id(media.id)
+            if selection != nil {
                 Button("Remove", systemImage: "minus.circle", role: .destructive) {
                     selection = nil
                     pending = nil

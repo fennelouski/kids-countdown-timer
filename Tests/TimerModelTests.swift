@@ -63,6 +63,26 @@ final class TimerModelTests: XCTestCase {
         XCTAssertEqual(resumed.restarted(at: now.addingTimeInterval(999)).sample(at: now.addingTimeInterval(999)).clock, "13:00")
     }
 
+    func testResumePreservesRemainingTimeAfterClockMovesBackward() throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let library = Library(defaults: defaults)
+        let timer = Countdown.duration(title: "", minutes: 5, theme: .blocks, now: now)
+        let paused = timer.toggledPause(at: now + 32.5)
+        library.save(paused)
+        library.remember(paused.id, at: now + 32.5)
+
+        let resume = now - 3_600
+        let restored = Library(defaults: defaults)
+        let reopened = restored.open(try XCTUnwrap(restored.timers.first), at: resume)
+        XCTAssertEqual(reopened, paused)
+        let playing = reopened.toggledPause(at: resume)
+        XCTAssertEqual(playing.dueAt.timeIntervalSince(resume), 267.5)
+        XCTAssertEqual(playing.sample(at: resume).elapsed, paused.sample(at: resume).elapsed)
+        XCTAssertTrue(playing.sample(at: resume + 267.5).done)
+    }
+
     func testDateTargetPreservesLocalMidnightAndAbsoluteDeadline() throws {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Amsterdam"))
@@ -107,6 +127,30 @@ final class TimerModelTests: XCTestCase {
         XCTAssertEqual(restored.timers.first?.theme, .coaster)
         restored.remove(item.id)
         XCTAssertTrue(Library(defaults: defaults).timers.isEmpty)
+    }
+
+    func testUnknownSceneDoesNotHideOtherTimersOrGetOverwritten() throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let first = Countdown.duration(title: "Shoes", minutes: 5, theme: .launch, now: now)
+        let future = Countdown.duration(title: "Reading", minutes: 10, theme: .dusk, now: now)
+        let last = Countdown.duration(title: "Cleanup", minutes: 3, theme: .blocks, now: now)
+        let data = try JSONEncoder().encode([first, future, last])
+        let raw = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "dusk", with: "futureTheme")
+        defaults.set(Data(raw.utf8), forKey: Library.key)
+
+        let library = Library(defaults: defaults)
+        XCTAssertEqual(library.timers, [first, last])
+        let paused = first.toggledPause(at: now + 13)
+        library.save(paused)
+        library.remember(paused.id, at: now + 13)
+        let reopened = Library(defaults: defaults)
+        XCTAssertEqual(reopened.lastPlayedID, paused.id)
+        XCTAssertEqual(reopened.timers, [paused, last])
+        let saved = try XCTUnwrap(defaults.data(forKey: Library.key))
+        let recovered = String(decoding: saved, as: UTF8.self).replacingOccurrences(of: "futureTheme", with: "dusk")
+        XCTAssertEqual(try JSONDecoder().decode([Countdown].self, from: Data(recovered.utf8)), [paused, future, last])
     }
 }
 
@@ -249,6 +293,17 @@ extension TimerModelTests {
         XCTAssertEqual(timer.finalBeat(at: now + 49).intensity, 0)
         XCTAssertEqual(timer.finalBeat(at: now + 59).intensity, 1)
         XCTAssertEqual(timer.finalBeat(at: now + 60).intensity, 0)
+    }
+
+    func testSubtractingTimeCannotRewindTheFinalCountdown() {
+        let timer = Countdown.duration(title: "", minutes: 1, theme: .coaster, now: now)
+        for remaining in [10.0, 9.75, 1, 0.2, 0] {
+            let clock = timer.dueAt - remaining
+            XCTAssertEqual(timer.adjustingRemaining(by: -60, at: clock), timer)
+            let paused = timer.toggledPause(at: clock)
+            XCTAssertEqual(paused.adjustingRemaining(by: -60, at: clock + 90), paused)
+        }
+        XCTAssertEqual(timer.adjustingRemaining(by: 60, at: now + 59).sample(at: now + 59).seconds, 61)
     }
 }
 

@@ -502,3 +502,55 @@ extension TouchFlowTests {
         XCTAssertTrue(clock.label == "0:30" || clock.label.hasPrefix("0:2"), clock.label)
     }
 }
+
+extension TouchFlowTests {
+    func testFirstRunStartFinishReplay() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let first = app.buttons.matching(identifier: "mobile-preset").firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 12))
+        XCTAssertTrue(first.label.contains("Balloon Valley"), first.label)
+        XCTAssertTrue(first.label.contains("Start"), first.label)
+        XCTAssertTrue(app.buttons["mobile-new-timer"].isHittable)
+        attachScreen(app, "First launch")
+
+        first.tap()
+        let clock = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 10))
+        XCTAssertTrue(clock.label.hasPrefix("0:"), clock.label)
+        app.buttons["mobile-player-options"].tap()
+        app.buttons["mobile-player-pause"].tap()
+        let paused = clock.label
+        app.buttons["mobile-player-add"].tap()
+        XCTAssertTrue(clock.label.hasPrefix("1:"), clock.label)
+        app.buttons["mobile-player-subtract"].tap()
+        XCTAssertEqual(clock.label, paused)
+        attachScreen(app, "Paused")
+        app.buttons["mobile-player-edit"].tap()
+        let start = app.buttons["mobile-start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        attachScreen(app, "Timer editor")
+        start.tap()
+        let resume = app.buttons["mobile-player-pause"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 6))
+        XCTAssertEqual(resume.label, "Resume")
+        XCTAssertEqual(clock.label, paused)
+        resume.tap()
+        app.buttons["mobile-player-subtract"].tap()
+        app.buttons["mobile-player-options"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["mobile-finished"].firstMatch.waitForExistence(timeout: 16))
+        attachScreen(app, "Finished")
+        app.buttons["mobile-player-restart"].tap()
+        XCTAssertTrue(clock.waitForExistence(timeout: 6))
+        XCTAssertTrue(clock.label.hasPrefix("0:2") || clock.label == "0:30", clock.label)
+    }
+
+    private func attachScreen(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}
