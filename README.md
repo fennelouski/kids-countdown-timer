@@ -26,10 +26,12 @@ Kids Countdown gives children a way to see how much time is left. Set 30 seconds
 
 *Gallery images include native playback captures, a WebSling development render and Apple TV Top Shelf artwork. Select any image for a closer look.*
 
+**[HWvH](Shelf/Artwork/shelf-hwvh.jpg)** · Watch two toy cars trade the lead through hairpins, jumps and loops. Pick one of seven tracks or choose **Random** to rotate through all seven.
+
 ## Try it with your family
 
 - **Apple TV** — Put the app in the top row to open recent timers from the Home Screen. Hold Select on a timer to edit, move or delete it. During playback, press Select for controls or Play/Pause to pause. Left adds a minute and Right takes one away.
-- **iPhone and iPad** — Choose a photo or looping video from Photos or Files as your background. Tap for playback controls. Send the countdown to a second screen while keeping the buttons on your device. WebSling plays in landscape on conventional iPhones. On iPhone Duo, partially fold the display to put the scene and clock on separate panels.
+- **iPhone and iPad** — Choose a photo or looping video from Photos or Files as your background. Tap for playback controls. Send the countdown to a second screen while keeping the buttons on your device. WebSling and HWvH play in landscape on conventional iPhones. On iPhone Duo, partially fold the display to put the scene and clock on separate panels.
 - **Mac** — Add your own photos, pick a transition and export a 1080p countdown video. See the [Mac guide](Mac/README.md) for shortcuts and export details.
 - **Web** — [Make a timer in a browser](https://countdown.nathanfennel.com/). Try “18-minute bedtime timer” or choose a duration and scene yourself. The browser has its own set of backgrounds.
 
@@ -56,6 +58,7 @@ For a local web preview, run `python3 -m http.server 8000 --bind 127.0.0.1 --dir
 | How a ride reaches the banner on time | [Course geometry](Sources/CoasterCourse.swift) · [Metal renderer](Sources/CountdownWorld.metal) |
 | How the spark and finale work | [Fuse catalog](Sources/FuseCatalog.swift) · [Fuse shader](Sources/FuseWorld.metal) · [Artwork manifest](docs/fuse-artwork-manifest.json) |
 | How the builder chooses a project | [Autoplay guide](Tools/WebSlingAutoplay/README.md) · [Planner](Tools/WebSlingAutoplay/entry.ts) · [Wildlife and daylight](Sources/WebSlingAmbience.swift) |
+| How the cars race | [HWvH track layouts](Sources/HWvHCourse.swift) · [Race timing and camera](Sources/HWvHRace.swift) · [Player](Sources/HWvHAutoplay.swift) |
 | How the clock survives pauses | [Timer model](Sources/TimerModel.swift) · [Model tests](Tests/TimerModelTests.swift) |
 | How to change a translation | [57 language and regional tables](Localization/README.md) |
 

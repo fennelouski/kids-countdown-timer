@@ -1,7 +1,9 @@
 // Local cinematic driver for the original native WebSling voxel core.
 // Bundled as a separate entry; ordinary WebSling UI, services and saves are not used.
+import { lotAt, variation, type Activity, type Lot } from "./itinerary";
+import { eyeHeight, obstruction, station, travel, type Stance } from "./footing";
 import { design, residences, monuments } from "./architecture";
-import { BLOCKS, terrain } from "@/config";
+import { BLOCKS, player, terrain } from "@/config";
 import hut from "@/data/blueprints/hut.json";
 import tower from "@/data/blueprints/tower.json";
 import { createGenContext } from "@/engine/gen/context";
@@ -16,20 +18,18 @@ import { NativeTVCore } from "./core";
 import { idleInput, type TVFrame, type TVVector } from "./protocol";
 
 type Biome = "meadow" | "snowfield" | "desert";
-type Activity = "explore" | "cabin" | "tower" | "barter";
 type Placement = { p: number[]; t: number; panel?: number };
-type Sample = TVFrame & { wildlife?: number[][]; cut?: boolean; fragments?: Fragment[]; site?: Site; touring?: boolean; nextDesign?: number; kit?: ReturnType<typeof builderKit>; biome: Biome; activity: Activity; blocksPlaced: number; completed: number; overview: TVVector };
+type Sample = TVFrame & { wildlife?: number[][]; lotSeed?: number; cut?: boolean; fragments?: Fragment[]; site?: Site; touring?: boolean; nextDesign?: number; kit?: ReturnType<typeof builderKit>; biome: Biome; activity: Activity; blocksPlaced: number; completed: number; overview: TVVector };
 const worldOptions: Biome[] = ["meadow", "snowfield", "desert"];
 const activityOptions: Activity[] = ["explore", "cabin", "tower", "barter"];
 const builderSpeed = 1.7;
 const placementInterval = 0.70 / builderSpeed;
-// Preserve how far the gaze settles toward each block in the shorter lead-in.
-const gazeBlend = 1 - Math.pow(1 - 0.28, builderSpeed);
 type Run = {
-  pace?: Schedule;
+  pace?: Schedule; shot?: number; stride?: number;
+  supports?: {points:TVVector[]; under:BlockType[]};
   eye?: TVVector; eyeSite?: number; fragments: Fragment[]; nextFragmentID: number; seed: number;
   tool: Tool; hunger: number; meals: number; mealAt: number; action?: Action; inventory: number[]; stock:number[];
-  site?: Site; built: Set<string>; mining?: TVVector;
+  site?: Site; built: Set<string>;
   slots: number[]; lastEdit?: number; work: number;
   firstPerson: boolean; aim: TVVector;
   core: NativeTVCore; biome: Biome; activity: Activity;
@@ -68,43 +68,25 @@ function land(seed: number, biome: Biome): TVVector {
   throw new Error("No matching local landscape");
 }
 
-// Walk the finite segment from the native camera's eye to the next work cell.
-// Never look through a finished wall and start digging on its far side.
-function obstruction(run: Run, edit: Placement): TVVector | undefined {
-  const eye = run.eye ?? [run.focus[0], run.focus[1] + 1.6, run.focus[2]];
-  const cell = eye.map(Math.floor) as TVVector;
-  const delta = edit.p.map((v, i) => v + 0.5 - eye[i]!);
-  const step = delta.map(Math.sign);
-  const stride = delta.map(v => v === 0 ? Infinity : 1 / Math.abs(v));
-  const edge = delta.map((v, i) => v === 0 ? Infinity :
-    (cell[i]! + (v > 0 ? 1 : 0) - eye[i]!) / v);
-  const distance = edit.p.reduce((sum, v, i) => sum + Math.abs(v - cell[i]!), 0);
-  for (let n = 0; n <= distance; n++) {
-    const target = cell.every((v, i) => v === edit.p[i]);
-    if (run.site && cell[1] <= run.y) return; // Graded ground, including the pool bed.
-    const id = run.core.world.getBlock(...cell);
-    const def = BLOCKS[id];
-    if (id !== BlockType.Air && def && !def.invisibleInMesh && !def.blend && def.shape !== "flat") {
-      if (!def.breakable || run.built.has(cell.join(","))) return;
-      // A planned replacement of terrain (e.g. a path) isn't an obstruction.
-      const stalk = id === BlockType.Cactus || id === BlockType.SugarCane || id === BlockType.Bamboo;
-      if (target && (!stalk || edit.t === BlockType.Air)) return;
-      // Work down a stalk so its top never floats after the lower block breaks.
-      if (stalk) {
-        while (run.core.world.getBlock(cell[0], cell[1] + 1, cell[2]) === id) cell[1]++;
-        if (run.built.has(cell.join(","))) return;
-      }
-      return cell;
-    }
-    if (target) return;
-    const next = Math.min(...edge);
-    for (let i = 0; i < 3; i++) {
-      if (edge[i]! <= next + 1e-9) {
-        cell[i] = cell[i]! + step[i]!;
-        edge[i] = edge[i]! + stride[i]!;
-      }
-    }
-  }
+function stalk(id:BlockType) {
+  return id===BlockType.Cactus || id===BlockType.SugarCane || id===BlockType.Bamboo;
+}
+
+// Clear a stalk on the approach top-down. For a wall or hillside the
+// planner will find a better vantage point without excavating the scenery.
+function clearStalk(edit:Placement, aim:TVVector, read:(x:number,y:number,z:number)=>BlockType) {
+  const eye:TVVector=[aim[0],aim[1]-.5+eyeHeight,aim[2]+3];
+  const hit=obstruction(eye,aim,read);
+  const approach=hit && stalk(read(...hit)) ? hit : undefined;
+  const [x,y,z]=approach ?? (edit.p as TVVector);
+  let top=y;
+  // A hillside can have a cactus growing directly over a planned cut.
+  if (!approach && stalk(read(x,y+1,z))) top++;
+  const id=read(x,top,z);
+  if (!stalk(id)) return;
+  while (read(x,top+1,z)===id) top++;
+  if (!approach && edit.t===BlockType.Air && top===y) return;
+  return [x,top,z] as TVVector;
 }
 
 // All collision queries use eye coordinates. Feet are a protocol convention only.
@@ -133,17 +115,16 @@ function clearSweep(run: Run, a: TVVector, b: TVVector) {
 function present(run: Run): Sample {
   const frame=sample(run);
   const [x,y,z]=frame.position;
-  const eye: TVVector=[x,y+1.6,z];
+  const eye: TVVector=[x,y+eyeHeight,z];
   const previous=run.eye;
-  // Settle back toward the requested height gradually after cresting a wall.
-  if (previous && run.completed===run.eyeSite) eye[1]=Math.max(eye[1],previous[1]-0.22);
-  while (!openEye(run,eye)) eye[1]=Math.floor(eye[1]+0.28)+1.31;
-  if (eye[1]!==y+1.6) {
-    const aim=frame.touring ? run.site!.center : run.firstPerson ? run.aim : run.focus;
+  // External world edits can invalidate an otherwise clear stance.
+  while (!openEye(run,eye)) eye[1]=Math.floor(eye[1]+0.28)+1+eyeHeight;
+  if (eye[1]!==y+eyeHeight) {
+    const aim=frame.touring ? frame.overview : run.firstPerson ? run.aim : run.focus;
     frame.pitch=Math.atan2(aim[1]-eye[1],Math.hypot(x-aim[0],z-aim[2]));
   }
-  frame.position=[x,eye[1]-1.6,z];
-  frame.cut=!previous || run.completed!==run.eyeSite || !clearSweep(run,previous,eye);
+  frame.position=[x,eye[1]-eyeHeight,z];
+  frame.cut=eye[1]!==y+eyeHeight || !previous || run.completed!==run.eyeSite || !clearSweep(run,previous,eye);
   run.eye=eye;
   run.eyeSite=run.completed;
   frame.fragments=run.fragments;
@@ -319,18 +300,6 @@ const pantry = [
 const snacks=pantry.filter(name=>!name.startsWith("raw") &&
   !["poisonousPotato","pufferfish","rottenFlesh","spiderEye","suspiciousStew","tropicalFish"].includes(name));
 type Action = { progress:number; duration:number; snack?:string; incoming?:number; slot:number };
-function planAction(run: Run) {
-  const queue=run.projects[run.completed]?.queue;
-  if (!run.firstPerson || !queue?.length || run.mining || run.nextBlock-run.elapsed>placementInterval-.16) return;
-  if (run.hunger>=run.mealAt) {
-    const snack=snacks[(run.seed+run.meals*13)%snacks.length]!;
-    run.action={progress:0,duration:mealDuration,snack,slot:run.slots.length-1};
-    return;
-  }
-  const change=swapFor(queue,run.slots,0);
-  if (change) run.action={progress:0,duration:swapDuration,...change};
-}
-
 function swapFor(queue:Placement[], slots:number[], offset:number) {
   const end=offset+batchSize(queue,offset);
   let incoming;
@@ -347,122 +316,201 @@ function swapFor(queue:Placement[], slots:number[], offset:number) {
   }
   return {incoming,slot};
 }
-// Keep one itinerary per countdown. Carry it through a handoff only when
-// the caller requests the next lot. A restart has a fresh itinerary.
-type Schedule = {
-  remaining: number; nextLotAt: number; tour: number;
-  swings: number; swaps: number; itinerary: number[];
-};
+
 const mealDuration=3.25, swapDuration=1.65;
-const minimumHandoff=30;
+type Loadout = { slots:number[]; inventory:number[]; hunger:number };
+type Break = Loadout & { begin:number; action:Action };
+type Change = { p:TVVector; t:BlockType; before:BlockType; wasBuilt:boolean; meta?:Record<string,unknown> };
+type Swing = Loadout & {
+  stance:Stance; shot:number; depart:number;
+  at:number; project:number; aim:TVVector; changes:Change[]; breaks:Break[]; tool:Tool;
+};
+type Schedule = {
+  seed:number; duration:number; remaining:number; lot:Lot;
+  swings:Swing[]; cursor:number; buildTime:number;
+};
 
-function chooseProject(seconds: number, cabin: boolean, seed: number, visited: number[]) {
-  const stillAvailable = (cabin ? residences.length : monuments.length)
-    - visited.filter(id=>id<30).length;
-  // All remaining time belongs to the last distinct project when the
-  // available catalogue would otherwise run out on a very long timer.
-  const lots = Math.max(1,Math.min(stillAvailable,Math.ceil(seconds/1200)));
-  const span=seconds/lots;
-  function pick(...groups:number[][]) {
-    for(const group of groups) {
-      const available=group.filter(id=>!visited.includes(id));
-      if (available.length) return {index:available[seed%available.length]!,span};
+// Compile one lot, never the whole countdown. A sparse overlay lets us check
+// sight lines, even for an obstructing stalk that will be mined in a later row.
+// No world writes, frame simulation or intermediate meshes during planning.
+function schedule(run:Run, seed:number, duration:number, lot:Lot):Schedule {
+  const world=run.core.world, staged=new Map<string,BlockType>();
+  const read=(x:number,y:number,z:number)=>staged.get([x,y,z].join(",")) ?? world.getBlock(x,y,z);
+  const swings:Swing[]=[];
+  let {slots,inventory,hunger,mealAt,meals,tool}=run;
+  let time=run.nextBlock-placementInterval;
+  for (const [project,{queue}] of run.projects.entries()) {
+    for (let i=0;i<queue.length;) {
+      const edit=queue[i]!;
+      const aim=edit.p.map(v=>v+.5) as TVVector;
+      // Clear vegetation along the approach before choosing a stance.
+      const blocked=clearStalk(edit,aim,read);
+      const end=i+batchSize(queue,i);
+      const batch=blocked ? [{p:blocked,t:BlockType.Air}] : queue.slice(i,end);
+      const offset=i;
+      if (!blocked) i=end;
+      const changes:Change[]=[];
+      for (const {p,t} of batch) {
+        const point=p as TVVector, key=p.join(","), before=read(...point);
+        if (t===before) continue;
+        const wasBuilt=staged.has(key) ? before!==BlockType.Air : run.built.has(key);
+        const meta=t===BlockType.Air ? world.getMeta(...point) : undefined;
+        changes.push({p:point,t,before,wasBuilt,meta});
+        if (t===BlockType.Air) tool=toolFor(before);
+      }
+      if (!changes.length) continue;
+      const breaks:Break[]=[];
+      function pause(action:Action) {
+        breaks.push({begin:time+.16,action,slots,inventory,hunger});
+        time+=action.duration;
+      }
+      if (hunger>=mealAt) {
+        const snack=snacks[(run.seed+meals*13)%snacks.length]!;
+        pause({progress:0,duration:mealDuration,snack,slot:slots.length-1});
+        hunger=0;
+        mealAt=48+(run.seed+(++meals)*17)%21;
+      }
+      if (!blocked) {
+        for(let trade=swapFor(queue,slots,offset);trade;trade=swapFor(queue,slots,offset)) {
+          pause({progress:0,duration:swapDuration,...trade});
+          // Share the same snapshot across all swings until the next exchange.
+          const src=inventory.indexOf(trade.incoming);
+          if (src<0) throw new Error("Missing inventory stack");
+          inventory=inventory.slice();
+          slots=slots.slice();
+          inventory[src]=slots[trade.slot]!;
+          slots[trade.slot]=trade.incoming;
+        }
+      }
+      // Aim at the actual obstruction or front face of a harbour panel.
+      const face=changes.reduce((a,b)=>b.p[2]>a.p[2] || (b.p[2]===a.p[2] && b.p[1]>a.p[1]) ? b : a);
+      const target=face.p.map(n=>n+.5) as TVVector;
+      const prev=swings[swings.length-1];
+      const stance=station(read,changes,target,prev?.stance);
+      for (const change of changes) staged.set(change.p.join(","),change.t);
+      const linked=prev?.project===project && stance.linked;
+      const shot=linked ? prev.shot : swings.length;
+      const depart=time+(breaks.length ? .16 : .03);
+      let span=placementInterval;
+      if (linked) {
+        const a=prev.stance.feet, b=stance.feet;
+        const distance=Math.hypot(a[0]-b[0],a[2]-b[2]);
+        const speed=duration ? player.walkSpeed : player.runSpeed/1.5;
+        span=Math.max(span,depart-time+.03+distance/speed+(a[1]===b[1] ? 0 : .24));
+      }
+      time+=span;
+      swings.push({at:time,project,aim:target,stance,depart,shot,changes,breaks,slots,inventory,hunger,tool});
+      hunger++;
     }
-    return undefined;
   }
-  if (span<270) {
-    const tier=span<45 ? 0 : Math.max(1,Math.round(span/60));
-    // A late time extension can fund a small companion project.
-    return pick(...Array.from({length:tier+1},(_,i)=>[30+2*(tier-i)+(cabin?0:1)]));
-  }
-  if (cabin) {
-    const cottages=[0,2,4], workshops=[1,3,5,6,7,8,9];
-    if (span<330) return pick(cottages);
-    if (span<450) return pick(workshops,cottages);
-    const houses=[10,11,12,13,14], villas=[15,16,17], castles=[18,19,20];
-    if (span<750) {
-      if (!visited.length && lots===1) return pick([...houses,...villas]);
-      return lots%2 ? pick(villas,houses,workshops,cottages) : pick(houses,villas,workshops,cottages);
-    }
-    // Contrast the silhouettes. Follow a pool villa with a fortified
-    // garden rather than two variations on the same walled house.
-    return lots%2 ? pick(castles,houses,villas,workshops,cottages)
-      : pick(villas,houses,castles,workshops,cottages);
-  }
-  const spires=[21,28], gateways=[23,27], landmarks=[22,24,25,26];
-  if (span<330) return pick(spires);
-  if (span<450) return pick(gateways,spires);
-  if (span<750) return pick(landmarks,gateways,spires);
-  return lots%2 ? pick([29],landmarks,gateways,spires) : pick(landmarks,gateways,spires,[29]);
+  return {seed,duration,remaining:lot.startsAt,lot,swings,cursor:0,
+    buildTime:lot.span-Math.min(8,lot.span*.08)};
 }
 
-function nextProject(run:Run) {
-  const pace=run.pace;
-  if (!pace || pace.remaining<minimumHandoff || pace.remaining>pace.nextLotAt) return;
-  return chooseProject(pace.remaining,run.activity==="cabin",(run.seed+31)>>>0,pace.itinerary)?.index;
+// Scaffolds are temporary equipment, never counted as authored blocks.
+// Restore the original cells before an edit, seek, or dismantling.
+function support(run:Run, points?:TVVector[]) {
+  if (run.supports?.points===points) return;
+  const world=run.core.world;
+  if (run.supports) {
+    const old=run.supports;
+    old.points.forEach((p,i)=>world.setBlock(...p,old.under[i]!));
+    run.supports=undefined;
+  }
+  if (points?.length) {
+    run.supports={points,under:points.map(p=>world.getBlock(...p))};
+    points.forEach((p,i)=>world.setBlock(...p,i ? BlockType.Fence : BlockType.Planks));
+  }
 }
 
-// Use the very same panel boundaries and eviction rules as the live builder.
-// Simulate just slot IDs, never meshes or terrain.
-function schedule(seconds:number, span:number, queue:Placement[], initial:number[], itinerary:number[]):Schedule {
-  const slots=initial.slice();
-  let swings=0, swaps=0;
-  for(let i=0;i<queue.length;) {
-    const size=batchSize(queue,i);
-    for(let change=swapFor(queue,slots,i);change;change=swapFor(queue,slots,i)) {
-      slots[change.slot]=change.incoming;
-      swaps++;
-    }
-    swings++;
-    i+=size;
-  }
-  return {remaining:seconds,nextLotAt:seconds-span,tour:Math.min(8,span*.08),swings,swaps,itinerary};
+// Maintain walking speed across successive equal steps in a straight row.
+// Ease in or out at a corner, pause, jump or cut.
+function straight(a?:Swing,b?:Swing,c?:Swing) {
+  if (!a || !b || !c || a.shot!==c.shot || b.breaks.length || c.breaks.length) return false;
+  const p=a.stance.feet,q=b.stance.feet,r=c.stance.feet;
+  return p[1]===q[1] && q[1]===r[1] && (p[0]!==q[0] || p[2]!==q[2]) &&
+    q[0]-p[0]===r[0]-q[0] && q[2]-p[2]===r[2]-q[2];
 }
 
-function pacedTime(run:Run, dt:number, clock?:string) {
-  const pace=run.pace;
-  if (!pace || !dt) return dt;
-  const before=pace.remaining;
-  const now=clock===undefined ? Math.max(0,before-dt) : Number(clock);
-  if (!Number.isFinite(now) || now<0) throw new Error("Invalid countdown");
-  pace.remaining=now;
-  if (!pace.swings) {
-    // A time change during the orbit should not trigger an immediate cut
-    // or leave the camera circling for the entire extension.
-    if (Math.abs(before-now)>.5) pace.nextLotAt=Math.max(0,pace.nextLotAt+now-before);
-    return dt;
+function follow(run:Run, prev:Swing|undefined, next:Swing, time:number) {
+  const {swings,cursor}=run.pace!;
+  const rollingIn=straight(swings[cursor-2],prev,next);
+  const rollingOut=straight(prev,next,swings[cursor+1]);
+  const begin=rollingIn ? prev!.at : next.depart;
+  const end=rollingOut ? next.at : next.at-.03;
+  const t=Math.max(0,Math.min(1,(time-begin)/(end-begin)));
+  const from=prev && t<1 ? prev : next;
+  const linked=from.shot===next.shot;
+  const view=t>0 && (linked || t>=.25) ? next : from;
+  if (view.shot!==run.shot) run.eye=undefined;
+  run.shot=view.shot;
+  support(run,view.stance.platform);
+  run.stride=0;
+  run.aim=view.aim;
+  run.focus=view.stance.feet;
+  if (!linked || from===next || !t) return;
+  const a=from.stance.feet,b=next.stance.feet;
+  const u=t*t*(3-2*t)+t*(1-t)*((rollingIn ? 1-t : 0)-(rollingOut ? t : 0));
+  run.focus=a[1]===b[1] ? between(a,b,u) : travel(a,b,t);
+  // Look independently of the feet, holding on the work during contact.
+  const gaze=between(from.aim,next.aim,u);
+  const feet=between(a,b,u);
+  run.aim=[run.focus[0]+gaze[0]-feet[0],gaze[1],run.focus[2]+gaze[2]-feet[2]];
+  const walk=Math.hypot(b[0]-a[0],b[2]-a[2]);
+  if (walk) run.stride=Math.sin(t*Math.PI)*Math.sin(u*walk*Math.PI)*(cursor%2 ? 1 : -1);
+}
+
+// Apply only the edits crossed by the playhead. Reversing a market trade
+// restores the previous goods; reversing a dig restores the original terrain.
+function positionBuilder(run:Run, remaining:number, jump:boolean) {
+  const pace=run.pace!, {swings,lot,buildTime}=pace;
+  const last=swings[swings.length-1]!;
+  const age=Math.max(0,lot.startsAt-remaining);
+  const time=!pace.duration ? age : age>=buildTime ? last.at+(age-buildTime) : last.at*(age/buildTime);
+  const broken:TVVector[]=[];
+  pace.remaining=remaining;
+  if (jump) {
+    run.eye=undefined;
+    run.fragments=[];
   }
-  // Recompute against the deadline, including terrain detours and time spent
-  // decoding frames. A pause, seek or manual +/- minute isn't a huge frame.
-  const delta=before-now;
-  const tick=delta>0 && delta<.5 ? delta : dt;
-  let work=(pace.swings-1)*placementInterval+Math.max(0,run.nextBlock-run.elapsed);
-  let hunger=run.hunger+pace.swings-1, threshold=run.mealAt, meal=run.meals;
-  while (hunger>=threshold) {
-    work+=mealDuration;
-    hunger-=threshold;
-    threshold=48+(run.seed+(++meal)*17)%21;
-  }
-  work+=pace.swaps*swapDuration;
-  if (run.action) work-=run.action.progress*run.action.duration;
-  if (delta < -minimumHandoff) {
-    // Adding a minute should fund a distinct follow-up instead of stretching
-    // the last few swings over the entire extension.
-    const extra=pace.nextLotAt-delta;
-    if (chooseProject(extra,run.activity==="cabin",(run.seed+31)>>>0,pace.itinerary)) {
-      pace.nextLotAt=extra;
+  function apply(swing:Swing, forward:boolean) {
+    for(const {p,t,before,wasBuilt,meta} of swing.changes) {
+      const world=run.core.world;
+      const live=t===BlockType.Air && forward && !jump ? world.getBlock(...p) : before;
+      world.setBlock(...p,forward ? t : before);
+      if (!forward && meta) world.setMeta(...p,meta);
+      const key=p.join(",");
+      if (forward ? t!==BlockType.Air : wasBuilt) run.built.add(key);
+      else run.built.delete(key);
+      if (t!==BlockType.Air) {
+        run.blocksPlaced+=forward ? 1 : -1;
+        run.stock[t]=run.stock[t]!+(forward ? -1 : 1);
+      } else if (forward && !jump) {
+        run.work=pace.cursor;
+        swing.tool=toolFor(live);
+        fracture(run,p,live);
+        broken.push(p);
+      }
     }
-  } else if (delta>.5) {
-    // Reserve enough time to complete the current project before offering
-    // another one. Shrink the orbit only on a drastic cut to the deadline.
-    pace.tour=Math.min(pace.tour,Math.max(1,now-work/60));
-    const spare=Math.min(pace.nextLotAt*now/before,now-pace.tour-work*.7);
-    pace.nextLotAt=spare>minimumHandoff+1 ? spare : 0;
   }
-  const left=Math.max(tick,now+tick-pace.nextLotAt-pace.tour);
-  // Ordinary playback is one swing at a time. Allow bounded catch-up on
-  // dropped frames, including a timer shortened while the scene was open.
-  return Math.min(8,Math.max(.001,tick*work/left));
+  if ((pace.cursor && swings[pace.cursor-1]!.at>time) || (swings[pace.cursor] && swings[pace.cursor]!.at<=time)) support(run);
+  while(pace.cursor && swings[pace.cursor-1]!.at>time) apply(swings[--pace.cursor]!,false);
+  while(swings[pace.cursor] && swings[pace.cursor]!.at<=time) apply(swings[pace.cursor++]!,true);
+  const prev=swings[pace.cursor-1], next=swings[pace.cursor];
+  const pause=next?.breaks.find(b=>time<b.begin+b.action.duration);
+  const kit=pause ?? next ?? last;
+  run.slots=kit.slots;
+  run.inventory=kit.inventory;
+  run.hunger=kit.hunger+(next ? 0 : 1);
+  run.action=pause && time>=pause.begin ? {...pause.action,progress:(time-pause.begin)/pause.action.duration} : undefined;
+  run.tool=prev?.tool ?? "pickaxe";
+  run.lastEdit=prev?.changes[0]!.t;
+  run.completed=next?.project ?? run.projects.length;
+  run.nextBlock=next?.at ?? last.at;
+  run.elapsed=time;
+  if (next) follow(run,prev,next,time);
+  else support(run);
+  return broken;
 }
 
 function stack(run:Run, id:number) {
@@ -474,19 +522,20 @@ function stack(run:Run, id:number) {
 
 // Slot zero is the clearing tool. Keep the other slots stable between edits.
 function builderKit(run: Run) {
-  const upcoming = run.mining ? BlockType.Air : run.projects[run.completed]?.queue[0]?.t;
+  const edit = run.pace?.swings[run.pace.cursor]?.changes[0];
+  const upcoming = edit?.t;
   const until = run.nextBlock - run.elapsed;
-  const since = placementInterval - until;
+  const since = run.pace && run.pace.cursor ? run.elapsed-run.pace.swings[run.pace.cursor-1]!.at : placementInterval-until;
   const recovering = run.lastEdit !== undefined && since < 0.16;
   const held = (recovering ? run.lastEdit : upcoming) ?? run.lastEdit ?? BlockType.Air;
   const action = run.action;
-  const target = run.mining ?? run.projects[run.completed]?.queue[0]?.p;
+  const target = edit?.p;
   const tool = !recovering && upcoming===BlockType.Air && target ?
     toolFor(run.core.world.getBlock(target[0]!,target[1]!,target[2]!)) : run.tool;
   // Ease into contact and recover on the same clock as the voxel edit, including pause.
   const reach = recovering ? 1 - since / 0.16 : upcoming === undefined ? 0 : Math.max(0, 1 - until / 0.18);
   return {
-    tool, slots: run.slots.map(id=>id===BlockType.Air ? null : stack(run,id)),
+    tool, stride:run.stride ?? 0, slots: run.slots.map(id=>id===BlockType.Air ? null : stack(run,id)),
     recovering,
     selected: action?.slot ?? Math.max(0,run.slots.indexOf(held)),
     snack: action?.snack, actionProgress: action?.progress ?? 0,
@@ -501,44 +550,31 @@ function builderKit(run: Run) {
 function sample(run: Run): Sample {
   const frame = run.core.frame();
   if (run.coldStart.length) {
-    frame.chunks.unshift(...run.coldStart);
+    frame.chunks=[...new Map([...run.coldStart,...frame.chunks].map(c=>[c.id,c])).values()];
     run.coldStart = [];
   }
-  // Keep streaming centered on the village. Move only the spectator, so
-  // looking around never unloads completed projects or walks into a wall.
+  // Keep streaming centred on the site while the builder moves so distant
+  // parts of the project stay loaded during the tour and on a rewind.
   const current = run.projects[run.completed];
-  if (run.firstPerson && run.site && !current) {
-    const {center, radius, height, index} = run.site;
+  if (run.firstPerson && !current) {
+    const {center, radius, height, index} = run.site ?? {center:[run.x,run.y+2,run.z] as TVVector, radius:12, height:6, index:-1};
     const age = Math.max(0,run.elapsed-run.nextBlock);
     const yaw = 0.42 + age*(index===29 ? 0.065 : 0.12);
     const distance = index===29 ? radius*1.52 : Math.max(radius*1.85, height*1.30);
     const rise = index===29 ? radius*0.48 : Math.max(radius*0.92,height*0.30);
     const position: TVVector = [center[0]+distance*Math.sin(yaw),center[1]+rise-1.6,center[2]+distance*Math.cos(yaw)];
-    const next = run.activity === "cabin" ? (index+1)%residences.length :
+    // For an untimed route the native controller advances the landscape
+    // seed after the tour. Only architectural activities use the design ID.
+    const next = !run.site ? 0 : run.activity === "cabin" ? (index+1)%residences.length :
       residences.length + (index-residences.length+1)%monuments.length;
     return {...frame, position, yaw, pitch:-Math.atan2(rise,distance), kit:builderKit(run),
-      touring:true, nextDesign:run.pace ? nextProject(run) : (age>=18 ? next : undefined), site:run.site,
+      touring:true, nextDesign:!run.pace?.duration && age>=18 ? next : undefined, site:run.site,
       completed: run.completed, overview:center, target:null, remotes:[], notice:null,
       biome:run.biome, activity:run.activity, blocksPlaced:run.blocksPlaced};
   }
   if (run.firstPerson) {
-    // Stand just outside the working face. Follow the next voxel with the eyes,
-    // keeping the feet steadier than the gaze. Hold briefly after each placement.
-    const next = current?.queue[0]?.p;
-    if (next && run.nextBlock - run.elapsed < 0.48 / builderSpeed) {
-      for (const i of [0,1,2] as const) run.aim[i] += (next[i]! + 0.5 - run.aim[i]) * gazeBlend;
-    }
-    const site = current?.focus ?? run.projects[run.projects.length-1]!.focus;
-    const x = site[0] + (run.aim[0]-site[0])*0.55;
-    const z = Math.max(site[2]+3.4, run.aim[2]+3.1);
-    const y = Math.max(site[1]-1.5, run.aim[1]-0.25);
-    // Look down into open rooms before the roof goes on. Track the active row
-    // locally instead of looking through the entire width of a large building.
-    const desired = run.site?.index === 29 ? [run.aim[0]+1.95,run.aim[1]+8.6,run.aim[2]+12] :
-      run.site ? [run.aim[0]+0.65,run.aim[1]+1.8,run.aim[2]+4] : [x,y,z];
-    for (const i of [0,1,2] as const) run.focus[i] += (desired[i]! - run.focus[i]) * 0.125;
     const dx = run.focus[0]-run.aim[0], dz = run.focus[2]-run.aim[2];
-    const pitch = Math.atan2(run.aim[1] - run.focus[1] - 1.6, Math.hypot(dx,dz)) + 0.08;
+    const pitch = Math.atan2(run.aim[1] - run.focus[1] - eyeHeight, Math.hypot(dx,dz));
     return { ...frame, site:run.site, kit: builderKit(run), position: [...run.focus], yaw: Math.atan2(dx,dz), pitch,
       completed: run.completed, overview: [run.x, run.y+2, run.z], target: null, remotes: [], notice: null,
       biome: run.biome, activity: run.activity, blocksPlaced: run.blocksPlaced };
@@ -620,6 +656,33 @@ function wildlifePaths(run: Run): number[][] {
   return routes;
 }
 
+// Follow the perimeter around corners instead of shuttling across an
+// empty room at the end of every row. Retain the original order on ties.
+function byLayer<T>(pieces:T[], point:(piece:T)=>number[]) {
+  const ordered:T[]=[];
+  for (let i=0;i<pieces.length;) {
+    const row=point(pieces[i]!)[1];
+    let end=i+1;
+    while(end<pieces.length && point(pieces[end]!)[1]===row) end++;
+    const pending=pieces.slice(i,end);
+    while(pending.length) {
+      const prev=ordered[ordered.length-1];
+      let best=0,distance=Infinity;
+      if (prev) {
+        const origin=point(prev);
+        for (let j=0;j<pending.length;j++) {
+          const p=point(pending[j]!);
+          const d=(p[0]!-origin[0]!)**2+(p[2]!-origin[2]!)**2;
+          if (d<distance) { distance=d; best=j; }
+        }
+      }
+      ordered.push(pending.splice(best,1)[0]!);
+    }
+    i=end;
+  }
+  return ordered;
+}
+
 function foundation(core: NativeTVCore, index: number, seed:number, x: number, y: number, z: number, context: ReturnType<typeof createGenContext>) {
   const {edits} = design(index,seed);
   const xs = edits.map(e=>e.p[0]), zs = edits.map(e=>e.p[2]);
@@ -644,11 +707,13 @@ function foundation(core: NativeTVCore, index: number, seed:number, x: number, y
     // independently; no texture stretching or scaled block meshes.
     const panels = new Map<number,Placement[]>();
     for (const {p:[i,j,k],t} of edits) {
+      if (core.world.getBlock(x+i,y+1+j,z+k)===t) continue;
       const panel=Math.floor((j+1)/3)*1000+Math.floor((k+25)/3)*32+Math.floor((i+37)/3);
       if (!panels.has(panel)) panels.set(panel,[]);
       panels.get(panel)!.push({p:[x+i,y+1+j,z+k],t,panel});
     }
-    const queue = [...panels.values()].flat();
+    const cells=[...panels].map(([id,edits])=>({edits,p:[id%1000%32,Math.floor(id/1000),Math.floor(id%1000/32)]}));
+    const queue = byLayer(cells,c=>c.p).flatMap(c=>c.edits);
     return {site,queue};
   }
   // Preload the full 3x3x3 neighborhood before changing blocks. Writing
@@ -670,13 +735,13 @@ function foundation(core: NativeTVCore, index: number, seed:number, x: number, y
     for (let j=y+24;j>y;j--) {
       const t=core.world.getBlock(X,j,Z);
       if (t===BlockType.Air || !BLOCKS[t]?.breakable) continue;
-      if (t===BlockType.Cactus || t===BlockType.Bamboo || t===BlockType.SugarCane) {
+      if (stalk(t)) {
         if (!stalks.has(k)) stalks.set(k,[]);
         stalks.get(k)!.push({p:[X,j,Z],t:BlockType.Air});
       } else core.world.setBlock(X,j,Z,BlockType.Air);
     }
   }
-  for (const {p:[i,j,k],t} of edits) {
+  for (const {p:[i,j,k],t} of byLayer(edits,e=>e.p)) {
     if (stalks.has(k)) {
       queue.push(...stalks.get(k)!);
       stalks.delete(k);
@@ -687,22 +752,19 @@ function foundation(core: NativeTVCore, index: number, seed:number, x: number, y
   return {site,queue};
 }
 
-function start(seedText: string, world: string, task: string, firstPerson: boolean, selection?: string, duration?:string): Sample {
+function start(seedText: string, world: string, task: string, firstPerson: boolean, selection?: string, duration?:string, clock?:string): Sample {
   const seconds=duration===undefined ? 0 : Number(duration);
-  if (!Number.isFinite(seconds) || seconds<0) throw new Error("Invalid duration");
-  const seed = Number(seedText);
-  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
+  const remaining=clock===undefined ? seconds : Number(clock);
+  if (!Number.isFinite(seconds) || seconds<0 || !Number.isFinite(remaining) || remaining<0)
+    throw new Error("Invalid countdown");
+  const root = Number(seedText);
+  if (!Number.isInteger(root) || root < 0 || root > 0xffffffff ||
       !(world === "surprise" || worldOptions.includes(world as Biome)) ||
       !(task === "surprise" || activityOptions.includes(task as Activity))) throw new Error("Invalid timer world");
-  const biome = world === "surprise" ? worldOptions[seed % worldOptions.length]! : world as Biome;
-  const activity = task === "surprise" ? activityOptions[Math.floor(seed / 7) % activityOptions.length]! : task as Activity;
-  // The controller sends the proposed index after the completed tour.
-  // Recheck the budget here in case the clock changed between bridge calls.
-  const visited = seconds && game?.pace && game.completed && game.activity===activity &&
-    game.biome===biome && selection!==undefined && selection!=="" && nextProject(game)===Number(selection)
-    ? game.pace.itinerary : [];
-  const project = seconds && firstPerson && (activity==="cabin" || activity==="tower")
-    ? chooseProject(seconds,activity==="cabin",seed,visited) : undefined;
+  const biome = world === "surprise" ? worldOptions[root % worldOptions.length]! : world as Biome;
+  const activity = task === "surprise" ? activityOptions[Math.floor(root / 7) % activityOptions.length]! : task as Activity;
+  const project = seconds && firstPerson ? lotAt(root,activity,seconds,remaining) : undefined;
+  const seed = project?.seed ?? root;
   game?.core.dispose();
   game = undefined;
   const core = new NativeTVCore({ seed, playerID: "countdown-autoplay", username: "Autoplay" });
@@ -728,7 +790,12 @@ function start(seedText: string, world: string, task: string, firstPerson: boole
       projects.push({focus:[x+0.5,y+1.5,z+0.5],queue:lot.queue});
     }
     const sites: [number,number][] = site ? [] : [[0,0],[-7,0],[-7,-7],[0,-7],[7,-7],[7,0],[7,7],[0,7],[-7,7]];
-    for (const [index, [dx,dz]] of sites.entries()) {
+    // Short timers need fewer stops to keep walking and trades legible.
+    // A full route visits all nine shape/colour combinations exactly once.
+    const stops=project ? Math.max(1,Math.floor(project.span/(activity==="barter" ? 16.5 : 7))) : sites.length;
+    for (const [index, [dx,dz]] of sites.slice(0,stops).entries()) {
+      const style=(variation(seed)+index*4)%9;
+      const profile=firstPerson ? style%3 : 0;
       const cx = x+dx, cz = z+dz;
       const queue: Placement[] = [];
       const base = heightAt(cx, cz, context)+1;
@@ -739,11 +806,18 @@ function start(seedText: string, world: string, task: string, firstPerson: boole
         for (let n=1; n<=(firstPerson && index===0 ? 1 : 7); n++) {
           const tx=x+px+(dx-px)*n/7, tz=z+pz+(dz-pz)*n/7;
           const h=heightAt(tx,tz,context);
-          queue.push({p:[tx,h,tz],t:B.VillagePath}, {p:[tx,h+1,tz],t:B.Air});
+          queue.push({p:[tx,h+1,tz],t:B.Air}, {p:[tx,h,tz],t:B.VillagePath});
         }
         put(0,0,0,B.StoneBricks); put(0,1,0,B.Log); put(0,2,0,B.Lamp);
-        put(1,2,0,index%2 ? B.GoldBlock : B.DiamondBlock);
-        put(1,1,0,B.Wool);
+        const gem=firstPerson ? [B.GoldBlock,B.DiamondBlock,B.EmeraldBlock][Math.floor(style/3)]! :
+          index%2 ? B.GoldBlock : B.DiamondBlock;
+        if (profile===1) {
+          put(-1,2,0,B.Wool); put(1,2,0,B.Wool); put(0,3,0,gem);
+        } else if (profile===2) {
+          put(0,3,0,B.Log); put(0,4,0,gem); put(-1,4,0,B.Wool); put(-2,4,0,B.Wool);
+        } else {
+          put(1,2,0,gem); put(1,1,0,B.Wool);
+        }
       } else {
         const towerFirst = activity === "tower";
         const tall = activity !== "barter" && (index%3 === 0 ? towerFirst : !towerFirst);
@@ -752,15 +826,20 @@ function start(seedText: string, world: string, task: string, firstPerson: boole
         for (let i=-half; i<=half; i++) for (let k=-half; k<=half; k++) {
           const h = heightAt(cx+i,cz+k,context);
           for (let j=h+1; j<base; j++) put(i,j-base,k,B.Stone);
-          for (let j=base; j<=h; j++) put(i,j-base,k,B.Air);
+          for (let j=h; j>=base; j--) put(i,j-base,k,B.Air);
         }
         if (activity === "barter") {
           // A travelling market. Each offer crosses the counter, is spent,
           // and leaves a different stack of goods on the display side.
           for (let i=-2;i<=2;i++) put(i,0,0,B.Planks);
           for (const i of [-2,2]) for (let j=1;j<=3;j++) put(i,j,0,B.Log);
-          for (let k=-1;k<=1;k++) for (let i=-2;i<=2;i++)
-            put(i,4,k,i%2 ? B.Wool : index%2 ? B.CrimsonPlanks : B.WarpedPlanks);
+          const cloth=firstPerson ? [B.CrimsonPlanks,B.WarpedPlanks,B.HayBale][Math.floor(style/3)]! :
+            index%2 ? B.CrimsonPlanks : B.WarpedPlanks;
+          for (let k=-1;k<=1;k++) for (let i=-2;i<=2;i++) {
+            const rise=profile===1 ? 2-Math.abs(i) : profile===2 && Math.abs(i)===2 ? 1 : 0;
+            for (let j=0;j<rise;j++) put(i,4+j,k,cloth);
+            put(i,4+rise,k,i%2 ? B.Wool : cloth);
+          }
           for (let i=-1; i<=1; i++) {
             put(i,1,1,B.EmeraldBlock); put(i,1,1,B.Air); put(i,1,0,B.EmeraldBlock);
             put(i,1,0,B.Air); put(i,1,0,[B.GoldBlock,B.DiamondBlock,B.Lamp][(index+i+1)%3]!);
@@ -792,7 +871,29 @@ function start(seedText: string, world: string, task: string, firstPerson: boole
       }
       projects.push({focus:[cx+0.5,base+1.5,cz+0.5],queue});
     }
-    if (!site) core.position.set(x+0.5,y+2.15,z+0.5);
+    if (!site) {
+      core.position.set(x+0.5,y+2.15,z+0.5);
+      // Freeze terrain under every stop before compiling the timed route.
+      if (firstPerson) {
+        for (let n=0;n<27;n++) core.step(0,idleInput());
+        // Prepare a narrow clearing at each market or trail stop. Keep the
+        // terrain and stalks to mine, but don't bury work inside tree crowns.
+        const cleared=new Set<string>();
+        for (const {queue} of projects) for (const edit of queue) {
+          const [i,,k]=edit.p as TVVector;
+          for (let X=i-1;X<=i+1;X++) for (let Z=k-1;Z<=k+1;Z++) {
+            const key=X+","+Z;
+            if (cleared.has(key)) continue;
+            cleared.add(key);
+            const floor=heightAt(X,Z,context);
+            for (let j=floor+1;j<=floor+16;j++) {
+              const id=core.world.getBlock(X,j,Z);
+              if (id!==B.Air && !stalk(id) && BLOCKS[id]?.breakable) core.world.setBlock(X,j,Z,B.Air);
+            }
+          }
+        }
+      }
+    }
     // Stream initial meshes at zero simulation time. A still is available even
     // when motion is disabled from the outset. Keep last mesh for each chunk.
     for (let i = 0; i < (site?.index===29 ? 84 : 12); i++) {
@@ -827,11 +928,16 @@ function start(seedText: string, world: string, task: string, firstPerson: boole
     }
     game = { tool:"pickaxe", seed:seed>>>0, inventory:inventory.slice(8), stock, fragments:[], nextFragmentID:1, hunger:0, meals:0, mealAt:48+(seed>>>0)%21,
       core, biome, activity, site, built, slots, work: 0, x, y, z, firstPerson, aim, elapsed: 0, nextBlock: firstPerson ? 0.65 / builderSpeed : 0,
-      blocksPlaced: 0, projects, completed: 0, focus: site?.index===29 ? [aim[0]+1.95,aim[1]+8.6,aim[2]+12] : site ? [aim[0],aim[1]+1.8,aim[2]+4] : firstPerson ? [first.focus[0],first.focus[1]-1.5,first.focus[2]+3.6] : [...first.focus],
-      coldStart: [...new Map(coldStart.map(chunk => [chunk.id, chunk])).values()] };
-    if (site && project) game.pace=schedule(seconds,project.span,first.queue,slots,[...visited,site.index]);
+      blocksPlaced: 0, projects, completed: 0, focus: [...first.focus],
+      coldStart };
+    const wildlife=wildlifePaths(game);
+    if (firstPerson) {
+      game.pace=schedule(game,root,seconds,project ?? {ordinal:0,seed,span:0,startsAt:0});
+      positionBuilder(game,remaining,true);
+    }
     const initial=present(game);
-    initial.wildlife=wildlifePaths(game);
+    initial.wildlife=wildlife;
+    initial.lotSeed=seed;
     return initial;
   } catch (error) { core.dispose(); throw error; }
 }
@@ -841,13 +947,25 @@ function step(dtText: string, clock?:string): Sample {
   if (!run) throw new Error("No local world");
   const dt = Number(dtText);
   if (!Number.isFinite(dt) || dt < 0 || dt > 0.075) throw new Error("Invalid local world step");
-  advanceFragments(run,dt);
-  const time=pacedTime(run,dt,clock);
-  const count=Math.max(1,Math.ceil(time/.075));
-  const broken: TVVector[]=[];
-  for(let i=0;i<count;i++) {
-    const point=advance(run,time/count);
-    if(point) broken.push(point);
+  let broken:TVVector[]=[];
+  if (run.pace && !run.pace.duration) {
+    advanceFragments(run,dt);
+    broken=positionBuilder(run,-(run.elapsed+dt),false);
+  } else if (run.pace) {
+    const {remaining,lot,duration,seed}=run.pace;
+    const now=clock===undefined ? Math.max(0,remaining-dt) : Number(clock);
+    if (!Number.isFinite(now) || now<0) throw new Error("Invalid countdown");
+    const end=lot.startsAt-lot.span;
+    if (now>lot.startsAt || (end>1e-6 && now<=end)) {
+      return start(String(seed),run.biome,run.activity,true,"",String(duration),String(now));
+    }
+    const delta=remaining-now;
+    const jump=delta<0 || delta>.5;
+    if (!jump) advanceFragments(run,delta);
+    broken=positionBuilder(run,now,jump);
+  } else {
+    advanceFragments(run,dt);
+    advanceSpectator(run,dt);
   }
   run.core.step(0,idleInput());
   const frame=present(run);
@@ -855,97 +973,19 @@ function step(dtText: string, clock?:string): Sample {
   return frame;
 }
 
-function advance(run:Run,dt:number) {
-  const c=run.core;
-  if (dt>0 && !run.action) {
-    run.elapsed += dt;
-    planAction(run);
-  }
-  const action=run.action;
-  if (action) {
-    action.progress+=dt/action.duration;
-    if (action.progress>=1) {
-      if (action.incoming) {
-        // The cursor carries the displaced stack back to the vacated cell.
-        // All unrelated inventory cells keep their positions.
-        const src=run.inventory.indexOf(action.incoming);
-        if (src<0) throw new Error("Missing inventory stack");
-        run.inventory[src]=run.slots[action.slot]!;
-        run.slots[action.slot]=action.incoming;
-        if(run.pace) run.pace.swaps=Math.max(0,run.pace.swaps-1);
-      }
-      if (action.snack) {
-        run.hunger=0;
-        run.meals++;
-        run.mealAt=48+(run.seed+run.meals*17)%21;
-      }
-      run.action=undefined;
-      planAction(run);
-    }
-    return;
-  }
-  const project = run.projects[run.completed];
-  // Select the mining tool before the swing. Keep the original edit at the
-  // head of the queue so the camera stays trained on the work behind it.
-  if (dt > 0 && run.firstPerson && project?.queue[0] && !run.mining &&
-      run.nextBlock - run.elapsed <= 0.25) {
-    run.mining = obstruction(run, project.queue[0]);
-    // If the moving eye only just entered the obstacle, give the tool a wind-up.
-    if (run.mining && run.nextBlock - run.elapsed < 0.12) run.nextBlock = run.elapsed + 0.18;
-  }
-  let broken: TVVector | undefined;
-  if (dt > 0 && project && run.elapsed >= run.nextBlock) {
-    const batch = run.firstPerson ? 1 : run.activity === "barter" ? (project.queue.length <= 15 ? 1 : 5)
-      : run.activity === "explore" ? 2 : 8;
-    const size=run.firstPerson ? batchSize(project.queue) : batch;
-    const edits = run.mining ? [{p: run.mining, t: BlockType.Air}] : project.queue.splice(0,size);
-    if(run.pace && !run.mining) run.pace.swings--;
-    run.lastEdit = edits[0]?.t;
-    run.work++;
-    run.hunger++;
-    for (const {p,t} of edits) {
-      const old=c.world.getBlock(p[0]!,p[1]!,p[2]!);
-      if (c.world.setBlock(p[0]!,p[1]!,p[2]!, t as BlockType)) {
-        if (t === BlockType.Air) {
-          run.built.delete(p.join(","));
-          run.tool=toolFor(old);
-          fracture(run,p,old);
-          broken = p as TVVector;
-          if (run.site) {
-            // A ray may already have cleared a later row.
-            const later = project.queue.findIndex(e=>e.t===BlockType.Air && e.p.every((v,i)=>v===p[i]));
-            if (later>=0) {
-              project.queue.splice(later,1);
-              if(run.pace) run.pace.swings--;
-            }
-          }
-        } else {
-          run.blocksPlaced++;
-          run.stock[t]=Math.max(0,(run.stock[t] ?? 0)-1);
-          if (run.firstPerson) run.built.add(p.join(","));
-        }
-      }
-    }
-    run.mining = undefined;
-    // Carry fractional ticks forward so the 50 ms frame grid doesn't slow construction.
-    run.nextBlock = run.firstPerson ? run.nextBlock + placementInterval : run.elapsed + 0.18;
-    if (!project.queue.length) {
-      run.completed++;
-      run.work = 0;
-      if (!run.firstPerson) run.nextBlock += 0.85;
-      else {
-        // Cut directly to the next worksite instead of flying through walls.
-        // The next block still takes a full placement interval.
-        const site = run.projects[run.completed];
-        if (site) {
-          const p = site.queue[0]!.p;
-          run.aim = [p[0]!+.5,p[1]!+.5,p[2]!+.5];
-          run.focus = [site.focus[0],site.focus[1]-1.5,site.focus[2]+3.6];
-        }
-      }
+function advanceSpectator(run:Run,dt:number) {
+  run.elapsed+=dt;
+  const project=run.projects[run.completed];
+  if (!dt || !project || run.elapsed<run.nextBlock) return;
+  const batch=run.activity==="barter" ? (project.queue.length<=15 ? 1 : 5) : run.activity==="explore" ? 2 : 8;
+  for (const {p,t} of project.queue.splice(0,batch)) {
+    if (run.core.world.setBlock(...p as TVVector,t as BlockType) && t!==BlockType.Air) {
+      run.blocksPlaced++;
+      run.built.add(p.join(","));
     }
   }
-  return broken;
+  run.nextBlock=run.elapsed+.18;
+  if (!project.queue.length) {run.completed++; run.nextBlock+=.85;}
 }
 
 // The running world merges adjacent faces. At zero, detach just the authored
@@ -953,6 +993,7 @@ function advance(run:Run,dt:number) {
 // per material so even stairs, doors and rails keep their native silhouettes.
 function dismantle() {
   if (!game) throw new Error("No local world");
+  support(game);
   const {core,built}=game;
   const groups = new Map<BlockType, TVVector[]>();
   for (const key of built) {
@@ -987,7 +1028,7 @@ function dismantle() {
 const offline = {
   reveal: () => shell(reveal),
   dismantle: () => shell(dismantle),
-  start: (seed: string, world: string, task: string, view?: string, selection?: string, duration?:string) => shell(() => start(seed, world, task, view === "builder", selection,duration)),
+  start: (seed: string, world: string, task: string, view?: string, selection?: string, duration?:string, clock?:string) => shell(() => start(seed, world, task, view === "builder", selection,duration,clock)),
   step: (dt:string, clock?:string) => shell(() => step(dt,clock)),
 };
 (globalThis as unknown as { WebslingTV: typeof offline }).WebslingTV = offline;

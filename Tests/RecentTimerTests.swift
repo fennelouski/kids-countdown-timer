@@ -50,6 +50,8 @@ extension RecentTimerTests {
                         let renderer = ImageRenderer(content: scene)
                         renderer.isOpaque = true
                         image = try XCTUnwrap(renderer.uiImage)
+                    } else if theme == .hwvh {
+                        image = HWvHScene().poster(track: .loopDeLeap, size: size)
                     } else if theme == .webSling {
                         let world = WebSlingScene()
                         await world.show(seed: 42, look: .init(), animate: false)

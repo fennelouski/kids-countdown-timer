@@ -53,11 +53,13 @@ console.log("Deterministic surprise choices, local voxel edits, and bounded engi
 
 for (const activity of ["cabin", "tower", "barter", "explore"]) {
   let frame = call("start", 172, "meadow", activity, "builder");
-  let last = 0, mined = 0;
+  let last = 0, mined = 0, walked = false;
   for (let tick = 1; tick <= 200; tick++) {
     const next = call("step", 0.05);
     assert(next.position.every(Number.isFinite) && Number.isFinite(next.pitch));
-    const {slots, selected, health, food, swing} = next.kit;
+    const {slots, selected, health, food, swing, stride} = next.kit;
+    assert(stride >= -1 && stride <= 1);
+    if (Math.abs(stride) > .05) walked = true;
     assert(slots.length <= 9 && selected >= 0 && selected < slots.length);
     assert.equal(slots[0], null);
     assert(health === 10 && food > 0 && food <= 10 && swing >= 0 && swing <= 1);
@@ -84,6 +86,7 @@ for (const activity of ["cabin", "tower", "barter", "explore"]) {
     }
     frame = next;
   }
+  assert(walked, "Walking should move the held item");
   assert(frame.blocksPlaced > 0 && frame.blocksPlaced <= 24);
   if (activity === "cabin" || activity === "tower") assert.equal(frame.blocksPlaced + mined, 24);
   console.log("Builder", activity, frame.blocksPlaced, "placements in ten seconds");
@@ -162,3 +165,28 @@ for (let i=0; i<4500 && !(meals && swaps>=2); i++) {
 }
 console.log({meals,swaps,placed:view.blocksPlaced});
 assert(meals && swaps>=2);
+
+// Exercise the actual wire format, including the meshes sent to a paused
+// renderer. A seek should never need a second tick to update the building.
+const poseAt = ({site,blocksPlaced,position,yaw,pitch,kit,completed,touring}) =>
+  ({site,blocksPlaced,position,yaw,pitch,kit,completed,touring});
+const run = [22,"meadow","cabin","builder","",300];
+const midway = call("start",...run,180);
+const ahead = call("step",.05,120);
+assert(ahead.blocksPlaced>midway.blocksPlaced && ahead.cut);
+assert(ahead.chunks.length>0);
+const back = call("step",0,180);
+assert.deepEqual(poseAt(back),poseAt(midway));
+assert(back.cut && back.fragments.length===0);
+assert.deepEqual(back.chunks.map(c=>c.id).sort(),ahead.chunks.map(c=>c.id).sort());
+const placed = call("dismantle").pieces.flatMap(p=>p.positions);
+assert.equal(placed.length,midway.blocksPlaced);
+call("start",...run,180);
+assert.deepEqual(call("dismantle").pieces.flatMap(p=>p.positions),placed);
+
+const opening = call("start",22,"meadow","cabin","builder","",3600);
+const lots = [opening,call("step",.05,2400),call("step",.05,1200)];
+assert.equal(new Set(lots.map(lot=>lot.site.index)).size,3);
+assert(lots.every(lot=>lot.cut && lot.wildlife && lot.chunks.length && lot.blocksPlaced===0));
+assert.deepEqual(poseAt(call("step",0,3600)),poseAt(opening));
+console.log("Minute jumps, reversible voxel meshes, paused playback and distinct lots verified.");

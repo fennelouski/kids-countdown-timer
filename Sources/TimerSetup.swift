@@ -20,6 +20,7 @@ extension Countdown {
 enum LookCategory: String, CaseIterable, Identifiable {
     case worlds = "Animated worlds"
     case webSling = "WebSling Autoplay"
+    case hwvh = "HWvH Autoplay"
     case coasters = "Roller coasters"
     case landscapes = "Scenery"
     case trails = "Fuses"
@@ -32,6 +33,7 @@ enum LookCategory: String, CaseIterable, Identifiable {
 
     static func category(for theme: Theme) -> Self {
         if theme == .webSling { return .webSling }
+        if theme == .hwvh { return .hwvh }
         if theme == .coaster { return .coasters }
         if theme.rawValue.hasPrefix("clock") { return .landscapes }
         if FuseStyle(theme: theme) != nil { return .trails }
@@ -41,6 +43,7 @@ enum LookCategory: String, CaseIterable, Identifiable {
     var first: Theme {
         switch self {
         case .webSling: .webSling
+        case .hwvh: .hwvh
         case .coasters: .coaster
         case .landscapes: .clockRedwoods
         case .trails: .pumpkin
@@ -103,7 +106,8 @@ struct TimerSuggestion: Encodable, Equatable {
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200, response.url == url, data.count <= 2048,
               let result = try? JSONDecoder().decode(Result.self, from: data),
-              result.mode == "duration", result.seconds == seconds, result.size == size else { return nil }
+              result.mode == "duration", result.seconds == seconds, result.size == size,
+              !result.theme.isAutoplay else { return nil }
         return result.theme
     }
 }
@@ -195,7 +199,7 @@ struct TimerDescriptionField: View {
             setMinutes(request.minutes)
             title = request.name
             random = request.random
-            theme = request.random ? Theme.allCases.filter { $0 != .webSling }.randomElement() ?? .beams : request.theme
+            theme = request.random ? Theme.allCases.filter { !$0.isAutoplay }.randomElement() ?? .beams : request.theme
             let words = Set(request.name.lowercased().split { !$0.isLetter }.map(String.init))
             if let requested = TimerSuggestion.requestedSize(words) { size = requested }
             if !latency.shouldSkip(at: .now) { pending = TimerSuggestion(request, currentSize: size) }
@@ -211,6 +215,7 @@ struct SceneOptions: View {
     @Binding var ride: RideAppearance
     @Binding var material: FuseMaterial?
     @Binding var webLook: WebSlingLook
+    @Binding var hwvhTrack: HWvHTrack?
     @Binding var random: Bool
 
     var body: some View {
@@ -220,6 +225,13 @@ struct SceneOptions: View {
         if timer.randomLook != true && timer.theme == .webSling {
             webChoices(tr("World"), WebSlingLook.World.allCases, $webLook.world, WebChoice.world)
             webChoices(tr("Activity"), WebSlingLook.Activity.allCases, $webLook.activity, WebChoice.activity)
+        }
+        if timer.randomLook != true && timer.theme == .hwvh {
+            Picker(tr("Track"), selection: $hwvhTrack) {
+                Text(tr("Random")).tag(HWvHTrack?.none)
+                ForEach(HWvHTrack.allCases) { Text($0.title).tag(Optional($0)) }
+            }
+            .accessibilityIdentifier("hwvh-track")
         }
         if timer.randomLook != true && timer.theme == .coaster {
             Picker(tr("Track"), selection: $ride.layout) {

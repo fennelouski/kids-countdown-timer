@@ -110,6 +110,11 @@ targets:
     sources:
       - Mobile
       - Sources/WebSlingPreviews.xcassets
+      - Sources/HWvHArena.swift
+      - Sources/HWvHAutoplay.swift
+      - Sources/HWvHCars.swift
+      - Sources/HWvHCourse.swift
+      - Sources/HWvHRace.swift
       - Sources/WebSlingAutoplay.swift
       - Sources/WebSlingAmbience.swift
       - Sources/WebSlingMaterials.swift

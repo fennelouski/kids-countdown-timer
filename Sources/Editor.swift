@@ -24,6 +24,8 @@ struct EditorScreen: View {
             _landscapeMotion = State(initialValue: editing.animatesLandscape)
             _webSlingLook = State(initialValue: editing.webSlingLook ?? .init())
             _webSlingSeed = State(initialValue: editing.activeWebSlingSeed)
+            _hwvhTrack = State(initialValue: editing.hwvhTrack)
+            _hwvhSeed = State(initialValue: editing.activeHWvHSeed)
             _ride = State(initialValue: editing.rideLook)
         }
     }
@@ -63,6 +65,8 @@ struct EditorScreen: View {
     @State private var landscapeMotion = true
     @State private var webSlingLook = WebSlingLook()
     @State private var webSlingSeed = UInt32.random(in: .min ... .max)
+    @State private var hwvhTrack: HWvHTrack?
+    @State private var hwvhSeed = UInt32.random(in: .min ... .max)
     @State private var showingRideChoices = false
     @FocusState private var saveFocused: Bool
     @State private var ride = RideAppearance(seed: UInt64.random(in: .min ... .max), inversions: .couple)
@@ -78,6 +82,13 @@ struct EditorScreen: View {
     private var random: Bool { kind == .duration && randomLook }
     private var category: LookCategory { random ? .random : .category(for: theme) }
     private var lookName: String { random ? tr("Random") : theme == .coaster ? ride.layout.title : theme.title }
+    private var lookDetail: String {
+        if random { return tr("A different background on each new run.") }
+        if theme == .coaster { return "\(ride.backdrop.title) · \(ride.paint.title)" }
+        if theme == .hwvh { return hwvhTrack?.title ?? tr("Random") }
+        if theme.behindClockPlate != nil { return tr("Scenery") }
+        return chosenTheme == nil ? tr("Choose a theme for your countdown.") : theme.title
+    }
     private var generatedName: String {
         if kind == .duration { return "\(Local.duration(durationSeconds)) · \(lookName)" }
         let name = event == .custom ? "" : "\(tr(event.rawValue)) · "
@@ -135,12 +146,13 @@ struct EditorScreen: View {
                                 Label(tr("Background") + " · \(category.title(for: kind))", systemImage: "square.grid.2x2")
                             }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-category")
                             if category == .coasters { rideControls }
-                            else if category != .random && category != .webSling {
+                            else if category == .webSling { webSlingOptions }
+                            else if category == .hwvh { hwvhTrackButton }
+                            else if category != .random {
                                 Button { showingLooks = true } label: {
                                     Label(tr("Theme") + " · \(theme.title)", systemImage: theme.icon)
                                 }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-theme")
                             }
-                            if !random && theme == .webSling { webSlingOptions }
                             if kind == .duration && (category == .trails || random) { fuseMaterialButton }
                             Button { showingSize = true } label: {
                                 Label(tr("Countdown size") + " · " + textSize.label, systemImage: "textformat.size")
@@ -194,6 +206,8 @@ struct EditorScreen: View {
                             Image(systemName: "shuffle").font(.system(size: 72, weight: .bold)).foregroundStyle(.mint)
                         } else if theme == .webSling {
                             WebSlingStill(seed: webSlingSeed, look: webSlingLook)
+                        } else if theme == .hwvh {
+                            HWvHStill(track: hwvhTrack, seed: hwvhSeed)
                         } else if theme.isCastle && (theme == .goodnight || landscapeMotion) {
                             BedtimeScene(progress: 0.18, seconds: 29)
                         } else if theme == .coaster {
@@ -219,12 +233,10 @@ struct EditorScreen: View {
                     .frame(height: 192).clipShape(.rect(cornerRadius: 26))
                     Text(lookName).font(.system(size: 35, weight: .heavy, design: .rounded))
                         .lineLimit(2).minimumScaleFactor(0.65)
-                    Text(random ? tr("A different background on each new run.") : theme == .coaster ? "\(ride.backdrop.title) · \(ride.paint.title)"
-                         : theme.behindClockPlate != nil ? tr("Scenery")
-                         : chosenTheme == nil ? tr("Choose a theme for your countdown.") : theme.title)
+                    Text(lookDetail)
                         .font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.78))
                         .fixedSize(horizontal: false, vertical: true)
-                    if category == .landscapes || theme == .webSling {
+                    if category == .landscapes || category.first.isAutoplay {
                         Toggle(tr("Animate landscape"), isOn: $landscapeMotion)
                             .font(.system(size: 23, weight: .semibold))
                             .accessibilityIdentifier("timer-landscape-motion")
@@ -540,6 +552,8 @@ struct EditorScreen: View {
         timer.fuseMaterial = fuseMaterial
         timer.webSlingLook = theme == .webSling ? webSlingLook : nil
         timer.webSlingSeed = theme == .webSling ? webSlingSeed : nil
+        timer.hwvhTrack = theme == .hwvh ? hwvhTrack : nil
+        timer.hwvhSeed = theme == .hwvh ? hwvhSeed : nil
         return timer
     }
 
@@ -568,6 +582,20 @@ struct EditorScreen: View {
         }
     }
 
+    private var hwvhTrackButton: some View {
+        Button {
+            let tracks: [HWvHTrack?] = [nil] + HWvHTrack.allCases.map(Optional.some)
+            menu = TimerMenu(title: tr("Track"), choices: tracks.map { $0?.title ?? tr("Random") },
+                             initial: tracks.firstIndex(of: hwvhTrack) ?? 0) {
+                hwvhTrack = tracks[$0]
+            }
+        } label: {
+            Label(tr("Track") + " · " + (hwvhTrack?.title ?? tr("Random")), systemImage: Theme.hwvh.icon)
+        }
+        .buttonStyle(SoftButtonStyle())
+        .accessibilityIdentifier("hwvh-track")
+    }
+
     private var fuseMaterialButton: some View {
         Button {
             showingMaterials = true
@@ -587,6 +615,8 @@ struct EditorScreen: View {
             item.textSizeOverride = textSize == .standard ? nil : textSize
             item.webSlingLook = item.theme == .webSling && !random ? webSlingLook : nil
             item.webSlingSeed = item.theme == .webSling && !random ? webSlingSeed : nil
+            item.hwvhTrack = item.theme == .hwvh && !random ? hwvhTrack : nil
+            item.hwvhSeed = item.theme == .hwvh && !random ? hwvhSeed : nil
             item.fuseMaterial = fuseMaterial
             item.fuseSound = fuseSound ? true : nil
             if editing?.kind == kind && (kind == .date || editing?.durationSeconds == durationSeconds) {
@@ -1053,20 +1083,24 @@ struct FullTimer: View {
             && !power.isLowPowerModeEnabled && power.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
 
-    @ViewBuilder private func timerWorld(progress: Double, complete: Bool, finishAge: Double?) -> some View {
+    @ViewBuilder private func timerWorld(at now: Date, progress: Double, complete: Bool, finishAge: Double?) -> some View {
         let fuseStyle = timer.burningFuse
         let outro = fuseStyle != nil ? FuseWorld.celebrationDuration : SceneryFall.end
         let active = playerScenePhase == .active && !timer.isPaused && !openedAfterFinish
             && (timer.theme == .coaster ? ending == .live : (!complete || (finishAge ?? 9) < outro))
+        let autoplay = timer.theme.isAutoplay && sceneryMotion && playerScenePhase == .active && !timer.isPaused && !complete
         if timer.theme == .webSling {
             WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
-                                animate: sceneryMotion && playerScenePhase == .active && !timer.isPaused && !complete,
+                                animate: autoplay,
                                 finished: complete, pullBack: sceneryMotion && !openedAfterFinish,
                                 finishDeadline: openedAfterFinish || reduceMotion ? nil : timer.dueAt,
                                 buildSeconds: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.pausedAt ?? Date()) : nil,
                                 buildDeadline: timer.kind == .duration ? timer.dueAt : nil,
-                                runDuration: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.beganAt) : 0)
+                                runDuration: timer.kind == .duration ? TimeInterval(timer.durationSeconds) : 0)
                 .id(timer.activeWebSlingSeed)
+        } else if timer.theme == .hwvh {
+            HWvHAutoplayView(timer: timer, now: now, animate: autoplay)
+                .id(timer.activeHWvHSeed)
         } else if timer.theme.isCastle {
             let span = timer.dueAt.timeIntervalSince(timer.beganAt)
             let moving = sceneryMotion
@@ -1107,7 +1141,7 @@ struct FullTimer: View {
         let sample = timer.sample(at: now)
         return ZStack {
             let finishAge = sample.done ? now.timeIntervalSince(timer.dueAt) : nil
-            timerWorld(progress: sample.elapsed, complete: sample.done, finishAge: finishAge)
+            timerWorld(at: now, progress: sample.elapsed, complete: sample.done, finishAge: finishAge)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             TVCountdownFace(timer: timer, now: now, reduceMotion: reduceMotion,

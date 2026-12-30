@@ -13,9 +13,7 @@ struct SceneLookPicker: View {
 
     private var scenery: [Theme] { Theme.allCases.filter { $0.behindClockPlate != nil } }
     private var fuses: [Theme] { Theme.allCases.filter { FuseStyle(theme: $0) != nil } }
-    private var worlds: [Theme] {
-        Theme.allCases.filter { $0.behindClockPlate == nil && FuseStyle(theme: $0) == nil }
-    }
+    private var worlds: [Theme] { Theme.allCases.filter { LookCategory.category(for: $0) == .worlds } }
 
     var body: some View {
         ScrollView {
@@ -40,8 +38,8 @@ struct SceneLookPicker: View {
                     picks(tr("Animated"), scenery.filter { $0.behindClockPlate?.supportsMotion == true })
                     picks(tr("Animated illustrations"), scenery.filter { $0.behindClockPlate?.supportsMotion == false })
                 case .trails: picks(kind == .date ? tr("Illustrations") : tr("Fuses"), fuses)
-                case .worlds: picks(tr("Themes"), worlds.filter { $0 != .coaster && $0 != .webSling })
-                case .webSling, .coasters, .random: EmptyView()
+                case .worlds: picks(tr("Themes"), worlds)
+                case .webSling, .hwvh, .coasters, .random: EmptyView()
                 }
             }
             .padding(.horizontal, 76)
@@ -105,10 +103,10 @@ struct BackgroundPicker: View {
             }
             if kind == .duration {
                 row([.worlds, .coasters, .landscapes])
-                row([.trails, .webSling, .random])
+                row([.trails, .webSling, .hwvh, .random])
             } else {
                 row([.worlds, .coasters, .webSling])
-                row([.landscapes, .trails])
+                row([.landscapes, .trails, .hwvh])
             }
         }
         .padding(32)
@@ -124,11 +122,15 @@ struct BackgroundPicker: View {
         HStack(spacing: 28) {
             ForEach(categories) { category in
                 Button { choose(category) } label: {
-                    if category == .webSling {
+                    if category.first.isAutoplay {
                         ZStack(alignment: .bottomLeading) {
-                            WebSlingStill(seed: 172, look: .init(world: .meadow, activity: .cabin))
+                            if category == .hwvh {
+                                HWvHStill(track: nil, seed: 172)
+                            } else {
+                                WebSlingStill(seed: 172, look: .init(world: .meadow, activity: .cabin))
+                            }
                             LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom)
-                            Label(Theme.webSling.title, systemImage: Theme.webSling.icon)
+                            Label(category.first.title, systemImage: category.first.icon)
                                 .font(.system(size: 27, weight: .heavy, design: .rounded))
                                 .lineLimit(2).minimumScaleFactor(0.65).multilineTextAlignment(.leading)
                                 .padding(20)
@@ -160,7 +162,7 @@ struct BackgroundPicker: View {
 private extension LookCategory {
     func examples(for kind: Kind) -> [VisualExample] {
         switch self {
-        case .webSling: []
+        case .webSling, .hwvh: []
         case .worlds: [.theme(.goodnight), .theme(.ocean), .theme(.beams)]
         case .coasters: [.asset("ride-scenery-sandstone-0"), .asset("ride-scenery-alpine-1"), .asset("ride-scenery-crystal-0")]
         case .landscapes: [.theme(.clockValley), .theme(.clockCoralGarden), .theme(.clockNebula)]

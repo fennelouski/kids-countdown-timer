@@ -1,4 +1,4 @@
-# WebSling Autoplay on Apple TV
+# WebSling Autoplay on Apple TV, iPhone, iPad and Mac
 
 Select **Background → WebSling Autoplay** and choose a world and activity.
 Existing timers store the theme identifier `webSling`, so they open directly
@@ -20,19 +20,29 @@ From five minutes up, runs draw on 21 residences and nine world landmarks.
 The first five residences have dining rooms and bedrooms, the next five add
 pitched roofs, timbers and kitchens, and the next five have two bedrooms.
 The last six add pools, with walls, towers and gardens on the last three.
-Runs over 20 minutes divide time between distinct projects, with a new
-silhouette on each lot. The driver remembers completed designs across lots
-until restart. A time extension can fund a smaller companion project.
-A handoff requires at least 30 seconds and an unused design in budget.
-When no suitable project remains, the camera stays with the finished build.
+The run seed varies rooflines, side additions, turret crowns and palettes.
+Runs over 20 minutes divide time between projects in a seeded order. On
+very long timers the full catalogue plays before the order repeats, with
+a new landscape seed on every lot. Explore uses routes of up to 100 seconds
+and Barter uses markets of up to 220 seconds. A full route visits nine
+different stops. Shorter timers visit fewer to allow time for walking.
 
-The driver counts placement swings, including grouped harbour panels, and
-predicts inventory trades with the live eviction rules. It accounts for
-meals and adjusts to the remaining clock after pauses, mining and manual
-time changes. The last 8% of each project, capped at eight seconds, shows
-the finished structure. The last site stays until the countdown ends.
-Date timers and the original undated engine API retain the seeded rotation
-and 18-second tour. Everything runs offline.
+For a duration timer, pass the original preset duration and current seconds
+left to `start(seed, world, activity, "builder", "", duration, remaining)`.
+The same clock drives `step(dt, remaining)`, even for a paused seek with
+`dt = 0`. A minute jump moves one minute along the original itinerary.
+Adding time past the opening creates short projects before the original
+first lot. The last 8% of each lot, capped at eight seconds, is a tour.
+
+The driver plans only the active lot. It schedules placements, mining,
+harbour panels, inventory trades, meals and camera travel before playback.
+Moving backward restores the prior cells and inventory. A seek across lots
+builds the destination world directly. Its frame includes `wildlife` and
+`lotSeed` so the native renderer can replace the previous world in one draw.
+Each frame includes all chunks touched by the current edit or seek,
+including exposed faces on the other side of chunk boundaries.
+Date timers keep their 18-second tour. Explore and Barter also start a
+new landscape after that tour. Everything runs offline.
 
 Explore marks a route with beacons. Barter stages exchanges at market stalls
 using temporary voxel edits. These modes and the original spectator view
@@ -53,25 +63,39 @@ countdown and remote remain independent of engine frames.
   install its locked Node dependencies with `npm ci` and set `COUNTDOWN` to
   the absolute path of this Kids Countdown checkout. From the disposable
   checkout root apply `patch -p1 < "$COUNTDOWN/Tools/WebSlingAutoplay/mesh.patch"`
-  once for the shaped beds, chests and fences. Copy `entry.ts` and
-  `architecture.ts` into the disposable checkout's `src/native-tv/`, and run
+  once for the shaped beds, chests, fences and edited chunk updates. Copy
+  `entry.ts`, `footing.ts`, `itinerary.ts` and `architecture.ts` into the disposable checkout's
+  `src/native-tv/`, and run
   `env -u NEXT_PUBLIC_PARTY_HOST node scripts/build-native-tv.mjs` (Node 24).
   Copy only `websling-tv.js`, `textures/` and `licenses/` from that output into
-  `Resources/native-tv`. No sounds, models, web interface, or game saves ship.
+  `Resources/native-tv`. Save the generated `bundle-manifest.json` here as
+  `upstream-build-manifest.json`. No sounds, models, web interface, or game saves ship.
   The exact upstream input/output digest inventory is recorded in
   `upstream-build-manifest.json`; its sound records describe disposable
   builder output, not files shipped by Kids Countdown.
 - `node Tools/WebSlingAutoplay/verify.mjs` exercises the packaged engine.
-  After building, copy `architecture.test.ts`, `camera.test.ts`, `duration.test.ts` and `mesh.test.ts` next to the sources and run
-  `npx --no-install vitest run src/native-tv/{architecture,camera,duration,mesh}.test.ts --maxWorkers=1`.
+  After building, copy `architecture.test.ts`, `camera.test.ts`, `duration.test.ts`,
+  `footing.test.ts` and `mesh.test.ts` next to the sources and run
+  `npx --no-install vitest run src/native-tv/{architecture,camera,duration,footing,mesh}.test.ts --maxWorkers=1`.
   Native tests exercise the JavaScriptCore bridge, SceneKit, timer preset model,
   and the Apple TV simulator's selection and pause flow.
 
-On Apple TV, iPhone and iPad the shared bridge passes the optional builder viewpoint to
-the offline driver. Its base pace is one edit every 0.412 seconds between actions, following
-the next placement at eye height before the final overview. Repeated edits
-are removed before playback. Between sites, the camera cuts to the next build
-without accelerating block placement.
+## Builder movement
+
+The driver groups nearby work on each layer and removes repeated edits.
+Each swing needs solid footing, space for the player and a clear view of
+the work within WebSling's five-block reach. The eye stays 1.6 blocks above
+the feet and turns independently. The player can stand still, walk along
+a row, or hop onto a one-block ledge with a 1.25-block apex. The hand
+follows the stride. Walking checks the floor and the width of the player's
+body along the route. A gap, a wall or a distant work area can require a
+cut to another supported position. High work without a natural foothold
+uses a temporary plank on a post. Seeking restores the underlying terrain.
+
+The base pace is one edit every 0.412 seconds with extra time for walking,
+jumps and inventory actions. Duration timers scale the whole sequence to
+fit the lot. Seeking samples the same position, gaze and hand motion as
+continuous playback. Date timers use the base pace.
 
 The builder's nine-slot bar and hand read the same planned edit as the camera.
 The first slot automatically equips a pickaxe, axe, shears, hoe or shovel
@@ -100,16 +124,14 @@ cycle. Twilight begins at 600 and 1,150 seconds. The sky follows elapsed
 timer time across pauses and changes of lot. Night visitors slip away at
 dawn and never target the builder.
 
-The driver checks the eye and the interpolated segment against the current
-voxel world. A blocked viewpoint rises to open air. The final shot tests
-exterior sight lines and, when the player is inside a structure, can cut
-to the open part of the pullback before animating. No edits are needed
-for camera clearance.
+The driver rechecks the eye and camera path against the live voxel world.
+An unexpected obstruction triggers a cut to open air. The final shot tests
+exterior sight lines and can cut outside before the camera pulls back.
 
-When the builder's eye-to-work ray meets a breakable obstruction, the matching tool
-takes a turn before the pending edit. Cacti, bamboo and cane are cleared from
-the top down. The camera keeps its original target. Completed construction,
-unbreakable blocks and blended surfaces are left intact by the sight check.
+The builder clears cacti, bamboo and cane from the top down before working
+on the ground beneath them. The camera follows the active tool and returns
+to the planned placement. Terrain and completed walls stay intact when
+the player needs another angle.
 
 Sydney uses a 75 × 51 × 45 harbour model, including its submerged base.
 A builder swing assembles a local panel of up to 3 × 3 × 3 individually

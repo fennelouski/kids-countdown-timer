@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { BlockType as B } from "@/types/game";
 import { BLOCKS } from "@/config/blocks";
-import { design, monuments, residences } from "./architecture";
+import { design, monuments, quickBuilds, residences } from "./architecture";
 
 test("the thirty reproducible plans fit the streamed world and use real block materials", () => {
   expect(residences).toHaveLength(21);
@@ -26,9 +26,46 @@ test("the thirty reproducible plans fit the streamed world and use real block ma
   expect(signatures.size).toBe(30);
 });
 
+const seeds = [...Array.from({length:10},(_,i)=>i),0xffffffff];
+
+test("seeded homes and compact builds vary in outline as well as materials", () => {
+  const shapes = new Map<string,number>();
+  for (let i=0;i<30+quickBuilds.length;i++) {
+    if (i>=residences.length && i<30) continue;
+    const outlines = new Set<string>(), materials = new Set<string>();
+    for (const seed of seeds) {
+      const {name,edits} = design(i,seed);
+      expect(JSON.stringify(design(i,seed).edits),name).toBe(JSON.stringify(edits));
+      expect(edits.every(({p:[x,y,z],t})=>Math.abs(x)<=14 && Math.abs(z)<=14 &&
+        y>=-1 && y<=24 && t!==B.Air && !!BLOCKS[t]),name).toBe(true);
+      const positions = edits.map(e=>e.p.join(",")).join(" ");
+      expect(shapes.get(positions) ?? i,name).toBe(i);
+      shapes.set(positions,i);
+      // Measure the skyline at each x, ignoring colors and interior details.
+      const skyline = Array(29).fill(-1);
+      for (const {p:[x,y]} of edits) skyline[x+14]=Math.max(skyline[x+14],y);
+      outlines.add(skyline.join(","));
+      materials.add([...new Set(edits.map(e=>e.t))].sort().join(","));
+    }
+    expect(outlines.size).toBeGreaterThanOrEqual(3);
+    expect(materials.size).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("compact tiers grow in work even across different seeds", () => {
+  for (const first of [30,31]) {
+    let previous=0;
+    for (let i=first;i<30+quickBuilds.length;i+=2) {
+      const sizes=seeds.map(seed=>design(i,seed).edits.length);
+      expect(Math.min(...sizes)).toBeGreaterThan(previous);
+      previous=Math.max(...sizes);
+    }
+  }
+});
+
 test("every residence retains the amenities from earlier tiers", () => {
-  for (let i=0;i<residences.length;i++) {
-    const {name, edits} = design(i);
+  for (let i=0;i<residences.length;i++) for (const seed of seeds) {
+    const {name, edits} = design(i,seed);
     const at = (x:number,y:number,z:number) => edits.find(e=>e.p[0]===x && e.p[1]===y && e.p[2]===z)?.t;
     const count = (t:B)=>edits.filter(e=>e.t===t).length;
     const w=i>=10 ? 7 : 5+i%2, d=i>=10 ? 5 : 4;

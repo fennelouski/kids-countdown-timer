@@ -4569,10 +4569,6 @@
       "sha256": "589e568252d7dc5a28455e1fcdaf8cda0a9dd94232d8d08cc9316631b8c5f058"
     },
     {
-      "path": "src/engine/mesh/angles.test.ts",
-      "sha256": "4a4913b78c3a788d1e4134b38ab60a218643cf374013fd5f71be3f6fc3e3b02b"
-    },
-    {
       "path": "src/engine/mesh/ao.test.ts",
       "sha256": "f68de70ce76cf473c8cd27fa171fac444b39b570fe9c720e78d06cb9733b2a95"
     },
@@ -6666,7 +6662,7 @@
     },
     {
       "path": "src/native-tv/architecture.ts",
-      "sha256": "51beb9b4d1d5228c6c775de98dc09c776417cbf94a7d87a9531b3abcea42bafe"
+      "sha256": "e7f7b9fa9b81b84f64d63b9a98c7957e09cfff9771505b1b9611a2c8e6d2dd7e"
     },
     {
       "path": "src/native-tv/core.test.ts",
@@ -6674,11 +6670,19 @@
     },
     {
       "path": "src/native-tv/core.ts",
-      "sha256": "63096886720b95869248c17340dd6aaea76c7ae011944ac48249b948b59b7faa"
+      "sha256": "3e0ea9b3b1af0583d6981ab551ac57444a2e22bbe7c18ce80d298e996fa53983"
     },
     {
       "path": "src/native-tv/entry.ts",
-      "sha256": "bd3ef42965de5d98ca3a1c26834dcef6e20899a365087a5a124d508e30ab55e4"
+      "sha256": "538b0b998c05583166a10190b04724b745a72ac74011f05655a760042cd742d0"
+    },
+    {
+      "path": "src/native-tv/footing.ts",
+      "sha256": "7a87b543a575409bbee739f44497b6bb6a5e80b1f90e9076dd2f75514a21e5d9"
+    },
+    {
+      "path": "src/native-tv/itinerary.ts",
+      "sha256": "d675522ace7669fac229d0e03a88032b32ee9f9b0558122cd3632d87bc864b4a"
     },
     {
       "path": "src/native-tv/party.ts",
@@ -7233,7 +7237,7 @@
       "sha256": "41338020b91715652fe2e33e3f0fdc25900dd0afdc6021bcf3e8aebe8e2566f0"
     }
   ],
-  "sourceAggregate": "1e9d99dd46f5166f5231098f0e866d71e9f24698316cd71d0ca205de94783e96",
+  "sourceAggregate": "3c8909c6d6296aebb38440a0662b4e2c0a1a88e4438ad0c0674c8afffc0534bd",
   "files": [
     {
       "path": "licenses/Monocraft-OFL.txt",
@@ -9392,8 +9396,8 @@
     },
     {
       "path": "websling-tv.js",
-      "sha256": "0ca599416b2adcc5e6d1747d8109cb9a4ff7aecec02866b17989e423dd5c616d",
-      "byteCount": 280026
+      "sha256": "5382bd877991418969211b8d7bc4cc072246166ac55442e97f9e73e7f41a3d39",
+      "byteCount": 285756
     }
   ],
   "runtimeVerified": false,

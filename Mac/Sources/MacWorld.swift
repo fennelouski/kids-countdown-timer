@@ -45,6 +45,7 @@ struct MacWorld: NSViewRepresentable {
 struct MacBackdrop: View {
     let timer: Countdown
     let sample: TimerSample
+    let now: Date
     let motion: Bool
     let reducedMotion: Bool
 
@@ -59,8 +60,11 @@ struct MacBackdrop: View {
                                      pullBack: timer.animatesLandscape && !reducedMotion,
                                      buildSeconds: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.pausedAt ?? .now) : nil,
                                      buildDeadline: timer.kind == .duration ? timer.dueAt : nil,
-                                     runDuration: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.beganAt) : 0)
+                                     runDuration: timer.kind == .duration ? TimeInterval(timer.durationSeconds) : 0)
                     .id(timer.activeWebSlingSeed)
+            } else if timer.theme == .hwvh {
+                HWvHAutoplayView(timer: timer, now: now, animate: motion)
+                    .id(timer.activeHWvHSeed)
             } else if let art = timer.dateIllustration {
                 CalendarScene(style: art, animate: motion, finishAge: age)
             } else if let style = timer.burningFuse, Self.metalAvailable {

@@ -29,7 +29,29 @@ struct LibraryScreen: View {
     @State private var library: Library
 
     init() {
-        let library = Library(defaults: Self.launchDefaults)
+        let defaults = Self.launchDefaults
+        let library = Library(defaults: defaults)
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        let race = env["KIDS_HWVH_SEEK_QA"] == "1"
+        if defaults !== UserDefaults.standard, library.timers.isEmpty,
+           race || env["KIDS_WEBSLING_SEEK_QA"] == "1" {
+            // Start partway through a known sequence to exercise both remote directions.
+            let now = Date.now
+            var timer = Countdown.duration(title: race ? "HWvH QA" : "WebSling QA", minutes: 5,
+                                           theme: race ? .hwvh : .webSling, now: now - 120)
+            if race {
+                timer.hwvhSeed = 13 // Loop-de-Leap to Mount Kaboom on a minute skip.
+            } else {
+                timer.webSlingLook = .init(world: .meadow, activity: .cabin)
+                timer.webSlingSeed = 2
+            }
+            let paused = timer.toggledPause(at: now)
+            library.save(paused)
+            library.remember(paused.id, at: now)
+            _selected = State(initialValue: paused)
+        }
+        #endif
         PreviewCache.preload(library.timers)
         _library = State(initialValue: library)
     }
@@ -500,8 +522,9 @@ private enum MetalPreviewFixture {
             return Countdown(title: env["KIDS_DATE_PREVIEW_NAME"] ?? theme.title, theme: theme, kind: .date, minutes: 1,
                              beganAt: now, dueAt: now.addingTimeInterval(Double(days * 86400 + time)))
         }
-        let limit: Double = FuseStyle(theme: theme) != nil ? 86400 : theme.isCastle ? 1200 : 180
-        let seconds = min(limit, max(12, Double(env["KIDS_METAL_PREVIEW_SECONDS"] ?? "23") ?? 23))
+        let limit: Double = FuseStyle(theme: theme) != nil ? 86400 : (theme.isCastle || theme == .webSling) ? 1200 : 180
+        let requested = min(limit, max(12, Double(env["KIDS_METAL_PREVIEW_SECONDS"] ?? "23") ?? 23))
+        let seconds = theme.isAutoplay ? max(30, (requested / 30).rounded() * 30) : requested
         let offset = min(seconds + FuseWorld.celebrationDuration + 1, max(0, Double(env["KIDS_METAL_PREVIEW_ELAPSED"] ?? "0") ?? 0))
         let began = now.addingTimeInterval(-offset)
         var look = RideAppearance(layout: env["KIDS_METAL_RIDE_LAYOUT"].flatMap(RideLayout.init(rawValue:)) ?? .canyonBend,
@@ -511,9 +534,19 @@ private enum MetalPreviewFixture {
         look.texturePack = env["KIDS_METAL_RIDE_TEXTURE"]
         look.inversions = env["KIDS_METAL_RIDE_INVERSIONS"].flatMap(Int.init).flatMap(RideInversions.init(rawValue:))
         var preview = Countdown(title: theme == .coaster ? look.layout.title : theme.title, theme: theme,
-                         kind: .duration, minutes: 1, beganAt: began, dueAt: began.addingTimeInterval(seconds),
+                         kind: .duration, minutes: theme.isAutoplay ? Int(seconds)/60 : 1,
+                         extraSeconds: theme.isAutoplay ? Int(seconds)%60 : 0, beganAt: began, dueAt: began.addingTimeInterval(seconds),
                          ride: theme == .coaster ? look : nil, showProgressBar: env["KIDS_METAL_PREVIEW_PROGRESS"] != "off")
-        if (theme == .coaster || FuseStyle(theme: theme) != nil) && env["KIDS_METAL_PREVIEW_FREEZE"] == "1" { preview.pausedAt = now }
+        if theme == .hwvh {
+            preview.hwvhTrack = env["KIDS_HWVH_TRACK"].flatMap(Int.init).flatMap(HWvHTrack.init(rawValue:))
+            preview.hwvhSeed = 0
+        }
+        if theme == .webSling {
+            preview.webSlingLook = .init(world: env["KIDS_WEBSLING_WORLD"].flatMap(WebSlingLook.World.init(rawValue:)) ?? .meadow,
+                                        activity: env["KIDS_WEBSLING_ACTIVITY"].flatMap(WebSlingLook.Activity.init(rawValue:)) ?? .cabin)
+            preview.webSlingSeed = env["KIDS_WEBSLING_SEED"].flatMap(UInt32.init) ?? 2
+        }
+        if (theme == .coaster || theme.isAutoplay || FuseStyle(theme: theme) != nil) && env["KIDS_METAL_PREVIEW_FREEZE"] == "1" { preview.pausedAt = now }
         if FuseStyle(theme: theme) != nil {
             preview.fuseSeed = env["KIDS_METAL_FUSE_SEED"].flatMap(UInt32.init) ?? 172
         }

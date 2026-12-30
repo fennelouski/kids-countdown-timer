@@ -1,5 +1,6 @@
 import SwiftUI
 import SceneKit
+import simd
 #if os(macOS)
 import AppKit
 #else
@@ -38,6 +39,7 @@ struct WebslingTVFrame: Decodable, Sendable {
         }
     }
     let wildlife: [Route]?
+    let lotSeed: UInt32?
     struct Site: Decodable, Sendable {
         let index: Int
         let center: [Float]
@@ -134,7 +136,8 @@ final class WebslingTVBridge: @unchecked Sendable {
                     context.exception = nil
                     let result = function.call(withArguments: arguments)
                     if let exception = context.exception { throw WebslingTVError.game(exception.toString() ?? "World engine failed.") }
-                    let responseLimit = method != "step" ? 24 * 1024 * 1024 : 4 * 1024 * 1024
+                    // A timed step can cross a lot boundary or remesh a whole building on a seek.
+                    let responseLimit = (method == "step" && arguments.count == 1 ? 4 : 24) * 1024 * 1024
                     guard let json = result?.toString(), let bytes = json.data(using: .utf8), bytes.count <= responseLimit else { throw WebslingTVError.badResponse }
                     let envelope = try JSONDecoder().decode(Response<T>.self, from: bytes)
                     guard envelope.ok, let value = envelope.value else { throw WebslingTVError.game(envelope.error ?? "World action failed.") }
@@ -325,10 +328,12 @@ final class WebSlingScene: ObservableObject {
     private let mesher = WebslingTVMeshBuilder()
     private var chunks: [String: SCNNode] = [:]
     @Published private(set) var kit: BuilderKit?
+    private(set) var cameraCut = 0
     @Published private(set) var ready = false
     private var shown = false
     private var inFlight = false
     private var pendingFrame: WebslingTVFrame?
+    private var needsStart = true
     private(set) var frameCount = 0
     private(set) var blocksPlaced = 0
     private var completedSites = 0
@@ -456,60 +461,67 @@ final class WebSlingScene: ObservableObject {
     var runDuration: TimeInterval = 0
     var countdownDeadline: Date?
 
-    private func plannedStart(_ arguments: [String], seconds: TimeInterval?) -> [String] {
-        guard let seconds else { return arguments }
-        // Argument five is the legacy explicit design. Timed runs choose
-        // from the live time budget instead, including a resumed timer.
-        return Array(arguments.prefix(4)) + [arguments.count > 4 ? arguments[4] : "", String(max(1, seconds))]
-    }
-
     func show(seed: UInt32, look: WebSlingLook, animate: Bool, buildSeconds: TimeInterval? = nil) async {
-        do {
-            try await waitForLatestRequest()
-            if !ready {
-                lotSeed = seed
-                elapsed = max(0, runDuration - (buildSeconds ?? runDuration))
-                let arguments = [String(seed), look.world.rawValue, look.activity.rawValue, "builder"]
-                let initial = try await request("start", arguments: plannedStart(arguments, seconds: buildSeconds))
-                // The startup draw contains no simulated time. Keep it even if the
-                // timer just paused; the companion view may display it as a still.
-                try apply(initial)
-                ready = true
-            }
-            guard animate else { return }
-            while !Task.isCancelled {
+        var retryDelay = 250
+        let fallbackDeadline = buildSeconds.map { Date().addingTimeInterval($0) }
+        while !Task.isCancelled {
+            do {
                 let start = ContinuousClock.now
                 try await waitForLatestRequest()
+                if !needsStart && !animate && buildSeconds == nil { return }
                 if let deferred = pendingFrame {
                     pendingFrame = nil
                     try apply(deferred)
                 }
-                // A fresh world is prepared only after the finished building's
-                // tour. A paused timer stays on the same lot.
+                // Paused timers use their frozen clock, even if the wall-clock deadline
+                // has passed. Keep the original project budget through every edit.
+                let clock = animate ? (countdownDeadline ?? fallbackDeadline)?.timeIntervalSinceNow : buildSeconds
+                let remaining = clock.map { max(0, $0) }
                 let frame: WebslingTVFrame
-                if let countdownDeadline, countdownDeadline.timeIntervalSinceNow < 30 { nextLot = nil }
-                if let nextLot {
-                    frame = try await request("start", arguments: plannedStart(nextLot, seconds: countdownDeadline?.timeIntervalSinceNow))
-                } else {
-                    var tick = ["0.05"]
-                    if let countdownDeadline {
-                        tick.append(String(max(0, countdownDeadline.timeIntervalSinceNow)))
+                if needsStart {
+                    lotSeed = seed
+                    var arguments = [String(seed), look.world.rawValue, look.activity.rawValue, "builder"]
+                    if let remaining {
+                        if runDuration <= 0 { runDuration = max(1, remaining) }
+                        arguments += ["", String(runDuration), String(remaining)]
                     }
+                    frame = try await request("start", arguments: arguments)
+                } else if let nextLot {
+                    // Only date timers still rotate designs from the native side.
+                    frame = try await request("start", arguments: nextLot)
+                } else {
+                    var tick = [animate ? "0.05" : "0"]
+                    if let remaining { tick.append(String(remaining)) }
                     frame = try await request("step", arguments: tick)
                 }
-                if Task.isCancelled {
+                if Task.isCancelled && remaining != nil {
+                    // A cancelled delta may contain the only copy of changed chunks.
+                    // Timed runs can reconstruct all of them at the latest clock.
+                    needsStart = true
+                    return
+                }
+                if Task.isCancelled && !needsStart {
                     pendingFrame = frame
                     return
                 }
-                try apply(frame)
+                try apply(frame, remaining: remaining, still: !animate)
+                needsStart = false
+                if !ready { ready = true }
+                guard animate else { return }
+                retryDelay = 250
                 try await Task.sleep(until: start.advanced(by: .milliseconds(50)), clock: .continuous)
+            } catch is CancellationError { return }
+            catch {
+                // Keep the last good scene visible while rebuilding at the current clock.
+                #if DEBUG
+                NSLog("WebSling Autoplay: %@", error.localizedDescription)
+                #endif
+                guard buildSeconds != nil else { return }
+                needsStart = true
+                guard animate || retryDelay == 250 else { return }
+                try? await Task.sleep(for: .milliseconds(retryDelay))
+                retryDelay = min(4000, retryDelay * 2)
             }
-        } catch is CancellationError { return }
-        catch {
-            // Keep the last valid frame. The independent timer never waits.
-            #if DEBUG
-            NSLog("WebSling Autoplay: %@", error.localizedDescription)
-            #endif
         }
     }
 
@@ -565,7 +577,7 @@ final class WebSlingScene: ObservableObject {
         SCNTransaction.commit()
     }
 
-    private func apply(_ frame: WebslingTVFrame) throws {
+    private func apply(_ frame: WebslingTVFrame, remaining: TimeInterval? = nil, still: Bool = false) throws {
         guard frame.version == 1, frame.position.count == 3, frame.position.allSatisfy(\.isFinite),
               frame.yaw.isFinite, frame.pitch.isFinite else { throw WebslingTVError.badResponse }
         guard frame.overview.count == 3, frame.overview.allSatisfy(\.isFinite) else { throw WebslingTVError.badResponse }
@@ -575,6 +587,7 @@ final class WebSlingScene: ObservableObject {
         }) else { throw WebslingTVError.badResponse }
         guard let nextKit = frame.kit, (1...9).contains(nextKit.slots.count),
               nextKit.slots.indices.contains(nextKit.selected), (0...1).contains(nextKit.swing),
+              (-1...1).contains(nextKit.stride ?? 0),
               (0...10).contains(nextKit.health), (0...10).contains(nextKit.food)
         else { throw WebslingTVError.badResponse }
         if let lot = frame.site {
@@ -582,19 +595,22 @@ final class WebSlingScene: ObservableObject {
                   (1...46).contains(lot.radius), (1...44).contains(lot.height)
             else { throw WebslingTVError.badResponse }
         }
-        blocksPlaced = frame.blocksPlaced
         let updates = try nodes(for: frame.chunks)
+        blocksPlaced = frame.blocksPlaced
         SCNTransaction.begin()
         defer { SCNTransaction.commit() }
         SCNTransaction.animationDuration = 0
-        if nextLot != nil {
+        if frame.wildlife != nil {
+            // A new world may reuse the previous design index, chunk IDs and chip IDs.
+            if let seed = frame.lotSeed { lotSeed = seed }
             for chunk in chunks.values { chunk.removeFromParentNode() }
             chunks.removeAll()
+            updateChips([])
             shown = false
             nextLot = nil
         }
         let harbour = frame.site?.index == 29
-        if site?.index != frame.site?.index {
+        if frame.wildlife != nil || site?.index != frame.site?.index {
             sea?.removeFromParentNode()
             sea = nil
             if harbour, let center = frame.site?.center {
@@ -618,22 +634,34 @@ final class WebSlingScene: ObservableObject {
             scene.rootNode.addChildNode(node)
         }
         updateChips(frame.fragments)
-        if frame.cut { camera.removeAllAnimations() }
+        let cut = !shown || frame.cut || still || completedSites != frame.completed
+        if cut {
+            camera.removeAllAnimations()
+            cameraCut &+= 1
+        }
         // Interpolate gaze within a site. Cut between sites to avoid crossing walls.
-        SCNTransaction.animationDuration = shown && !frame.cut && completedSites == frame.completed ? 0.049 : 0
+        SCNTransaction.animationDuration = cut ? 0 : 0.049
         completedSites = frame.completed
         SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .linear)
         camera.position = SCNVector3(frame.position[0], frame.position[1] + 1.6, frame.position[2])
-        camera.eulerAngles = SCNVector3(frame.pitch, frame.yaw, 0)
-        if shown {
-            if let countdownDeadline {
-                elapsed = max(0, runDuration - max(0,countdownDeadline.timeIntervalSinceNow))
-            } else { elapsed += 0.05 }
-        }
+        // Equivalent quaternions have opposite signs. Pick the nearest one
+        // when a continuous turn crosses ±π, without accumulating yaw.
+        let yaw = simd_quatf(angle: frame.yaw, axis: [0, 1, 0])
+        let pitch = simd_quatf(angle: frame.pitch, axis: [1, 0, 0])
+        let gaze = yaw * pitch
+        let flip = !cut && simd_dot(camera.simdOrientation.vector, gaze.vector) < 0
+        camera.simdOrientation = flip ? simd_quatf(vector: -gaze.vector) : gaze
+        if let remaining {
+            elapsed = runDuration - remaining
+            // Added time before the original opening belongs to the preceding
+            // solar cycle. Wildlife keeps moving throughout those earlier lots.
+            if elapsed < 0 { elapsed += ceil(-elapsed / 1200) * 1200 }
+        } else if shown { elapsed += 0.05 }
         ambience.update(scene: scene, camera: camera, frame: frame, seed: lotSeed,
                         elapsed: elapsed, duration: runDuration)
         let visibleKit = frame.touring == true ? nil : nextKit
         if kit != visibleKit { kit = visibleKit }
+        else if cut && ready { objectWillChange.send() }
         shown = true
         frameCount += 1
     }
@@ -653,6 +681,7 @@ struct BuilderKit: Decodable, Equatable, Sendable {
     let incoming: Block?
     let reserve: [Block]
     let pantry: [String]
+    var stride: CGFloat? = nil
 }
 
 @MainActor
@@ -661,12 +690,25 @@ private struct BuilderOverlay: UIViewRepresentable {
     typealias NSViewType = BuilderPanel
     #endif
     let kit: BuilderKit
+    let cameraCut: Int
     func makeUIView(context: Context) -> BuilderPanel { BuilderPanel() }
-    func updateUIView(_ view: BuilderPanel, context: Context) { view.kit = kit }
+    func updateUIView(_ view: BuilderPanel, context: Context) {
+        view.kit = kit
+        view.cameraCut = cameraCut
+    }
 }
 
 @MainActor
 final class BuilderPanel: UIView {
+    var cameraCut = 0 {
+        didSet {
+            guard oldValue != cameraCut else { return }
+            // Even a seek to the same slot must discard the old swing.
+            began = 0
+            display?.isPaused = true
+            setNeedsDisplay()
+        }
+    }
     var kit: BuilderKit? {
         didSet {
             guard oldValue != kit else { return }
@@ -674,17 +716,19 @@ final class BuilderPanel: UIView {
                 && oldValue?.incoming?.id == kit?.incoming?.id && window != nil
             priorSwing = moving ? priorSwing + ((oldValue?.swing ?? 0)-priorSwing)*mix : (kit?.swing ?? 0)
             priorProgress = moving ? priorProgress + ((oldValue?.actionProgress ?? 0)-priorProgress)*mix : (kit?.actionProgress ?? 0)
+            priorStride = moving ? priorStride + ((oldValue?.stride ?? 0)-priorStride)*mix : (kit?.stride ?? 0)
             began = CACurrentMediaTime()
             display?.isPaused = !moving
             setNeedsDisplay()
         }
     }
-    private var priorSwing: CGFloat = 0, priorProgress: CGFloat = 0
+    private var priorSwing: CGFloat = 0, priorProgress: CGFloat = 0, priorStride: CGFloat = 0
     private var began: CFTimeInterval = 0
     private var display: CADisplayLink?
     private var mix: CGFloat { window == nil ? 1 : min(1, (CACurrentMediaTime()-began)/0.05) }
     private var displayedSwing: CGFloat { priorSwing + ((kit?.swing ?? 0)-priorSwing)*mix }
     private var displayedProgress: CGFloat { priorProgress + ((kit?.actionProgress ?? 0)-priorProgress)*mix }
+    private var displayedStride: CGFloat { priorStride + ((kit?.stride ?? 0)-priorStride)*mix }
     #if os(macOS)
     override var isFlipped: Bool { true }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); resetDisplay() }
@@ -1055,7 +1099,32 @@ final class BuilderPanel: UIView {
             return
         }
 
+        // The teal work shirt matches the little builder in the pack. Draw
+        // the grip before the object so its texture and working edge stay clear.
+        func grip(_ x: CGFloat, _ y: CGFloat) {
+            ctx.saveGState()
+            ctx.translateBy(x:x, y:y)
+            ctx.rotate(by:-0.65)
+            box(-32,16,69,420,ink)
+            box(-29,20,42,420,0x30718d)
+            box(-29,20,8,420,0x3fcdc2)
+            box(13,20,21,420,0x214664)
+            box(-33,24,71,16,ink)
+            box(-30,26,44,11,0x3fcdc2)
+            box(14,26,21,11,0x2b8893)
+            box(-29,-21,61,48,ink)
+            box(-26,-18,40,42,0xf6bd87)
+            box(-26,-18,40,8,0xffd4a3)
+            box(14,-18,15,42,0xc87546)
+            box(-35,-12,22,29,ink)
+            box(-32,-9,16,23,0xdf915e)
+            box(-32,-9,16,7,0xffd4a3)
+            ctx.restoreGState()
+        }
+
         ctx.saveGState()
+        let stride = displayedStride * (1 - reach)
+        ctx.translateBy(x: 5 * stride, y: -4 * stride * stride)
         if eating, let snack=kit.snack {
             let time = (progress-0.43)/0.57
             let bite = pow(sin(.pi*time*3),2)
@@ -1063,6 +1132,7 @@ final class BuilderPanel: UIView {
             let lost = floor(time*3)*24
             ctx.translateBy(x:halfWidth*(0.68-0.51*bite),y:-66-51*bite)
             ctx.rotate(by:-0.18-0.32*bite)
+            grip(45,-5)
             ctx.saveGState()
             ctx.clip(to:CGRect(x:-75,y:-125+lost,width:150,height:152-lost))
             snackIcon(snack,x:-75,y:-125,size:150)
@@ -1075,9 +1145,10 @@ final class BuilderPanel: UIView {
             }
         } else if let held = kit.slots[kit.selected] {
             let lift = sin(.pi*reach) * (kit.recovering ? 8 : 35)
-            ctx.translateBy(x:halfWidth*(0.80-0.47*reach),y:-56-38*reach-lift)
+            ctx.translateBy(x:halfWidth*(0.70-0.37*reach),y:-88-20*reach-lift)
             ctx.rotate(by:0.07-0.43*reach)
-            item(held,x:-100,y:-100,size:205)
+            grip(83,33)
+            item(held,x:-88,y:-88,size:176)
         } else {
             let motion: (lift:CGFloat, pitch:CGFloat, sweep:CGFloat, edge:CGFloat)
             switch kit.tool {
@@ -1090,11 +1161,16 @@ final class BuilderPanel: UIView {
             let arc = sin(.pi*reach)
             let sweep = reach*motion.sweep
             let lift = arc*(kit.recovering ? -14 : motion.lift)
-            let pivot = halfWidth*(0.94-sweep) + 14*reach
-            ctx.translateBy(x:pivot,y:54+71*reach-lift)
+            let pivot = halfWidth*(0.94-sweep) + 14*reach - 36*(1-reach)
+            ctx.translateBy(x:pivot,y:24+65*reach-lift)
             ctx.rotate(by:-0.22*reach)
-            ctx.scaleBy(x:1-(1-motion.edge)*reach,y:1)
-            ctx.rotate(by:-0.85-motion.pitch*reach)
+            let edge = 1-(1-motion.edge)*reach
+            let tilt = -0.85-motion.pitch*reach
+            // Follow the handle without flattening the wrist as the tool turns.
+            let handle = CGPoint(x:53,y:-72).applying(CGAffineTransform(rotationAngle:tilt))
+            grip(handle.x*edge,handle.y)
+            ctx.scaleBy(x:edge,y:1)
+            ctx.rotate(by:tilt)
             item(nil,x:-38,y:-289,size:331)
         }
         ctx.restoreGState()
@@ -1230,6 +1306,7 @@ struct WebSlingAutoplayView: View {
     @State private var revealing = false
     @State private var capturedTour = false
     @StateObject private var model = WebSlingScene()
+    private enum Playback: Equatable { case running, still(Date?), finished }
 
     var body: some View {
         ZStack {
@@ -1240,7 +1317,7 @@ struct WebSlingAutoplayView: View {
                 Surface(scene: model.scene, camera: model.camera, playing: animate || revealing)
                     .overlay(.black.opacity(0.16))
                 if !finished, let kit = model.kit {
-                    BuilderOverlay(kit: kit)
+                    BuilderOverlay(kit: kit, cameraCut: model.cameraCut)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -1260,9 +1337,10 @@ struct WebSlingAutoplayView: View {
             capturedTour = true
             await PreviewCache.shared.store(image, as: look.previewID(seed: seed))
         }
-        .onChange(of: runDuration) { _, value in model.runDuration = value }
         .onChange(of: buildDeadline) { _, value in model.countdownDeadline = value }
-        .task(id: finished ? 2 : animate ? 1 : 0) {
+        // A minute button changes the deadline even while paused. The time sample
+        // itself changes every render and must never restart the playback loop.
+        .task(id: finished ? Playback.finished : animate ? .running : .still(buildDeadline)) {
             revealing = finished && (pullBack || finishDeadline != nil)
             model.countdownDeadline = buildDeadline
             model.runDuration = runDuration

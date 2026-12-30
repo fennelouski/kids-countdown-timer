@@ -318,7 +318,7 @@ private struct DesktopPlayer: View {
             ZStack {
                 let animated = scenePhase == .active && timer.animatesLandscape && !timer.isPaused && !sample.done && !reducedMotion
                 if sequence.photos.isEmpty {
-                    MacBackdrop(timer: timer, sample: sample, motion: animated, reducedMotion: reducedMotion)
+                    MacBackdrop(timer: timer, sample: sample, now: timeline.date, motion: animated, reducedMotion: reducedMotion)
                 } else {
                     Atmosphere(theme: timer.theme, ambient: false, elapsed: sample.elapsed, complete: sample.done, fullBleed: false)
                     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated)) { frame in
@@ -338,6 +338,8 @@ private struct DesktopPlayer: View {
                     LiveReadout(timer: timer, now: timeline.date) { value in
                         DesktopReadout(timer: timer, sample: value)
                     }
+                    .frame(maxHeight: timer.theme == .hwvh ? 114 : .infinity)
+                    .frame(maxHeight: .infinity, alignment: .top)
                     if timer.kind == .duration {
                         HStack(spacing: 14) {
                             if !sample.done {

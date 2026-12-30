@@ -427,6 +427,7 @@ private struct MobileEditor: View {
     @State private var material: FuseMaterial?
     @State private var random: Bool
     @State private var webLook: WebSlingLook
+    @State private var hwvhTrack: HWvHTrack?
     @State private var textSize: CountdownTextSize
     @State private var motion: Bool
     @State private var media: BackgroundMedia?
@@ -451,6 +452,7 @@ private struct MobileEditor: View {
         _random = State(initialValue: original?.randomLook == true)
         _theme = State(initialValue: original?.theme ?? .beams)
         _webLook = State(initialValue: original?.webSlingLook ?? .init(world: .meadow, activity: .cabin))
+        _hwvhTrack = State(initialValue: original?.hwvhTrack)
         _textSize = State(initialValue: original?.textSize ?? .standard)
         _motion = State(initialValue: original?.animatesLandscape ?? true)
     }
@@ -512,7 +514,8 @@ private struct MobileEditor: View {
                                 }
                             }
                             .accessibilityIdentifier("mobile-background")
-                            SceneOptions(timer: draft(at: .now), ride: $ride, material: $material, webLook: $webLook, random: $random)
+                            SceneOptions(timer: draft(at: .now), ride: $ride, material: $material, webLook: $webLook,
+                                         hwvhTrack: $hwvhTrack, random: $random)
                         }
                         let timer = draft(at: .now)
                         TimerSampleCard {
@@ -595,6 +598,9 @@ private struct MobileEditor: View {
         if builtIn == .webSling {
             timer.webSlingLook = webLook
             timer.webSlingSeed = original?.webSlingSeed ?? draftSeed
+        } else if builtIn == .hwvh && timer.randomLook != true {
+            timer.hwvhTrack = hwvhTrack
+            timer.hwvhSeed = original?.hwvhSeed ?? timer.activeHWvHSeed
         }
         timer.textSizeOverride = textSize
         return timer
@@ -720,7 +726,7 @@ private struct MobileMinuteEntry: View {
     }
 }
 
-// Restrict only the window hosting a phone's full-screen WebSling player.
+// Restrict only the window hosting a phone's full-screen autoplay scene.
 // External displays and tablets retain their usual orientation support.
 @MainActor
 private final class PlaybackOrientationDelegate: NSObject, UIApplicationDelegate {
@@ -791,7 +797,7 @@ private struct MobilePlayer: View {
     @State private var display = TimerDisplaySession()
 
     private var landscapeOnly: Bool {
-        !duo && timer.theme == .webSling && UIDevice.current.userInterfaceIdiom == .phone
+        !duo && timer.theme.isAutoplay && UIDevice.current.userInterfaceIdiom == .phone
     }
 
     private enum PlaybackControl: Hashable { case pause, restart, edit, library }
@@ -865,7 +871,7 @@ private struct MobilePlayer: View {
     private func standardPlayback(sample: TimerSample, date: Date) -> some View {
         ZStack {
             if display.presenting {
-                // Keep only one live Metal or WebSling renderer on the device.
+                // Keep only one live renderer on the device.
                 timer.theme.colors.0.ignoresSafeArea()
             } else if landscapeOnly {
                 // Keep the portrait frame clear while UIKit rotates or if rotation is unavailable.
@@ -910,9 +916,11 @@ private struct MobilePlayer: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    if timer.theme == .webSling { Color.clear.frame(height: 54) }
-                    else { Spacer(minLength: 12) }
-                    readout.frame(maxHeight: timer.theme == .webSling ? 100 : 330)
+                    if timer.theme.isAutoplay {
+                        // Keep the clock between the corner buttons, above the cars.
+                        Color.clear.frame(height: timer.theme == .hwvh && !controlsVisible ? 4 : 54)
+                    } else { Spacer(minLength: 12) }
+                    readout.frame(maxHeight: timer.theme.isAutoplay ? (landscapeOnly && timer.theme == .hwvh ? 78 : 100) : 330)
                     Spacer(minLength: 12)
                 }
                 .allowsHitTesting(false)
@@ -1004,14 +1012,14 @@ private struct MobilePlayer: View {
                             .multilineTextAlignment(.center).lineLimit(2)
                             .shadow(radius: 5)
                     }
-                    if !folded && (timer.kind == .date || timer.theme != .webSling) {
+                    if !folded && (timer.kind == .date || !timer.theme.isAutoplay) {
                         Spacer(minLength: 0)
                     }
                     LiveReadout(timer: timer, now: date) { value in
                         MobileReadout(sample: value, kind: timer.kind, size: timer.textSize,
                                       expanded: folded || min(size.width, size.height) > 500)
                     }
-                        .frame(maxHeight: folded || sample.seconds <= FinaleDigit.start + 1 ? .infinity : desk.height * (timer.theme == .webSling ? 0.23 : 0.32))
+                        .frame(maxHeight: folded || sample.seconds <= FinaleDigit.start + 1 ? .infinity : desk.height * (timer.theme.isAutoplay ? 0.23 : 0.32))
                     if !folded && timer.kind != .date { Spacer(minLength: 0) }
                 }
                 .padding(.vertical, edge)
@@ -1236,8 +1244,15 @@ struct MobileWorld: View {
                                  pullBack: !preview && timer.animatesLandscape && !reduceMotion && scenePhase == .active,
                                 buildSeconds: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.pausedAt ?? (preview ? date : Date())) : nil,
                                 buildDeadline: timer.kind == .duration && !preview ? timer.dueAt : nil,
-                                runDuration: timer.kind == .duration ? timer.dueAt.timeIntervalSince(timer.beganAt) : 0)
+                                runDuration: timer.kind == .duration ? TimeInterval(timer.durationSeconds) : 0)
                 .id(timer.activeWebSlingSeed)
+        } else if timer.theme == .hwvh {
+            if preview {
+                HWvHStill(track: timer.hwvhTrack, seed: timer.activeHWvHSeed)
+            } else {
+                HWvHAutoplayView(timer: timer, now: date, animate: motion)
+                    .id(timer.activeHWvHSeed)
+            }
         } else if let style = timer.dateIllustration {
             CalendarScene(style: style, animate: motion, finishAge: age)
         } else if let style = timer.burningFuse {

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const actions = new Set(('launch create edit delete duration date finish restart pause resume adjust ' +
-  'photo video export airplay coaster fuse scenery castle webSling other short medium long').split(' '))
+  'photo video export airplay coaster fuse scenery castle webSling hwvh other short medium long').split(' '))
 const platforms = new Set(['iOS','macOS','tvOS'])
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const object = v => v && typeof v === 'object' && !Array.isArray(v)

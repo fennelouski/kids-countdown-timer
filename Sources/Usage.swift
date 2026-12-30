@@ -23,7 +23,7 @@ final class Usage {
     }()
     enum Action: String, CaseIterable {
         case launch, create, edit, delete, duration, date, finish, restart, pause, resume, adjust
-        case photo, video, export, airplay, coaster, fuse, scenery, castle, webSling, other
+        case photo, video, export, airplay, coaster, fuse, scenery, castle, webSling, hwvh, other
         case short, medium, long
     }
 
@@ -106,6 +106,7 @@ final class Usage {
         let scene: Action
         if let media = timer.backgroundMedia { scene = media.isVideo ? .video : .photo }
         else if timer.theme == .webSling { scene = .webSling }
+        else if timer.theme == .hwvh { scene = .hwvh }
         else if timer.theme == .coaster { scene = .coaster }
         else if timer.theme.isCastle { scene = .castle }
         else if timer.burningFuse != nil { scene = .fuse }

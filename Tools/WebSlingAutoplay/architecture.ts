@@ -1,6 +1,7 @@
 // Local coordinates: +Z is the entrance. A plan contains only the final
 // material at each address. Build back to front so we can see into the rooms.
 import { BlockType as B } from "@/types/game";
+import { variation } from "./itinerary";
 
 export const residences = [
   "Honeycomb Cottage", "Saltwind Casita", "Fern Library", "Rosewater Court", "Sunroom House",
@@ -64,11 +65,26 @@ class Plan {
 }
 const signs = [-1,1];
 
-function home(a: Plan, id: number) {
-  const [wall,beam,roof,trim] = palettes[id]!;
+// A flat deck, swept corners, a ridged cap or a pyramid. Return the actual
+// summit so the finial, flag or light stays attached to every roof.
+function crown(a: Plan, x: number, z: number, y: number, r: number, profile: number, roof: B, trim: B) {
+  a.terrace(x,z,r,r,y,roof);
+  if (!profile) return y;
+  if (profile===1) {
+    for (const s of signs) for (const t of signs) a.put(x+s*r,y+1,z+t*r,trim);
+  }
+  for (let i=1;i<=r;i++) {
+    a.terrace(x,z,r-i,profile===2 ? r : r-i,y+i,i===r ? trim : roof);
+  }
+  return y+r;
+}
+
+function home(a: Plan, id: number, variant: number) {
+  const [wall,beam] = palettes[id]!;
+  const [,,roof,trim] = palettes[(id+Math.floor(variant/5))%palettes.length]!;
   const timber = id >= 5, family = id >= 10, resort = id >= 15, castle = id >= 18;
   const w = family ? 7 : 5 + id % 2, d = family ? 5 : 4;
-  const style = id % 5;
+  const style = (id+variant) % 5;
   // Chamfered corners, deep window seats, a continuous cornice and a front stoop.
   a.terrace(0,0,w,d,0,B.Planks);
   a.rim(-w,0,-d,w,d,beam);
@@ -122,7 +138,7 @@ function home(a: Plan, id: number) {
   if (!timber) {
     a.terrace(0,0,w+1,d+1,5,roof);
     if (style===0) { // sunflower awning and brick chimney
-      a.post(-3,-2,5,7,B.Bricks);
+      if (id!==0) a.post(-3,-2,5,7,B.Bricks);
       for (let x=-3;x<=3;x++) a.put(x,4,d+1,x%2 ? trim : B.Wool);
     } else if (style===1) { // stepped adobe skyline
       a.rim(-w,6,-d,w,d,wall);
@@ -192,6 +208,25 @@ function home(a: Plan, id: number) {
     a.put(0,6,d-1,B.Lamp);
     a.box(-2,7,d-1,2,7,d+1,trim);
     a.box(-1,8,d-1,1,8,d,roof);
+  }
+  // Give the smaller houses distinct outlines even when two lots roll the
+  // same roof. The wider homes below already have their own wings and bays.
+  if (id===0 || id===5) {
+    a.post(-w-1,-2,0,8,B.Bricks);
+    a.put(-w-1,9,-2,B.Slab);
+  } else if (id===2 || id===7) {
+    // An open pergola with a leafy canopy beside the dining room.
+    for (const z of [-2,2]) a.post(-w-3,z,0,4,beam);
+    a.box(-w-3,4,-2,-w-3,4,2,beam);
+    for (const z of [-2,0,2]) {
+      a.box(-w-3,4,z,-w-1,4,z,beam);
+      a.box(-w-3,5,z,-w-2,5,z,B.Leaves);
+    }
+  } else if (id===3 || id===8) {
+    // A flowering arch over the front path.
+    for (const s of signs) a.post(s*2,d+4,0,3,beam);
+    a.box(-2,4,d+4,2,4,d+4,B.Leaves);
+    for (const x of [-2,0,2]) a.put(x,5,d+4,B.Flower);
   }
   // Distinct additions to the family floor plans.
   if (family) {
@@ -313,12 +348,12 @@ function home(a: Plan, id: number) {
     }
     for (const x of [-11,11]) for (const z of [-10,13]) {
       for (let y=0;y<=5;y++) a.rim(x-1,y,z-1,x+1,z+1,masonry);
-      a.terrace(x,z,1,1,6,roof);
-      a.put(x,7,z,B.Lamp);
-      a.put(x,8,z,trim);
-      a.post(x,z,9,11,B.Fence);
-      a.box(x+1,10,z,x+2,11,z,roof);
-      a.put(x+3,11,z,trim);
+      const cap=crown(a,x,z,6,1,variant%4,roof,trim);
+      a.put(x,cap+1,z,B.Lamp);
+      a.put(x,cap+2,z,trim);
+      a.post(x,z,cap+3,cap+5,B.Fence);
+      a.box(x+1,cap+4,z,x+2,cap+5,z,roof);
+      a.put(x+3,cap+5,z,trim);
     }
     a.box(-1,1,13,1,3,13,B.Air);
     a.box(-2,4,13,2,4,13,beam);
@@ -624,24 +659,25 @@ function operaHouse(a: Plan) {
   shell(-27,3,5,5,3);
 }
 
-// Compact plans have their own footprints and silhouettes. The material
-// palette changes with the run, without changing the structure or work count.
+// Keep each compact project's defining features and work within its tier.
 export const quickBuilds = [
   "Orchard Stand", "Lantern Spire", "Hearth Hut", "Signal Beacon",
   "Fisher's Cottage", "Tidewatch Lighthouse", "Alpine Workshop", "Bell Tower",
   "Garden Tea House", "Clock Gate",
 ];
 
-function compact(a: Plan, index: number, seed: number) {
+function compact(a: Plan, index: number, variant: number) {
   const tier = Math.floor((index-30)/2);
-  const [wall,beam,roof,trim] = palettes[(seed+tier*3)%palettes.length]!;
+  const profile = variant%4;
+  const [wall,beam,roof,trim] = palettes[(Math.floor(variant/4)+tier*3)%palettes.length]!;
   if (tier===0) {
     if (index===30) {
       a.terrace(0,0,2,1,0,B.Planks);
-      for(const s of signs) a.post(s*2,-1,1,3,beam);
       a.box(-2,1,1,2,1,1,beam);
       for(let x=-2;x<=2;x++) {
-        a.box(x,3,-1,x,3,1,x%2 ? roof : trim);
+        const h=3+[0,2-Math.abs(x),Math.abs(x)===2 ? 1 : 0,x>0 ? 1 : 0][profile]!;
+        a.post(x,-1,Math.abs(x)===2 ? 1 : 3,h-1,beam);
+        a.box(x,h,-1,x,h,1,x%2 ? roof : trim);
         a.put(x,2,1,x%2 ? B.Melon : B.Pumpkin);
       }
       a.put(0,2,-1,B.Lantern);
@@ -654,9 +690,9 @@ function compact(a: Plan, index: number, seed: number) {
         a.put(s,3,0,B.Glass);
         a.put(0,3,s,B.Glass);
       }
-      a.terrace(0,0,1,1,5,roof);
-      a.put(0,6,0,trim);
-      a.put(0,7,0,B.Lantern);
+      const cap=crown(a,0,0,5,1,profile,roof,trim);
+      a.put(0,cap+1,0,trim);
+      a.put(0,cap+2,0,B.Lantern);
     }
     return;
   }
@@ -676,16 +712,19 @@ function compact(a: Plan, index: number, seed: number) {
     a.put(0,3,d+1,B.Lantern);
     a.put(-w+1,1,0,B.Bed);
     a.put(w-1,1,0,B.CraftingTable);
-    // Ridge runs front to back. Close the gables under each pair of eaves.
-    for(let i=0;i<=w;i++) {
-      for(const s of signs) {
-        a.box(s*i,h+1+w-i,-d-1,s*i,h+1+w-i,d+1,roof);
-        a.box(-i,h+w-i,s*d,i,h+w-i,s*d,trim);
-      }
+    // Front or side gable, hipped roof or a single sloping shed roof.
+    // Fill just the exposed wall under each eave.
+    for(let x=-w;x<=w;x++) for(let z=-d-1;z<=d+1;z++) {
+      const u=w-Math.abs(x), v=d+1-Math.abs(z);
+      const rise=[u,v,Math.min(u,v),Math.floor((x+w)/2)][profile]!;
+      if (v===1 || (u===0 && v>0)) a.post(x,z,h+1,h+rise,trim);
+      a.put(x,h+1+rise,z,roof);
     }
     if(tier===1 || tier===3) {
-      a.post(w-1,-d+1,1,h+4,B.Bricks);
-      a.put(w-1,h+5,-d+1,B.Slab);
+      const x=tier===1 ? w : w-1;
+      const top=h+(profile===3 ? w+1 : 4);
+      a.post(x,1-d,1,top,B.Bricks);
+      a.put(x,top+1,1-d,B.Slab);
     }
     if(tier===2) {
       a.box(-1,0,d+1,1,0,d+4,B.Planks);
@@ -713,7 +752,7 @@ function compact(a: Plan, index: number, seed: number) {
     return;
   }
   if(tier===4) {
-    // Two crenellated gate towers, a stepped arch and a clock with gold hands.
+    // Twin gate towers, a stepped arch and a clock with gold hands.
     for(const s of signs) {
       const x=s*4;
       a.terrace(x,0,2,2,0,wall);
@@ -721,8 +760,8 @@ function compact(a: Plan, index: number, seed: number) {
         a.rim(x-2,y,-2,x+2,2,y%4 ? wall : trim);
         if(y%4===2) a.put(x,y,2,B.SeaLantern);
       }
-      a.terrace(x,0,2,2,9,roof);
-      for(let i=-2;i<=2;i+=2) for(const r of signs) {
+      crown(a,x,0,9,2,profile,roof,trim);
+      if (profile===0) for(let i=-2;i<=2;i+=2) for(const r of signs) {
         a.put(x+i,10,r*2,beam);
         a.put(x+r*2,10,i,beam);
       }
@@ -738,7 +777,7 @@ function compact(a: Plan, index: number, seed: number) {
     a.put(0,12,2,B.Lantern);
     return;
   }
-  const r=tier===1 ? 1 : 2, h=3+tier*2;
+  const r=tier===1 ? 1 : 2, h=3+tier*2+Math.floor(variant/4)%2;
   a.terrace(0,0,r+1,r+1,0,wall);
   for(let y=1;y<=h;y++) {
     a.rim(-r,y,-r,r,r,y%4<2 ? wall : trim);
@@ -753,24 +792,23 @@ function compact(a: Plan, index: number, seed: number) {
     a.post(0,0,h+3,h+5,B.GoldBlock);
     a.terrace(0,0,1,1,h+3,B.GoldBlock);
     a.put(0,h+2,0,B.Lantern);
-    for(let i=3;i>=0;i--) a.terrace(0,0,i,i,h+8-i,roof);
   } else {
     a.post(0,0,h+2,h+4,B.SeaLantern);
     for(let y=h+2;y<=h+4;y++) {
       a.rim(-r,y,-r,r,r,B.Glass);
       for(const x of signs) for(const z of signs) a.put(x*r,y,z*r,beam);
     }
-    a.terrace(0,0,r,r,h+5,roof);
   }
-  const peak=h+(tier===3 ? 9 : 6);
+  const peak=crown(a,0,0,h+5,tier===3 ? 3 : r,profile,roof,trim)+1;
   a.post(0,0,peak,peak+1,trim);
   a.put(1,peak+1,0,roof);
 }
 
 export function design(index: number, seed = 0) {
   const plan = new Plan();
-  if (index>=30) compact(plan,index,seed);
-  else if (index < residences.length) home(plan,index);
+  const variant=variation(seed);
+  if (index>=30) compact(plan,index,variant);
+  else if (index < residences.length) home(plan,index,variant);
   else landmark(plan,index-residences.length);
   const edits = [...plan.cells.values()].sort(({p:[x,y,z]}, {p:[X,Y,Z]}) =>
     y-Y || z-Z || (z%2 ? X-x : x-X));

@@ -36,6 +36,26 @@ For a short Debug run, use the scheme's launch environment. Set `KIDS_METAL_PREV
 
 Check the approach, the last ten seconds and the moment the camera crosses the banner. Pause on a slope, resume, then restart. Check the final frame with Reduce Motion enabled too.
 
+## Test HWvH Autoplay
+
+Choose **HWvH Autoplay** and pick a track. **Random** shuffles all seven courses once per timer start. Longer timers repeat the rotation with different cars and overtakes. The clock determines the current race, car positions and camera angle. The last race finishes at zero.
+
+For a reproducible Apple TV preview, set `KIDS_METAL_PREVIEW=hwvh`, `KIDS_HWVH_TRACK=4` and `KIDS_METAL_PREVIEW_SECONDS=60` in a Debug run. This shows two races on Loop-de-Leap. Omit the track to preview Random. For interactive checks, use the normal player or run the following tests on a tvOS simulator.
+
+```sh
+xcodebuild -project KidsCountdown.xcodeproj -scheme KidsCountdown \
+  -destination "platform=tvOS Simulator,id=${TV_SIMULATOR_ID:?Choose a tvOS simulator}" \
+  -parallel-testing-enabled NO \
+  -only-testing:KidsCountdownTests/HWvHCourseTests \
+  -only-testing:KidsCountdownTests/HWvHRaceTests \
+  -only-testing:KidsCountdownUITests/RemoteFlowTests/testHWvHTrackPickerAndRemotePlayback \
+  -only-testing:KidsCountdownUITests/RemoteFlowTests/testHWvHMinuteJumpsAcrossTracksDuringPauseAndPlayback test
+```
+
+[HWvHCourse](../Sources/HWvHCourse.swift) adapts the seven starter layouts at revision `b9e2f31` of `hot-wheels-v-human`. To compare layouts, use `Core/Models/StarterPresets.swift` with its downhill starts and `Core/TrackKit` for the piece dimensions, loop geometry and layout solver. [HWvHRace](../Sources/HWvHRace.swift) drives the cars and camera locally, so playback works without a separate game installation.
+
+The four [bundled car models](../Resources/native-tv/hwvh) come from the same project's Kenney Car Kit 3.1 and Toy Car Kit 1.2 source assets (CC0). The USDZ files share a unit width, a common forward axis and individual wheel pivots. The track thumbnails and Top Shelf artwork are still frames from `HWvHScene.poster`.
+
 ## Test changing displays
 
 Use the mobile scheme. Start a timer, pause it, change orientation, then resume. When using a second display, check that playback controls remain on the phone. On iPhone Duo, try the cover, the open display, both fold directions and a narrow Split View window. The clock and buttons should stay clear of the fold.

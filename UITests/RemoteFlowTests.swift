@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class RemoteFlowTests: XCTestCase {
     private let remote = XCUIRemote.shared
@@ -1216,6 +1217,78 @@ extension RemoteFlowTests {
 }
 
 extension RemoteFlowTests {
+    func testWebSlingMinuteJumpsDuringPauseAndPlayback() throws {
+        try checkMinuteJumps(background: "WebSling", launchKey: "KIDS_WEBSLING_SEEK_QA")
+    }
+
+    func testHWvHMinuteJumpsAcrossTracksDuringPauseAndPlayback() throws {
+        try checkMinuteJumps(background: "HWvH", launchKey: "KIDS_HWVH_SEEK_QA")
+    }
+
+    private func checkMinuteJumps(background: String, launchKey: String) throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchEnvironment[launchKey] = "1"
+        app.launch()
+        let digits = app.staticTexts["timer-countdown-value"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 8))
+
+        // Exclude clock and HUD. Only a change in the scene can pass.
+        func scene() throws -> [UInt8] {
+            let image = try XCTUnwrap(app.screenshot().image.cgImage)
+            let w = CGFloat(image.width), h = CGFloat(image.height)
+            let crop = CGRect(x: w * 0.36, y: h * 0.36, width: w * 0.26, height: h * 0.28)
+            let site = try XCTUnwrap(image.cropping(to: crop))
+            var pixels = [UInt8](repeating: 0, count: 32 * 18)
+            try pixels.withUnsafeMutableBytes { buffer in
+                let ctx = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 32, height: 18,
+                    bitsPerComponent: 8, bytesPerRow: 32, space: CGColorSpaceCreateDeviceGray(),
+                    bitmapInfo: CGImageAlphaInfo.none.rawValue))
+                ctx.draw(site, in: CGRect(x: 0, y: 0, width: 32, height: 18))
+            }
+            return pixels
+        }
+        func difference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+            Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
+        }
+
+        XCTAssertEqual(digits.label, "3:00")
+        Thread.sleep(forTimeInterval: 2)
+        let original = try scene()
+        capture("\(background) paused at 3 minutes", app: app)
+        remote.press(.right)
+        XCTAssertEqual(digits.label, "2:00")
+        Thread.sleep(forTimeInterval: 0.7)
+        XCTAssertGreaterThan(difference(original, try scene()), 10)
+        capture("\(background) a minute ahead", app: app)
+        remote.press(.left)
+        XCTAssertEqual(digits.label, "3:00")
+        Thread.sleep(forTimeInterval: 0.7)
+        XCTAssertLessThan(difference(original, try scene()), 2)
+        capture("\(background) rewound", app: app)
+
+        remote.press(.playPause)
+        XCTAssertTrue(app.buttons["timer-pause-resume"].waitForExistence(timeout: 4))
+        remote.press(.menu)
+        Thread.sleep(forTimeInterval: 3)
+        func seconds() throws -> Int {
+            let parts = digits.label.split(separator: ":").compactMap { Int($0) }
+            return try XCTUnwrap(parts.count == 2 ? parts[0] * 60 + parts[1] : nil)
+        }
+        for change in [-60, 60] {
+            let before = try scene()
+            let time = try seconds()
+            remote.press(change < 0 ? .right : .left)
+            // Allow a normal tick during the remote press.
+            XCTAssertEqual(try seconds() - time, change, accuracy: 1)
+            Thread.sleep(forTimeInterval: 0.5)
+            let jumped = try scene()
+            XCTAssertGreaterThan(difference(before, jumped), 10)
+            Thread.sleep(forTimeInterval: 3)
+            XCTAssertGreaterThan(difference(jumped, try scene()), 3)
+        }
+    }
+
     func testWebSlingAutoplayLookStartsWithoutTakingRemoteFocus() {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
@@ -1342,5 +1415,38 @@ extension RemoteFlowTests {
         app.open(try XCTUnwrap(URL(string: "kidscountdowntimer://timer/\(id)")))
         XCTAssertTrue(app.staticTexts["timer-countdown-value"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["timer-save"].exists)
+    }
+}
+
+extension RemoteFlowTests {
+    func testHWvHTrackPickerAndRemotePlayback() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        activate(app.buttons["timer-add"], in: app)
+        activate(app.buttons["timer-category"], in: app)
+        XCTAssertTrue(app.buttons["background-hwvh"].waitForExistence(timeout: 5))
+        capture("HWvH background category", app: app)
+        activate(app.buttons["background-hwvh"], in: app)
+        activate(app.buttons["hwvh-track"], in: app)
+        activate(app.buttons["Loop-de-Leap"], in: app)
+        XCTAssertTrue(app.buttons["hwvh-track"].label.contains("Loop-de-Leap"))
+        capture("Selected HWvH track", app: app)
+        activate(app.buttons["timer-save"], in: app)
+        let digits = app.staticTexts["timer-countdown-value"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 3)
+        capture("HWvH race", app: app)
+        remote.press(.playPause)
+        XCTAssertTrue(app.buttons["timer-pause-resume"].waitForExistence(timeout: 4))
+        remote.press(.menu)
+        let paused = digits.label
+        remote.press(.left)
+        XCTAssertNotEqual(digits.label, paused)
+        remote.press(.right)
+        XCTAssertEqual(digits.label, paused)
+        remote.press(.playPause)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertNotEqual(digits.label, paused)
     }
 }

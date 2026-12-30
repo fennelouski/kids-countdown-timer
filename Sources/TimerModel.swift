@@ -86,7 +86,8 @@ enum Local {
 
 enum Theme: String, Codable, CaseIterable, Identifiable {
     var isCastle: Bool { self == .goodnight || self == .clockMoonCastle }
-    case goodnight, webSling
+    var isAutoplay: Bool { self == .webSling || self == .hwvh }
+    case goodnight, webSling, hwvh
     case dusk, beams, coaster, blocks, snow, pumpkin, confetti, ocean, launch, candyCane, lantern
     case clockRedwoods, clockNebula, clockTide, clockSolstice
     case clockValley, clockAtolls, clockGlacier
@@ -105,6 +106,7 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .goodnight: tr("Goodnight Castle")
         case .webSling: tr("WebSling Autoplay")
+        case .hwvh: tr("HWvH Autoplay")
         case .dusk: tr("Moon Garden")
         case .beams: tr("Light Show")
         case .coaster: tr("Coaster Ride")
@@ -143,6 +145,7 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .goodnight, .dusk: "moon.stars.fill"
         case .webSling: "cube.transparent"
+        case .hwvh: "flag.checkered"
         case .beams: "sparkles"
         case .coaster: "point.topleft.down.to.point.bottomright.curvepath"
         case .blocks: "square.stack.3d.up.fill"
@@ -187,7 +190,7 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
             if let match = activities.first(where: { title.localizedCaseInsensitiveContains(tr($0.0)) }) {
                 return match.1
             }
-            if let match = allCases.first(where: { $0 != .webSling && title.localizedCaseInsensitiveCompare($0.title) == .orderedSame }) {
+            if let match = allCases.first(where: { !$0.isAutoplay && title.localizedCaseInsensitiveCompare($0.title) == .orderedSame }) {
                 return match
             }
         }
@@ -233,6 +236,25 @@ enum Kind: String, Codable, CaseIterable, Identifiable {
     case duration, date
     var id: Self { self }
     var title: String { self == .duration ? tr("Minutes") : tr("Date") }
+}
+
+enum HWvHTrack: Int, CaseIterable, Codable, Identifiable, Sendable {
+    // IDs also identify saved courses and bundled preview images.
+    case wiggleWorm = 0, mountKaboom = 1, loopyLouie = 2, jumpyJunction = 3
+    case loopDeLeap = 4, thunderMountain = 5, megaMega = 6
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .wiggleWorm: "Wiggle Worm"
+        case .mountKaboom: "Mount Kaboom"
+        case .loopyLouie: "Loopy Louie"
+        case .jumpyJunction: "Jumpy Junction"
+        case .loopDeLeap: "Loop-de-Leap"
+        case .thunderMountain: "Thunder Mountain"
+        case .megaMega: "The Mega Mega Track"
+        }
+    }
 }
 
 struct WebSlingLook: Codable, Equatable, Hashable {
@@ -327,10 +349,13 @@ struct Countdown: Codable, Identifiable, Equatable {
     var ride: RideAppearance?
     var webSlingLook: WebSlingLook?
     var webSlingSeed: UInt32?
+    var hwvhTrack: HWvHTrack?
+    var hwvhSeed: UInt32?
     // Persist the generated ID, format and loop duration. The source URL,
     // album, file name and any access grants stay out of the timer.
     var backgroundMedia: BackgroundMedia?
-    var activeWebSlingSeed: UInt32 { webSlingSeed ?? withUnsafeBytes(of: id.uuid) { $0.loadUnaligned(as: UInt32.self) } }
+    var activeWebSlingSeed: UInt32 { webSlingSeed ?? stableSeed }
+    var activeHWvHSeed: UInt32 { hwvhSeed ?? stableSeed }
     var textSizeOverride: CountdownTextSize?
     var textSize: CountdownTextSize { textSizeOverride ?? .standard }
     var showProgressBarOverride: Bool?
@@ -342,9 +367,8 @@ struct Countdown: Codable, Identifiable, Equatable {
     var activeFuseMaterial: FuseMaterial { fuseMaterial ?? .shuffled(seed: fuseRun) }
 
     // The UUID supplies stable randomness for previously saved timers.
-    var fuseRun: UInt32 {
-        fuseSeed ?? withUnsafeBytes(of: id.uuid) { $0.loadUnaligned(as: UInt32.self) }
-    }
+    private var stableSeed: UInt32 { withUnsafeBytes(of: id.uuid) { $0.loadUnaligned(as: UInt32.self) } }
+    var fuseRun: UInt32 { fuseSeed ?? stableSeed }
     var fuseSoundName: String { ["FuseHiss", "FuseCrackle", "FuseFizz"][Int(fuseRun % 3)] }
     // Optional fields keep libraries written by earlier builds readable.
     var starterKey: String?
@@ -418,9 +442,10 @@ struct Countdown: Codable, Identifiable, Equatable {
         next.pausedAt = nil
         next.ready = nil
         if randomLook == true {
-            next.theme = Theme.allCases.filter { $0 != theme && $0 != .webSling }.randomElement() ?? .beams
+            next.theme = Theme.allCases.filter { $0 != theme && !$0.isAutoplay }.randomElement() ?? .beams
         }
         if next.theme == .webSling { next.webSlingSeed = .random(in: .min ... .max) }
+        if next.theme == .hwvh { next.hwvhSeed = .random(in: .min ... .max) }
         if next.theme.isCastle { next.storySeed = .random(in: .min ... .max) }
         if FuseStyle(theme: next.theme) != nil { next.fuseSeed = UInt32.random(in: .min ... .max) }
         if next.theme == .coaster { next.ride = rideLook.rerolled() }

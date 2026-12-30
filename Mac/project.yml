@@ -27,6 +27,11 @@ targets:
       - ../Sources/FuseCatalog.swift
       - ../Sources/TimerSetup.swift
       - ../Sources/Finale.swift
+      - ../Sources/HWvHArena.swift
+      - ../Sources/HWvHAutoplay.swift
+      - ../Sources/HWvHCars.swift
+      - ../Sources/HWvHCourse.swift
+      - ../Sources/HWvHRace.swift
       - ../Sources/WebSlingAutoplay.swift
       - ../Sources/WebSlingAmbience.swift
       - ../Sources/WebSlingMaterials.swift

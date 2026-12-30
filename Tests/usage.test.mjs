@@ -9,7 +9,7 @@ test('all client counters accepted, arbitrary fields rejected', () => {
   const swift=readFileSync(new URL('../Sources/Usage.swift',import.meta.url),'utf8')
   const names=swift.split('enum Action:')[1].split('}')[0].split('case ').slice(1)
     .flatMap(line=>line.trim().split(/,\s*/))
-  assert.equal(names.length,24)
+  assert.equal(names.length,25)
   for(const name of names) assert.ok(valid({...batch(),counts:{[name]:1}}),name)
   for(const counts of [{title:1},{timerID:1},{date:'2026'},{date:0},{date:10000},{date:-3},{date:1.2},{date:true},[],{}])
     assert.equal(valid({...batch(),counts}),false)

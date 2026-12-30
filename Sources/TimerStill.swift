@@ -54,7 +54,7 @@ actor PreviewCache {
                 } else if timer.theme == .webSling {
                     let look = timer.webSlingLook ?? .init()
                     _ = await shared.image(look.previewID(seed: timer.activeWebSlingSeed))
-                } else if let id = StillKey(timer).previewID {
+                } else if timer.theme != .hwvh, let id = StillKey(timer).previewID {
                     _ = await shared.image(id)
                 }
             }
@@ -245,6 +245,8 @@ struct TimerArtwork: View {
         Color.black.overlay {
             if timer.theme == .webSling {
                 WebSlingStill(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init())
+            } else if timer.theme == .hwvh {
+                HWvHStill(track: timer.hwvhTrack, seed: timer.activeHWvHSeed)
             } else {
                 TimerStill(key: StillKey(timer))
             }
@@ -330,13 +332,13 @@ struct BackgroundGallery: View {
 
     @State private var filter: LookCategory?
     private var themes: [Theme] {
-        Theme.allCases.filter { filter == nil || LookCategory.category(for: $0) == filter || (filter == .worlds && $0 == .webSling) }
+        Theme.allCases.filter { filter == nil || LookCategory.category(for: $0) == filter || (filter == .worlds && $0.isAutoplay) }
     }
 
     private var categories: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
-                ForEach(LookCategory.allCases.filter { $0 != .random && $0 != .webSling }) { category in
+                ForEach(LookCategory.allCases.filter { $0 != .random && !$0.first.isAutoplay }) { category in
                     let selected = category == filter
                     Button {
                         filter = selected ? nil : category

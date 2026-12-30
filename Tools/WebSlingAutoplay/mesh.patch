@@ -164,3 +164,50 @@ new file mode 100644
 +    if (joins(at(0,0,sign))) part(7,h,sign<0?0:10,2,3,6,grain,"nzpz");
 +  }
 +}
+--- a/src/native-tv/core.ts
++++ b/src/native-tv/core.ts
+@@ -91,6 +91,7 @@
+   private context;
+   private loaded: WorldSaveV11 & Record<string, unknown>;
+   private dirty = new Set<string>();
++  private edited = new Set<string>();
+   private removed: string[] = [];
+   private renderIDs = new Set<string>();
+   private nowMs = 0;
+@@ -161,7 +162,16 @@
+     this.markChunk(id);
+   }
+   private markCell(x: number, y: number, z: number): void {
+-    const c = worldToChunk(x, y, z); this.markChunk(encodeChunkId(c.cx, c.cy, c.cz));
++    // Send the contact and any exposed boundary faces together. Interior
++    // edits do not invalidate all six neighbouring chunks.
++    const {cx,cy,cz,lx,ly,lz} = worldToChunk(x,y,z);
++    const mark = (i:number,j:number,k:number) => {
++      if (this.world.getChunk(i,j,k)) this.edited.add(encodeChunkId(i,j,k));
++    };
++    mark(cx,cy,cz);
++    if (lx===0 || lx===CHUNK-1) mark(cx+(lx ? 1 : -1),cy,cz);
++    if (ly===0 || ly===CHUNK-1) mark(cx,cy+(ly ? 1 : -1),cz);
++    if (lz===0 || lz===CHUNK-1) mark(cx,cy,cz+(lz ? 1 : -1));
+   }
+   private markChunk(id: string): void {
+     const { cx, cy, cz } = decodeChunkId(id);
+@@ -346,13 +356,15 @@
+   }
+   frame(): TVFrame {
+     const chunks: TVFrame["chunks"] = [];
+-    // At most one native geometry replacement per frame; all faces use original mesher tiles.
+-    const id = this.dirty.values().next().value as string | undefined;
+-    if (id) {
++    // Coalesce a seek into one replacement per affected chunk. Background
++    // streaming still yields at most one chunk when there is no active edit.
++    if (!this.edited.size && this.dirty.size) this.edited.add(this.dirty.values().next().value!);
++    for (const id of this.edited) {
+       this.dirty.delete(id); const c = decodeChunkId(id), chunk = this.world.chunks.get(id);
+       if (chunk) { const output = mesh(this.meshInput(c.cx, c.cy, c.cz)); chunks.push({ id, origin: chunk.position,
+         opaque: wire(output.opaque), transparent: wire(output.transparent) }); this.renderIDs.add(id); }
+     }
++    this.edited.clear();
+     const frame: TVFrame = { version: 1, position: this.position.toArray() as TVVector, yaw: this.yaw, pitch: this.pitch,
+       grounded: this.grounded, ready: this.ready, selectedBlock: this.selectedBlock, target: this.ready ? this.aim() : null,
+       rope: this.anchor?.toArray() as TVVector ?? null, splat: this.splat, chunks, removedChunks: this.removed,

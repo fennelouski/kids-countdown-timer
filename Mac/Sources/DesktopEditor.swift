@@ -15,6 +15,7 @@ struct DesktopEditor: View {
     @State private var material: FuseMaterial?
     @State private var random: Bool
     @State private var webLook: WebSlingLook
+    @State private var hwvhTrack: HWvHTrack?
     @State private var size: CountdownTextSize
     @State private var showsProgress: Bool
     @State private var motion: Bool
@@ -39,6 +40,7 @@ struct DesktopEditor: View {
         _minutes = State(initialValue: Local.digits(timer?.minutes ?? 5))
         _date = State(initialValue: timer?.kind == .date ? timer?.dueAt ?? .now : .now.addingTimeInterval(86_400))
         _webLook = State(initialValue: timer?.webSlingLook ?? .init(world: .meadow, activity: .cabin))
+        _hwvhTrack = State(initialValue: timer?.hwvhTrack)
         _ride = State(initialValue: timer?.rideLook ?? RideAppearance(seed: .random(in: .min ... .max), inversions: .couple))
         _material = State(initialValue: timer?.fuseMaterial)
         _random = State(initialValue: timer?.randomLook == true)
@@ -79,7 +81,8 @@ struct DesktopEditor: View {
                         Button(random && kind == .duration ? tr("Random") : theme.title) { showingBackgrounds = true }
                             .accessibilityIdentifier("desktop-background")
                     }
-                    SceneOptions(timer: previewTimer, ride: $ride, material: $material, webLook: $webLook, random: $random)
+                    SceneOptions(timer: previewTimer, ride: $ride, material: $material, webLook: $webLook,
+                                 hwvhTrack: $hwvhTrack, random: $random)
                 }
                 let sample = previewTimer
                 TimerSampleCard {
@@ -240,6 +243,8 @@ struct DesktopEditor: View {
             timer.webSlingLook = webLook
             timer.webSlingSeed = original?.webSlingSeed
         }
+        timer.hwvhTrack = theme == .hwvh && timer.randomLook != true ? hwvhTrack : nil
+        timer.hwvhSeed = theme == .hwvh && timer.randomLook != true ? (original?.hwvhSeed ?? timer.activeHWvHSeed) : nil
     }
 
     private func save() {
@@ -252,13 +257,13 @@ struct DesktopEditor: View {
             if let original, original.kind == .duration, original.minutes == value {
                 timer = original
             } else {
-                timer = Countdown(id: original?.id ?? UUID(), title: name, theme: theme,
+                timer = Countdown(id: original?.id ?? draftID, title: name, theme: theme,
                                   kind: kind, minutes: value, beganAt: now,
                                   dueAt: now.addingTimeInterval(Double(value) * 60))
             }
         case .date:
             guard date > now else { return }
-            timer = Countdown(id: original?.id ?? UUID(), title: name, theme: theme, kind: kind,
+            timer = Countdown(id: original?.id ?? draftID, title: name, theme: theme, kind: kind,
                               minutes: 1, beganAt: now, dueAt: date, targetTimeZone: TimeZone.current.identifier)
         }
         timer.title = name

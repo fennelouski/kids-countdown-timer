@@ -81,6 +81,35 @@ final class TouchFlowTests: XCTestCase {
         add(web)
     }
 
+    func testHWvHTrackSelectionAndPlayback() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.buttons["mobile-new-timer"].tap()
+        app.buttons["mobile-background"].tap()
+        app.buttons["HWvH Autoplay"].firstMatch.tap()
+        let track = app.buttons["hwvh-track"].firstMatch
+        XCTAssertTrue(track.waitForExistence(timeout: 5))
+        track.tap()
+        app.buttons["Loop-de-Leap"].firstMatch.tap()
+        XCTAssertTrue(track.label.contains("Loop-de-Leap") || track.value as? String == "Loop-de-Leap")
+        app.buttons["mobile-start"].tap()
+        let clock = app.descendants(matching: .any)["mobile-readout"].firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 8))
+        let start = clock.label
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertNotEqual(clock.label, start)
+        if UIDevice.current.userInterfaceIdiom == .phone && !app.otherElements["mobile-duo-playback"].exists {
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+            XCTAssertLessThan(clock.frame.midY, app.frame.height * 0.2)
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "HWvH playback"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testFeedbackRequiresAdultBeforeScreenshotPicker() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

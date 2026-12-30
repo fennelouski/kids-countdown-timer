@@ -4,6 +4,48 @@ import XCTest
 
 final class DesktopSessionTests: XCTestCase {
     @MainActor
+    func testHWvHCameraRewindsAfterChangingTracks() {
+        let series = HWvHSeries(track: nil, seed: 13, duration: 300)
+        let scene = HWvHScene()
+        func seek(_ remaining: Double) {
+            let heat = series.heat(remaining: remaining)
+            scene.install(HWvHArena(track: heat.track))
+            scene.display(heat, aspect: 16 / 9)
+        }
+        seek(180)
+        XCTAssertEqual(scene.track, .loopDeLeap)
+        let position = scene.camera.simdPosition
+        seek(120)
+        XCTAssertEqual(scene.track, .mountKaboom)
+        XCTAssertNotEqual(scene.camera.simdPosition, position)
+        seek(180)
+        XCTAssertEqual(scene.camera.simdPosition, position)
+    }
+
+    @MainActor
+    func testWebSlingRewindsAcrossACompletedLot() async throws {
+        let scene = WebSlingScene()
+        scene.runDuration = 3600
+        func seek(_ remaining: TimeInterval) async {
+            await scene.show(seed: 22, look: .init(world: .meadow, activity: .cabin),
+                             animate: false, buildSeconds: remaining)
+        }
+        await seek(2405)
+        XCTAssertTrue(scene.ready)
+        XCTAssertNil(scene.kit)
+        let position = scene.camera.simdPosition
+        let built = scene.blocksPlaced
+        XCTAssertGreaterThan(built, 0)
+        await seek(2345)
+        XCTAssertNotNil(scene.kit)
+        XCTAssertLessThan(scene.blocksPlaced, built)
+        await seek(2405)
+        XCTAssertNil(scene.kit)
+        XCTAssertEqual(scene.camera.simdPosition, position)
+        XCTAssertEqual(scene.blocksPlaced, built)
+    }
+
+    @MainActor
     func testSharedScenePlaybackAndSuggestions() async throws {
         let scene = WebSlingScene()
         await scene.show(seed: 172, look: .init(world: .meadow, activity: .cabin), animate: false)

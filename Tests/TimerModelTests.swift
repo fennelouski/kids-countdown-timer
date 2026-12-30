@@ -760,6 +760,80 @@ import UIKit
 
 extension TimerModelTests {
     @MainActor
+    func testWebSlingMinuteJumpsDuringPlayback() async throws {
+        let scene = WebSlingScene()
+        let look = WebSlingLook(world: .meadow, activity: .cabin)
+        scene.runDuration = 300
+        let deadline = Date.now + 180
+        scene.countdownDeadline = deadline
+        let playback = Task { await scene.show(seed: 2, look: look, animate: true, buildSeconds: 180) }
+        defer { playback.cancel() }
+
+        func waitForFrames() async throws {
+            // A request already in flight can still carry the previous deadline.
+            let target = scene.frameCount + 3
+            let timeout = ContinuousClock.now.advanced(by: .seconds(4))
+            while scene.frameCount < target && ContinuousClock.now < timeout {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTAssertGreaterThanOrEqual(scene.frameCount, target)
+        }
+
+        try await waitForFrames()
+        let original = scene.blocksPlaced
+        XCTAssertGreaterThan(original, 0)
+        scene.countdownDeadline = deadline - 60
+        try await waitForFrames()
+        let ahead = scene.blocksPlaced
+        // This cabin places about 100 blocks in this minute. Ordinary
+        // camera motion or a few swings must not count as a seek.
+        XCTAssertGreaterThan(ahead - original, 50)
+        scene.countdownDeadline = deadline
+        try await waitForFrames()
+        XCTAssertGreaterThan(ahead - scene.blocksPlaced, 50)
+        XCTAssertGreaterThanOrEqual(scene.blocksPlaced, original)
+    }
+
+    @MainActor
+    func testWebSlingSeeksWhilePausedAndRestoresOnReopen() async throws {
+        let look = WebSlingLook(world: .meadow, activity: .cabin)
+        let paused = Countdown.duration(title: "", minutes: 5, theme: .webSling, now: now)
+            .toggledPause(at: now + 120)
+        func show(_ timer: Countdown, on scene: WebSlingScene) async {
+            scene.runDuration = TimeInterval(timer.durationSeconds)
+            scene.countdownDeadline = timer.dueAt
+            await scene.show(seed: 22, look: look, animate: false,
+                             buildSeconds: timer.dueAt.timeIntervalSince(timer.pausedAt ?? now))
+        }
+
+        let scene = WebSlingScene()
+        await show(paused, on: scene)
+        XCTAssertTrue(scene.ready)
+        let blocks = scene.blocksPlaced
+        let position = scene.camera.simdPosition
+        let kit = try XCTUnwrap(scene.kit)
+        XCTAssertGreaterThan(blocks, 0)
+
+        let ahead = paused.adjustingRemaining(by: -60, at: now + 400)
+        await show(ahead, on: scene)
+        XCTAssertGreaterThan(scene.blocksPlaced, blocks)
+        XCTAssertEqual(scene.frameCount, 2)
+        let reopened = WebSlingScene()
+        await show(ahead, on: reopened)
+        XCTAssertEqual(reopened.blocksPlaced, scene.blocksPlaced)
+        XCTAssertEqual(reopened.camera.simdPosition, scene.camera.simdPosition)
+        XCTAssertEqual(reopened.kit, scene.kit)
+
+        let back = ahead.adjustingRemaining(by: 60, at: now + 450)
+        await show(back, on: scene)
+        XCTAssertEqual(scene.blocksPlaced, blocks)
+        XCTAssertEqual(scene.camera.simdPosition, position)
+        XCTAssertEqual(scene.kit, kit)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(scene.frameCount, 3)
+    }
+
+    @MainActor
     func testWebSlingArchitecturalFraming() async throws {
         for (seed, activity) in [(UInt32(20),WebSlingLook.Activity.cabin),(UInt32(7),.tower),(UInt32(8),.tower)] {
             let model = WebSlingScene()

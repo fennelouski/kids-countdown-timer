@@ -154,9 +154,9 @@ private struct CountdownReadout: View {
                     }
                     .modifier(DurationStyle(theme: timer.theme))
                 }
-                .frame(maxHeight: timer.theme == .webSling ? 300 : .infinity)
-                .frame(maxHeight: .infinity, alignment: timer.theme == .webSling ? .top : .center)
-                .shadow(color: .black.opacity(timer.theme == .webSling ? 0.74 : 0), radius: 10, y: 4)
+                .frame(maxHeight: timer.theme.isAutoplay ? 300 : .infinity)
+                .frame(maxHeight: .infinity, alignment: timer.theme.isAutoplay ? .top : .center)
+                .shadow(color: .black.opacity(timer.theme.isAutoplay ? 0.74 : 0), radius: 10, y: 4)
                 .shadow(color: .yellow.opacity(beat.intensity), radius: 22 * beat.intensity)
                 .shadow(color: .orange.opacity(beat.intensity * 0.9), radius: 43 * beat.intensity)
                 .accessibilityElement(children: .ignore)
