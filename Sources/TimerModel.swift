@@ -1115,6 +1115,70 @@ struct BedtimeLights {
     }
 }
 
+/// Local civil daylight, not elapsed countdown percentage. The app knows the
+/// event's time zone, not a geographic coordinate: these are intentionally
+/// illustrative temperate-city solar hours, not a claim of measured sunrise.
+/// The transition is continuous across civil midnight and the full date range.
+struct NewYearSkyState: Equatable {
+    enum Activity: Int, Hashable { case birds, aircraft, meteor }
+    struct SkyEvent: Equatable {
+        let type: Activity
+        let progress: Double
+        let direction: Double
+        let altitude: Double
+    }
+    let civilHour: Double
+    let daylight: Double
+    let warmth: Double
+    let twilight: Double
+    let cloudTime: Double
+    let event: SkyEvent?
+
+    private static func smooth(_ x: Double) -> Double {
+        let t = min(1, max(0, x)); return t*t*(3-2*t)
+    }
+    private static func unit(_ seed: UInt64) -> Double {
+        var z = seed &+ 0x9E3779B97F4A7C15
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return Double((z ^ (z >> 31)) >> 11) / 9_007_199_254_740_992.0
+    }
+    init(date: Date, calendar: Calendar, seed: UInt32 = 0) {
+        let parts = calendar.dateComponents([.hour,.minute,.second,.nanosecond,.year,.month,.day], from: date)
+        civilHour = Double(parts.hour ?? 0) + Double(parts.minute ?? 0)/60 + (Double(parts.second ?? 0) + Double(parts.nanosecond ?? 0)/1e9)/3600
+        // A neutral temperate city model, seasonal in calendar date. DST and
+        // local civil hour come from Calendar; no coordinates or permissions.
+        let day = Double(calendar.ordinality(of: .day, in: .year, for: date) ?? 365)
+        let seasonal = cos((day-172) * 2 * .pi/365.2422)
+        let daylightHalf = 6 + 1.50*seasonal
+        let sunrise = 12-daylightHalf, sunset = 12+daylightHalf
+        daylight = Self.smooth((civilHour-(sunrise-0.72))/1.42) * (1-Self.smooth((civilHour-(sunset-0.55))/1.45))
+        let showWarm = max(0,1-abs(civilHour-sunrise)/1.42,1-abs(civilHour-sunset)/1.42)
+        warmth = Self.smooth(showWarm)
+        twilight = Self.smooth(max(0,1-abs(civilHour-(sunrise-0.60))/0.90,1-abs(civilHour-(sunset+0.52))/0.90))
+        cloudTime = date.timeIntervalSinceReferenceDate
+        // Seeded windows are stable after suspension, seek or relaunch, and
+        // separated by minutes rather than flickering with every rendered frame.
+        let block = Int64(floor(cloudTime/420))
+        let phase = cloudTime - Double(block)*420
+        let daySeed = UInt64((parts.year ?? 0)*10000 + (parts.month ?? 0)*100 + (parts.day ?? 0))
+        let key = UInt64(bitPattern:block) &* 11 &+ UInt64(seed) &* 53 &+ daySeed &* 313
+        let kind: Activity = daylight > 0.35 ? (Self.unit(key+1) < 0.63 ? .birds : .aircraft) : (daylight < 0.05 && twilight < 0.25 && Self.unit(key+1) >= 0.74 ? .meteor : .aircraft)
+        let duration: Double = kind == .aircraft ? 28 : kind == .birds ? 14 : 2.4
+        let start = 35 + Self.unit(key+2)*265
+        if Self.unit(key) < 0.63, phase >= start, phase < start+duration {
+            event = SkyEvent(type:kind,progress:(phase-start)/duration,direction:Self.unit(key+3)<0.5 ? -1 : 1,altitude:Self.unit(key+4))
+        } else { event = nil }
+    }
+    func cloudOffset(layer: Int, motion: Bool) -> Double {
+        // A seamless tiled texture moves by absolute elapsed wall time. No
+        // day-boundary reset, no accumulating timer, no device-specific hash.
+        let period = layer == 0 ? 5860.0 : 3020.0
+        let t = motion ? cloudTime : 0
+        return (t/period).truncatingRemainder(dividingBy:1) + Double(layer)*0.37
+    }
+}
+
 /// Absolute deadline, not a local view clock or a frame count. Calendar arithmetic
 /// defines the annual boundary; seconds remain monotonic through the last minute.
 struct NewYearState: Equatable {
@@ -1125,6 +1189,7 @@ struct NewYearState: Equatable {
     let ballProgress: Double
     let celebrationAge: Double?
     let year: Int
+    let sky: NewYearSkyState
 
     static func nextMidnight(after now: Date, zone: TimeZone) -> Date {
         var calendar = Calendar(identifier: .gregorian)
@@ -1133,7 +1198,7 @@ struct NewYearState: Equatable {
         return calendar.date(from: DateComponents(year: year + 1, month: 1, day: 1, hour: 0))!
     }
 
-    init(deadline: Date, now: Date, pausedAt: Date? = nil, calendar: Calendar) {
+    init(deadline: Date, now: Date, pausedAt: Date? = nil, calendar: Calendar, seed: UInt32 = 0) {
         let effective = pausedAt ?? now
         remaining = deadline.timeIntervalSince(effective)
         let dayStart = calendar.date(byAdding: .day, value: -1, to: deadline) ?? deadline.addingTimeInterval(-86_400)
@@ -1143,10 +1208,22 @@ struct NewYearState: Equatable {
         let age = -remaining
         celebrationAge = age >= 0 && age < Self.celebrationDuration ? age : nil
         year = calendar.component(.year, from: deadline)
+        sky = NewYearSkyState(date: effective, calendar: calendar, seed: seed)
     }
 
     init(timer: Countdown, now: Date) {
-        self.init(deadline: timer.dueAt, now: now, pausedAt: timer.pausedAt, calendar: timer.newYearCalendar)
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        if env["KIDS_METAL_PREVIEW"] == "new-year", env["KIDS_NEWYEAR_QA_CIVIL"] == "1",
+           let deadline = timer.newYearCalendar.date(from:DateComponents(year:2027,month:1,day:1)),
+           let initial = Double(env["KIDS_NEWYEAR_QA_SECONDS"] ?? "60") {
+            let speed = max(1,Double(env["KIDS_NEWYEAR_QA_SPEED"] ?? "1") ?? 1)
+            let elapsed = initial - timer.dueAt.timeIntervalSince(now)
+            self.init(deadline:deadline,now:deadline-initial+elapsed*speed,calendar:timer.newYearCalendar,seed:42)
+            return
+        }
+        #endif
+        self.init(deadline: timer.dueAt, now: now, pausedAt: timer.pausedAt, calendar: timer.newYearCalendar, seed: timer.fuseRun)
     }
 
     var seconds: Int { max(0, Int(ceil(remaining))) }

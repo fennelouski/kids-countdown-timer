@@ -596,7 +596,7 @@ private enum MetalPreviewFixture {
         if mode == "new-year", let seconds = Double(env["KIDS_NEWYEAR_QA_SECONDS"] ?? "60"), seconds > 0 {
             var fixture = Countdown(title: "New Year’s Eve", theme: .fuseDisco, kind: .date, minutes: 1,
                                     beganAt: now - 86_400, dueAt: now + seconds,
-                                    targetTimeZone: "Pacific/Kiritimati")
+                                    targetTimeZone: env["KIDS_NEWYEAR_QA_ZONE"] ?? "Pacific/Kiritimati")
             fixture.eventPreset = .newYear
             return fixture
         }

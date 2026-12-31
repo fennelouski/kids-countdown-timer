@@ -18,6 +18,14 @@ final class NewYearCinematicStage {
     private var shellWash: CGImage?
     private let globeLight = SCNLight()
     private var dayPlate: SCNNode?
+    private var skyWarmPlate: SCNNode?
+    private var cloudLayers: [(SCNNode,SCNMaterial)] = []
+    private let skyActivity = SCNNode()
+    private var birds: [SCNNode] = []
+    private var aircraft: SCNNode?
+    private var meteor: SCNNode?
+    private var aircraftLights: [SCNNode] = []
+    private let fillLight = SCNLight()
     private let yearSign = SCNNode()
     private let yearMaterial = SCNMaterial()
     private let ballMaterials: [SCNMaterial] = (0..<8).map { _ in SCNMaterial() }
@@ -60,7 +68,7 @@ final class NewYearCinematicStage {
         let an=SCNNode();an.light=ambient;scene.rootNode.addChildNode(an)
         keyLight.type = .directional;keyLight.color=Self.c(0.70,0.82,1);keyLight.intensity=1320
         let kn=SCNNode();kn.light=keyLight;kn.eulerAngles=Self.v(-0.62,0.4,0);scene.rootNode.addChildNode(kn)
-        let fill=SCNLight();fill.type = .directional;fill.color=Self.c(1,0.52,0.23);fill.intensity=650
+        let fill=fillLight;fill.type = .directional;fill.color=Self.c(1,0.52,0.23);fill.intensity=650
         let fn=SCNNode();fn.light=fill;fn.eulerAngles=Self.v(-0.27,-2.3,0);scene.rootNode.addChildNode(fn)
         // A procedural equirectangular studio/city light probe gives metal and
         // crystal surfaces a real reflection rather than a painted highlight.
@@ -69,7 +77,7 @@ final class NewYearCinematicStage {
         // placed on a depth plane at its native aspect ratio, so the camera
         // moves it naturally rather than stretching it behind the 3D mast.
         if !buildCityPlate() { buildCity() }
-        buildTower();buildGlobe();buildCelebration()
+        buildTower();buildGlobe();buildCelebration();buildSkyActivity()
     }
 
     private static func makeImage(width:Int,height:Int,_ draw:(CGContext)->Void) -> CGImage {
@@ -152,6 +160,7 @@ final class NewYearCinematicStage {
             plate.position=Self.v(-2.2,69.5,-23.98);plate.renderingOrder = -1;node.renderingOrder = -2
             world.addChildNode(plate);dayPlate=plate
         }
+        buildSkyLayers(width:height*ratio,height:height)
         // A tangible foreground deck and parapet in the same photographic
         // perspective. The background plate contains the underlying building.
         let metal=Self.material(Self.c(0.28,0.31,0.36),metal:0.75,rough:0.37)
@@ -166,6 +175,132 @@ final class NewYearCinematicStage {
             world.addChildNode(Self.rod(SIMD3(Float(side*13.1),1.6,-9),SIMD3(Float(side*13.1),1.6,7.2),radius:0.09,material:metal))
         }
         return true
+    }
+
+    /// A very soft sky-only density curtain leaves the photographic skyline
+    /// untouched. Avoid hard vector edges: mist naturally disappears before
+    /// reaching foreground towers and the low horizon.
+    private static func skyMask() -> CGImage {
+        let w=256,h=144
+        var pixels=[UInt8](repeating:0,count:w*h*4)
+        func smooth(_ value:Double)->Double{let t=max(0,min(1,value));return t*t*(3-2*t)}
+        for y in 0..<h { for x in 0..<w {
+            let u=Double(x)/Double(w-1), v=Double(y)/Double(h-1)
+            // CGImage row 0 is the top of the image. Motion comes from the
+            // independent texture transform; this alpha curtain is static.
+            let taper=smooth((v-0.46)/0.38)
+            let left=0.14+0.15*taper,right=0.94-0.15*taper
+            let alpha=smooth((u-left)/0.12)*smooth((right-u)/0.12)*(1-smooth((v-0.62)/0.22))
+            let n=UInt8(255*alpha);let i=(y*w+x)*4
+            pixels[i]=n;pixels[i+1]=n;pixels[i+2]=n;pixels[i+3]=n
+        }}
+        let provider=CGDataProvider(data:Data(pixels) as CFData)!
+        return CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue),provider:provider,decode:nil,shouldInterpolate:true,intent:.defaultIntent)!
+    }
+    private static let cloudTextures = [cloudTexture(layer:0),cloudTexture(layer:1)]
+    private static func cloudTexture(layer:Int) -> CGImage {
+        // Seamless, multi-octave, original cloud density. The finer octave is
+        // deliberately weak; outlines stay wispy instead of noisy or tiled.
+        let w=1024,h=512
+        var pixels=[UInt8](repeating:0,count:w*h*4)
+        func noise(_ x:Double,_ y:Double,_ gx:Int,_ gy:Int,_ seed:Int) -> Double {
+            let fx=x*Double(gx),fy=y*Double(gy),ix=Int(floor(fx)),iy=Int(floor(fy))
+            let xf=fx-floor(fx),yf=fy-floor(fy),u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf)
+            func n(_ a:Int,_ b:Int)->Double { random((a%gx+gx)%gx*7919+(b%gy+gy)%gy*104729+seed) }
+            let a=n(ix,iy)*(1-u)+n(ix+1,iy)*u,b=n(ix,iy+1)*(1-u)+n(ix+1,iy+1)*u
+            return a*(1-v)+b*v
+        }
+        for y in 0..<h { for x in 0..<w {
+            let u=Double(x)/Double(w), v=Double(y)/Double(h)
+            let seed=141+layer*811
+            let base=0.57*noise(u,v,5,9,seed)+0.26*noise(u,v,11,18,seed+33)+0.12*noise(u,v,23,39,seed+74)+0.05*noise(u,v,47,77,seed+97)
+            let density=max(0,min(1,(base-(layer==0 ? 0.46 : 0.51))*3.7))
+            let opacity=density*density*(layer==0 ? 0.71 : 0.84)
+            let light=max(0.68,min(1,0.87+0.22*(base-0.5)+0.12*noise(u,v,6,10,seed+99)))
+            let i=(y*w+x)*4
+            pixels[i]=UInt8(255*light*opacity);pixels[i+1]=UInt8(255*light*opacity);pixels[i+2]=UInt8(255*min(1,light*1.025)*opacity);pixels[i+3]=UInt8(255*opacity)
+        }}
+        let provider=CGDataProvider(data:Data(pixels) as CFData)!
+        return CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue),provider:provider,decode:nil,shouldInterpolate:true,intent:.defaultIntent)!
+    }
+    private func buildSkyLayers(width:CGFloat,height:CGFloat) {
+        let mask=Self.skyMask()
+        func layer(_ order:Int,_ texture:CGImage,masked:Bool=true) -> (SCNNode,SCNMaterial) {
+            let g=SCNPlane(width:width,height:height);let m=SCNMaterial()
+            m.lightingModel = .constant;m.diffuse.contents=texture
+            if masked {m.transparent.contents=mask}
+            m.transparencyMode = .aOne;m.blendMode = .alpha;m.writesToDepthBuffer=false
+            m.diffuse.wrapS = .repeat;m.diffuse.wrapT = .repeat
+            g.materials=[m];let n=SCNNode(geometry:g);n.position=Self.v(-2.2,69.5,-23.96+Double(order)*0.005)
+            n.renderingOrder=order;world.addChildNode(n);return (n,m)
+        }
+        let warm=Self.makeImage(width:64,height:256) { g in
+            let palette=[Self.c(1,0.55,0.26,0.36),Self.c(0.98,0.52,0.35,0.35),Self.c(0.60,0.29,0.48,0.19),Self.c(0.21,0.27,0.56,0.035)]
+            let gradient=CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:palette.map(\.cgColor) as CFArray,locations:[0.0,0.33,0.72,1.0])!
+            g.drawLinearGradient(gradient,start:CGPoint(x:0,y:0),end:CGPoint(x:0,y:256),options:[])
+        }
+        skyWarmPlate=layer(0,warm,masked:false).0
+        for i in 0..<2 {cloudLayers.append(layer(i+1,Self.cloudTextures[i]))}
+    }
+    private func buildSkyActivity() {
+        world.addChildNode(skyActivity)
+        // Small, distant silhouettes are original simple geometry, not icon
+        // overlays. They are composited beyond the mast and never over text.
+        let silhouette=SCNMaterial();silhouette.lightingModel = .constant;silhouette.diffuse.contents=Self.c(0.11,0.15,0.21);silhouette.isDoubleSided=true
+        for i in 0..<5 {
+            let bird=SCNNode()
+            for side in [-1.0,1.0] {
+                let wingGeo=SCNGeometry(sources:[SCNGeometrySource(vertices:[Self.v(0,0,0),Self.v(side*0.48,0.15,0),Self.v(side*1.25,-0.17,0),Self.v(side*0.55,-0.09,0)])],elements:[SCNGeometryElement(indices:[UInt32(0),1,2,0,2,3],primitiveType:.triangles)])
+                wingGeo.materials=[silhouette];bird.addChildNode(SCNNode(geometry:wingGeo))
+            }
+            bird.position=Self.v(Double(i)*2,Double(i%2)*0.7,0);skyActivity.addChildNode(bird);birds.append(bird)
+        }
+        let plane=SCNNode();aircraft=plane;skyActivity.addChildNode(plane)
+        let body=SCNCapsule(capRadius:0.16,height:2.7);body.materials=[silhouette];let fuselage=SCNNode(geometry:body);fuselage.eulerAngles.z = -.pi/2;plane.addChildNode(fuselage)
+        let wings=SCNGeometry(sources:[SCNGeometrySource(vertices:[Self.v(-0.45,0,0),Self.v(0.35,1.1,0),Self.v(0.66,1.1,0),Self.v(0.4,0,0),Self.v(0.35,-1.1,0),Self.v(0.66,-1.1,0)])],elements:[SCNGeometryElement(indices:[UInt32(0),1,2,0,2,3,0,4,5,0,5,3],primitiveType:.triangles)]);wings.materials=[silhouette];plane.addChildNode(SCNNode(geometry:wings))
+        for (y,color) in [(1.1,Self.c(0.2,1,0.71)),(-1.1,Self.c(1,0.22,0.17)),(0,Self.c(1,0.93,0.77))] {
+            let geo=SCNSphere(radius:0.10);geo.segmentCount=8;let m=SCNMaterial();m.lightingModel = .constant;m.diffuse.contents=color;geo.materials=[m]
+            let n=SCNNode(geometry:geo);n.position=Self.v(0.4,y,0.08);plane.addChildNode(n);aircraftLights.append(n)
+        }
+        let trailImage=Self.makeImage(width:128,height:8) { g in
+            let grad=CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:[Self.c(0.65,0.82,1,0).cgColor,Self.c(0.77,0.88,1,0.28).cgColor,Self.c(1,0.98,0.88,0.94).cgColor] as CFArray,locations:[0,0.8,1])!
+            g.drawLinearGradient(grad,start:.zero,end:CGPoint(x:128,y:0),options:[])
+        }
+        let g=SCNPlane(width:12,height:0.24);let m=SCNMaterial();m.lightingModel = .constant;m.diffuse.contents=trailImage;m.blendMode = .alpha;m.writesToDepthBuffer=false;g.materials=[m]
+        let star=SCNNode(geometry:g);star.eulerAngles.z = -.pi/7;skyActivity.addChildNode(star);meteor=star
+    }
+    private func displaySky(_ sky:NewYearSkyState,motion:Bool,celebrating:Bool,finalMinute:Bool) {
+        let day=sky.daylight,night=1-day
+        dayPlate?.opacity=CGFloat(day);dayPlate?.isHidden=day<0.001
+        skyWarmPlate?.opacity=CGFloat(0.70*sky.warmth+0.26*sky.twilight)
+        skyWarmPlate?.isHidden=(sky.warmth+sky.twilight)<0.001
+        for (i,pair) in cloudLayers.enumerated() {
+            let offset=sky.cloudOffset(layer:i,motion:motion)
+            let transform=SCNMatrix4Mult(SCNMatrix4MakeScale(i == 0 ? 1.15 : 0.87,i == 0 ? 1.1 : 0.88,1),SCNMatrix4MakeTranslation(.init(offset),.init(0.09*Double(i)),0))
+            pair.1.diffuse.contentsTransform=transform
+            pair.0.opacity=CGFloat((i==0 ? 0.60 : 0.44)*(0.16+0.84*day));pair.1.multiply.contents=Self.c(CGFloat(0.52+0.45*day+0.02*sky.warmth),CGFloat(0.65+0.30*day-0.11*sky.warmth),CGFloat(0.83+0.15*day-0.26*sky.warmth))
+        }
+        ambient.color=Self.c(CGFloat(0.48+0.35*day+0.15*sky.warmth),CGFloat(0.59+0.29*day),CGFloat(0.88+0.08*day-0.21*sky.warmth))
+        keyLight.color=Self.c(CGFloat(0.70+0.28*day),CGFloat(0.82+0.14*day-0.18*sky.warmth),CGFloat(1-0.28*sky.warmth))
+        fillLight.intensity=CGFloat(650+370*sky.warmth);ambient.intensity=CGFloat(300+day*370);keyLight.intensity=CGFloat(1060+day*800)
+        birds.forEach{$0.isHidden=true};aircraft?.isHidden=true;meteor?.isHidden=true
+        // No fly-throughs compete with the final minute or celebration.
+        guard motion,!celebrating,!finalMinute,let event=sky.event else{return}
+        let p=event.progress, d=event.direction, x=d*(-62+124*p),y=72+event.altitude*45
+        let alpha=CGFloat(min(1,p*10,(1-p)*10))
+        switch event.type {
+        case .birds:
+            for (i,n) in birds.enumerated() {
+                n.isHidden=false;n.opacity=alpha*0.76;n.position=Self.v(x+d*Double(i)*1.8,y+Double(i%3)*1.7+0.5*sin(p*25+Double(i)), -23.85)
+                n.eulerAngles.z = .init(d*0.1*sin(p*6+Double(i)))
+                for (j,wing) in n.childNodes.enumerated() { wing.eulerAngles.y = .init(sin(p*120+Double(i)*0.8)*(j==0 ? 0.7 : -0.7)) }
+            }
+        case .aircraft:
+            aircraft?.isHidden=false;aircraft?.position=Self.v(x,y-10+p*6,-23.85);aircraft?.opacity=alpha*0.82;aircraft?.eulerAngles.z = .init(d*0.07);aircraft?.scale=Self.v(-d,1,1)
+            for (i,n) in aircraftLights.enumerated(){n.opacity=CGFloat(i==2 ? 0.18+0.82*pow(max(0,sin(p*28*Double.pi)),12) : 0.45+0.55*night)}
+        case .meteor:
+            meteor?.isHidden=false;meteor?.position=Self.v(d*(-42+85*p),y+25-33*p,-23.85);meteor?.opacity=alpha*0.70;meteor?.eulerAngles.z = .init(-d*0.37);meteor?.scale=Self.v(d,1,1)
+        }
     }
 
     private func buildCity() {
@@ -396,13 +531,10 @@ final class NewYearCinematicStage {
         // The ball traverses the full 90 feet linearly. Camera framing alone
         // eases closer for the last seconds, never changes travel physics.
         globe.position=Self.v(0,104-90*drop,0)
-        let day=state.finalDay ? state.dayProgress : 0.33
-        let night=max(0,min(1,(day-0.48)/0.27))
-        dayPlate?.opacity = CGFloat(1-night)
-        dayPlate?.isHidden = night >= 0.999
+        let night=1-state.sky.daylight
+        displaySky(state.sky,motion:motion,celebrating:midnight,finalMinute:state.remaining<=60)
         glow.isHidden=midnight
         glow.opacity=CGFloat(0.25+0.75*night)
-        ambient.intensity=CGFloat(300+(1-night)*370);keyLight.intensity=CGFloat(1060+(1-night)*800)
         let cameraProgress=motion ? drop : 0
         let settle=max(0,min(1,(drop-0.10)/0.90))
         // Reduced Motion holds a wide, stationary view while counting,

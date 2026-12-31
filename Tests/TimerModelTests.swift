@@ -36,6 +36,55 @@ final class TimerModelTests: XCTestCase {
         }
     }
 
+    func testNewYearSkyTracksCivilTimeAndDateNotCountdownProgress() throws {
+        for id in ["Europe/Amsterdam","Asia/Kathmandu","America/Chicago","Pacific/Auckland"] {
+            var calendar=Calendar(identifier:.gregorian);calendar.timeZone=try XCTUnwrap(TimeZone(identifier:id))
+            func local(_ h:Int,_ min:Int=0,_ day:Int=31)->Date { calendar.date(from:DateComponents(year:2026,month:12,day:day,hour:h,minute:min))! }
+            let midnight=local(0), dawn=local(7,30), noon=local(12), evening=local(16,30), night=local(20)
+            XCTAssertEqual(NewYearSkyState(date:midnight,calendar:calendar).daylight,0,accuracy:1e-9)
+            XCTAssertEqual(NewYearSkyState(date:noon,calendar:calendar).daylight,1,accuracy:1e-9)
+            XCTAssertGreaterThan(NewYearSkyState(date:dawn,calendar:calendar).warmth,0.5)
+            XCTAssertGreaterThan(NewYearSkyState(date:evening,calendar:calendar).warmth,0.5)
+            XCTAssertEqual(NewYearSkyState(date:night,calendar:calendar).daylight,0,accuracy:1e-9)
+            XCTAssertEqual(NewYearSkyState(date:noon,calendar:calendar).civilHour,12)
+            let priorDay=NewYearState(deadline:NewYearState.nextMidnight(after:noon,zone:calendar.timeZone),now:local(12,0,30),calendar:calendar)
+            XCTAssertFalse(priorDay.finalDay);XCTAssertEqual(priorDay.sky.daylight,1)
+        }
+        var c=Calendar(identifier:.gregorian);c.timeZone=TimeZone(identifier:"Europe/Amsterdam")!
+        let before=c.date(from:DateComponents(year:2026,month:3,day:29,hour:1,minute:59,second:59))!
+        XCTAssertEqual(NewYearSkyState(date:before+1,calendar:c).civilHour,3,accuracy:1e-6)
+        let fall=c.date(from:DateComponents(year:2026,month:10,day:25,hour:2,minute:59,second:59))!
+        XCTAssertEqual(NewYearSkyState(date:fall+1,calendar:c).civilHour,2,accuracy:1e-6)
+        let sameInstant=Date(timeIntervalSince1970:1798718400)
+        var utc=c;utc.timeZone=TimeZone(secondsFromGMT:0)!
+        XCTAssertNotEqual(NewYearSkyState(date:sameInstant,calendar:c).civilHour,NewYearSkyState(date:sameInstant,calendar:utc).civilHour)
+    }
+    func testNewYearCloudsAndSkyTrafficStableWithTimeSeekAndMotionReduction() throws {
+        var c=Calendar(identifier:.gregorian);c.timeZone=TimeZone(identifier:"Europe/Amsterdam")!
+        let midnight=c.date(from:DateComponents(year:2026,month:12,day:31))!
+        let a=NewYearSkyState(date:midnight,calendar:c,seed:42), b=NewYearSkyState(date:midnight+60,calendar:c,seed:42)
+        XCTAssertNotEqual(a.cloudOffset(layer:0,motion:true), b.cloudOffset(layer:0,motion:true))
+        XCTAssertEqual(a.cloudOffset(layer:0,motion:false), b.cloudOffset(layer:0,motion:false))
+        XCTAssertNotEqual(a.cloudOffset(layer:0,motion:true),a.cloudOffset(layer:1,motion:true))
+        var counts:[NewYearSkyState.Activity:Int]=[:]
+        var minuteEvents=0
+        for t in stride(from:0,through:86400,by:1) {
+            let date=midnight+Double(t),state=NewYearSkyState(date:date,calendar:c,seed:42)
+            XCTAssertEqual(state,NewYearSkyState(date:date,calendar:c,seed:42))
+            if let event=state.event {
+                counts[event.type,default:0]+=1;minuteEvents+=1
+                XCTAssertTrue((0...1).contains(event.progress))
+                if event.type == .meteor { XCTAssertLessThan(state.daylight,0.05);XCTAssertLessThan(state.twilight,0.25) }
+            }
+            if t % 600 == 0 { XCTAssertTrue((0...1).contains(state.daylight));XCTAssertTrue((0...1).contains(state.warmth)) }
+        }
+        XCTAssertGreaterThan(counts[.birds,default:0],0);XCTAssertGreaterThan(counts[.aircraft,default:0],0);XCTAssertGreaterThan(counts[.meteor,default:0],0)
+        XCTAssertLessThan(minuteEvents,4200)
+        let before=NewYearSkyState(date:midnight+86399.9,calendar:c), after=NewYearSkyState(date:midnight+86400.1,calendar:c)
+        XCTAssertEqual(before.daylight,after.daylight)
+        XCTAssertLessThan(abs(before.cloudOffset(layer:0,motion:true)-after.cloudOffset(layer:0,motion:true)),0.001)
+    }
+
     func testNewYearClockShrinksLeadingUnitsWithoutPadding() {
         let cases: [(Int,String,String)] = [
             (86400,"24:00:00","23:59:59"),
