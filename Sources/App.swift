@@ -593,6 +593,13 @@ private enum MetalPreviewFixture {
         guard let mode = env["KIDS_METAL_PREVIEW"] else { return nil }
         let theme = mode == "candy" ? .candyCane : (Theme(rawValue: mode) ?? .dusk)
         let now = Date.now
+        if mode == "new-year", let seconds = Double(env["KIDS_NEWYEAR_QA_SECONDS"] ?? "60"), seconds > 0 {
+            var fixture = Countdown(title: "New Year’s Eve", theme: .fuseDisco, kind: .date, minutes: 1,
+                                    beganAt: now - 86_400, dueAt: now + seconds,
+                                    targetTimeZone: "Pacific/Kiritimati")
+            fixture.eventPreset = .newYear
+            return fixture
+        }
         if let days = Int(env["KIDS_DATE_PREVIEW_DAYS"] ?? ""), (1...9999).contains(days) {
             let time = Int(env["KIDS_DATE_PREVIEW_TIME"] ?? "").flatMap { (0..<86400).contains($0) ? $0 : nil } ?? 45295
             return Countdown(title: env["KIDS_DATE_PREVIEW_NAME"] ?? theme.title, theme: theme, kind: .date, minutes: 1,

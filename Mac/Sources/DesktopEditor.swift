@@ -286,6 +286,7 @@ struct DesktopEditor: View {
         timer.theme = theme
         timer.automaticTitle = name.isEmpty
         timer.starterKey = nil
+        timer.recognizeNewYearPreset()
         timer.textSizeOverride = size == .standard ? nil : size
         timer.showProgressBarOverride = showsProgress
         timer.landscapeMotionOverride = motion

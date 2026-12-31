@@ -598,6 +598,10 @@ private struct MobileEditor: View {
             timer.hwvhSeed = original?.hwvhSeed ?? timer.activeHWvHSeed
         }
         timer.textSizeOverride = textSize
+        if let original, original.isNewYear, kind == .date, target == original.dueAt, media == nil {
+            timer.eventPreset = .newYear
+            timer.targetTimeZone = original.targetTimeZone
+        } else { timer.recognizeNewYearPreset() }
         return timer
     }
 
@@ -610,7 +614,7 @@ private struct MobileEditor: View {
         if let original, original.kind == .date, kind == .date, target == original.dueAt {
             timer.beganAt = original.beganAt
             timer.targetTimeZone = original.targetTimeZone
-            timer.eventPreset = original.eventPreset
+            timer.eventPreset = timer.backgroundMedia == nil ? original.eventPreset : nil
         } else if let original, preservesDuration, !original.sample(at: now).done {
             timer.beganAt = original.beganAt
             timer.dueAt = original.dueAt
@@ -925,7 +929,7 @@ private struct MobilePlayer: View {
                 MobileReadout(sample: value, kind: timer.kind, size: timer.textSize)
             }
                 .allowsHitTesting(false)
-            if timer.dueAt.timeIntervalSince(timer.pausedAt ?? date) <= Double(FinaleDigit.start + 1) {
+            if timer.isNewYear || timer.dueAt.timeIntervalSince(timer.pausedAt ?? date) <= Double(FinaleDigit.start + 1) {
                 readout.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if timer.kind == .date {
                 GeometryReader { screen in
@@ -1037,7 +1041,7 @@ private struct MobilePlayer: View {
                         MobileReadout(sample: value, kind: timer.kind, size: timer.textSize,
                                       expanded: folded || min(size.width, size.height) > 500)
                     }
-                        .frame(maxHeight: folded || sample.seconds <= FinaleDigit.start + 1 ? .infinity : desk.height * (timer.theme.isAutoplay ? 0.23 : 0.32))
+                        .frame(maxHeight: folded || timer.isNewYear || sample.seconds <= FinaleDigit.start + 1 ? .infinity : desk.height * (timer.theme.isAutoplay ? 0.23 : 0.32))
                     if !folded && timer.kind != .date { Spacer(minLength: 0) }
                 }
                 .padding(.vertical, edge)
@@ -1298,7 +1302,11 @@ struct MobileWorld: View {
         let motion = !preview && timer.animatesLandscape && !reduceMotion && scenePhase == .active && !timer.isPaused && !sample.done
         let span = timer.dueAt.timeIntervalSince(timer.beganAt)
         let age = !preview && sample.done ? date.timeIntervalSince(timer.dueAt) : nil
-        if let media = timer.backgroundMedia {
+        if timer.isNewYear {
+            TimelineView(.animation(minimumInterval: 1.0/24, paused: preview || timer.isPaused || reduceMotion || scenePhase != .active)) { frame in
+                NewYearWorld(state: NewYearState(timer: timer, now: preview ? date : frame.date), motion: !preview && !reduceMotion && scenePhase == .active && !timer.isPaused, showGreeting: false)
+            }
+        } else if let media = timer.backgroundMedia {
             MediaBackdrop(media: media, timer: timer, done: sample.done, preview: preview)
         } else if timer.theme == .webSling {
             WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),

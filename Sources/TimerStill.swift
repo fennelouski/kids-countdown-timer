@@ -243,7 +243,9 @@ struct TimerArtwork: View {
 
     var body: some View {
         Color.black.overlay {
-            if timer.theme == .webSling {
+            if timer.isNewYear {
+                NewYearWorld(state: NewYearState(timer: timer, now: Date.now), motion: false, showGreeting: false)
+            } else if timer.theme == .webSling {
                 WebSlingStill(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init())
             } else if timer.theme == .hwvh {
                 HWvHStill(track: timer.hwvhTrack, seed: timer.activeHWvHSeed)

@@ -511,7 +511,9 @@ private struct DesktopPlayer: View {
                         toolbar.labelStyle(.iconOnly)
                     }
                     Group {
-                        if sample.done && timeline.date.timeIntervalSince(timer.dueAt) >= 1 {
+                        if timer.isNewYear {
+                            NewYearReadout(timer: timer, now: timeline.date, identifier: "desktop-full-readout")
+                        } else if sample.done && timeline.date.timeIntervalSince(timer.dueAt) >= 1 {
                             Label("Finished", systemImage: "checkmark.circle.fill")
                                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                                 .shadow(color: .black.opacity(0.75), radius: 8)

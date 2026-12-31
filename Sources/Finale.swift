@@ -140,7 +140,9 @@ struct LiveReadout<Clock: View>: View {
 
     var body: some View {
         let remaining = timer.dueAt.timeIntervalSince(timer.pausedAt ?? now)
-        if remaining > Double(FinaleDigit.start + 1) {
+        if timer.isNewYear {
+            NewYearReadout(timer: timer, now: now, identifier: "new-year-readout")
+        } else if remaining > Double(FinaleDigit.start + 1) {
             clock(timer.sample(at: now))
         } else if remaining > -1 {
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: timer.isPaused)) { tick in

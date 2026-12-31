@@ -54,7 +54,9 @@ struct MacBackdrop: View {
             Atmosphere(theme: timer.theme, ambient: motion, elapsed: sample.elapsed,
                        complete: sample.done, fullBleed: false)
             let age = sample.done ? Date.now.timeIntervalSince(timer.dueAt) : nil
-            if timer.theme == .webSling {
+            if timer.isNewYear {
+                NewYearWorld(state: NewYearState(timer: timer, now: now), motion: motion || (age ?? 99) < NewYearState.celebrationDuration && !reducedMotion, showGreeting: false)
+            } else if timer.theme == .webSling {
                 WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
                                      animate: motion, finished: sample.done,
                                      pullBack: timer.animatesLandscape && !reducedMotion,

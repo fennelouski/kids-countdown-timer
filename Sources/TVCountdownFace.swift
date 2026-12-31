@@ -20,7 +20,9 @@ struct TVCountdownFace: View {
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
             .accessibilityHidden(true)
-            if timer.readoutOpacity(at: now) > 0 {
+            if timer.isNewYear {
+                NewYearReadout(timer: timer, now: now, identifier: preview ? "preview-readout" : "timer-countdown-date")
+            } else if timer.readoutOpacity(at: now) > 0 {
                 if let eventName {
                     GeometryReader { screen in
                         Text(verbatim: eventName)

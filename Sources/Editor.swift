@@ -557,7 +557,7 @@ struct EditorScreen: View {
     private func changeDate(_ component: Calendar.Component, _ offset: Int) {
         guard let next = eventCalendar.date(byAdding: component, value: offset, to: target), next > .now else { return }
         target = next
-        if component != .minute { event = .custom }
+        if component != .minute || event == .newYear { event = .custom }
     }
 
     private func setHour(_ hour: Int) {
@@ -565,6 +565,7 @@ struct EditorScreen: View {
         guard let next = eventCalendar.date(bySettingHour: hour, minute: minute, second: 0, of: target),
               eventCalendar.isDate(next, inSameDayAs: target), next > .now else { return }
         target = next
+        if event == .newYear { event = .custom }
     }
 
     private var previewTimer: Countdown {
@@ -730,7 +731,9 @@ private struct EditorStage: View {
     @ViewBuilder private var scenery: some View {
         let theme = timer.theme
         let animate = !reduceMotion && phase == .active
-        if timer.randomLook == true {
+        if timer.isNewYear {
+            NewYearWorld(state: NewYearState(timer: timer, now: timer.beganAt), motion: false, showGreeting: false)
+        } else if timer.randomLook == true {
             RandomPreview(timer: timer)
         } else if theme.isAutoplay {
             TimerArtwork(timer: timer)
@@ -1091,9 +1094,9 @@ struct FullTimer: View {
             // The ride renderer signals completion only after its final
             // visible object clears the track. Other scenes have fixed cues.
             guard timer.theme != .coaster else { return }
-            let hold = timer.theme == .webSling && sceneryMotion ? WebSlingScene.finaleDuration
+            let hold = timer.isNewYear ? NewYearState.celebrationDuration : timer.theme == .webSling && sceneryMotion ? WebSlingScene.finaleDuration
                 : timer.burningFuse == nil ? SceneryFall.end : FuseWorld.celebrationDuration
-            let remaining = timer.dueAt.addingTimeInterval(reduceMotion ? 0 : hold).timeIntervalSinceNow
+            let remaining = timer.dueAt.addingTimeInterval(reduceMotion && !timer.isNewYear ? 0 : hold).timeIntervalSinceNow
             if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
             guard !Task.isCancelled else { return }
             completeCollapse(for: timer.dueAt)
@@ -1311,7 +1314,17 @@ struct FullTimer: View {
         let active = playerScenePhase == .active && !timer.isPaused && !openedAfterFinish
             && (timer.theme == .coaster ? ending == .live : (!complete || (finishAge ?? 9) < outro))
         let autoplay = timer.theme.isAutoplay && sceneryMotion && playerScenePhase == .active && !timer.isPaused && !complete
-        if timer.theme == .webSling {
+        if timer.isNewYear {
+            let animate = sceneryMotion && playerScenePhase == .active && !timer.isPaused
+            let countdown = timer.dueAt.timeIntervalSince(timer.pausedAt ?? now)
+            if animate && countdown <= 60 {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { frame in
+                    NewYearWorld(state: NewYearState(timer: timer, now: frame.date), motion: true, showGreeting: false)
+                }
+            } else {
+                NewYearWorld(state: NewYearState(timer: timer, now: now), motion: animate, showGreeting: false)
+            }
+        } else if timer.theme == .webSling {
             WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
                                 animate: autoplay,
                                 finished: complete, pullBack: sceneryMotion && !openedAfterFinish,

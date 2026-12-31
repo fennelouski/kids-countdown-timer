@@ -407,7 +407,27 @@ struct Countdown: Codable, Identifiable, Equatable {
 
     var showsProgressBar: Bool { kind == .duration && (showProgressBarOverride ?? true) }
 
-    var dateIllustration: FuseStyle? { kind == .date ? theme.calendarArt : nil }
+    // Special annual date world; the backing disco theme stays compatible with older saved timers.
+    var isNewYear: Bool {
+        kind == .date && (eventPreset == .newYear || starterKey?.hasPrefix("eve-") == true)
+    }
+    mutating func recognizeNewYearPreset() {
+        guard kind == .date, theme == .fuseDisco, backgroundMedia == nil else { return }
+        let c = newYearCalendar.dateComponents([.month,.day,.hour,.minute,.second], from: dueAt)
+        guard c.month == 1, c.day == 1, c.hour == 0, c.minute == 0, c.second == 0 else { return }
+        let words = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if Theme.suggest(for: words, kind: .date) == .fuseDisco ||
+            words.localizedCaseInsensitiveContains(tr("New Year’s Eve")) {
+            eventPreset = .newYear
+        }
+    }
+
+    var dateIllustration: FuseStyle? { kind == .date && !isNewYear ? theme.calendarArt : nil }
+    var newYearCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = targetTimeZone.flatMap(TimeZone.init(identifier:)) ?? .current
+        return calendar
+    }
     var burningFuse: FuseStyle? { kind == .duration ? FuseStyle(theme: theme) : nil }
 
     init(id: UUID = UUID(), title: String, theme: Theme, kind: Kind,
@@ -626,7 +646,7 @@ struct TimerSample {
 }
 
 enum EventPreset: String, Codable, CaseIterable, Identifiable {
-    case halloween = "Halloween", christmas = "Christmas", vacation = "Vacation", birthday = "Birthday", custom = "My own event"
+    case halloween = "Halloween", christmas = "Christmas", newYear = "New Year’s Eve", vacation = "Vacation", birthday = "Birthday", custom = "My own event"
     var id: Self { self }
 
     func date(after now: Date, calendar: Calendar = .current) -> Date {
@@ -634,6 +654,7 @@ enum EventPreset: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .halloween: monthDay = (10, 31)
         case .christmas: monthDay = (12, 25)
+        case .newYear: return NewYearState.nextMidnight(after: now, zone: calendar.timeZone)
         case .vacation: return calendar.date(byAdding: .day, value: 14, to: now) ?? now.addingTimeInterval(1_209_600)
         case .birthday, .custom: return calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86_400)
         }
@@ -713,7 +734,19 @@ final class Library {
         let options = StarterTimers.make(at: now, zone: zone)
         let eligible = Set(options.compactMap(\.starterKey))
         var offered = Set(defaults.stringArray(forKey: "offered-starters") ?? [])
-        var next = timers.filter { timer in
+        let annual = options.first(where: { $0.eventPreset == .newYear })
+        let existing = timers.map { timer -> Countdown in
+            guard let annual, timer.starterKey?.hasPrefix("eve-") == true,
+                  timer.newYearCalendar.component(.month, from: timer.dueAt) == 12,
+                  timer.newYearCalendar.component(.day, from: timer.dueAt) == 31,
+                  timer.newYearCalendar.date(byAdding: .day, value: 1, to: timer.dueAt) == annual.dueAt else { return timer }
+            var migrated = timer
+            migrated.dueAt = annual.dueAt
+            migrated.starterKey = annual.starterKey
+            migrated.eventPreset = .newYear
+            return migrated
+        }
+        var next = existing.filter { timer in
             guard let key = timer.starterKey else { return true }
             offered.insert(key)
             return eligible.contains(key)
@@ -798,7 +831,8 @@ enum StarterTimers {
         if (date(9, 1)..<date(12, 25)).contains(day) {
             event("christmas", "Christmas", .fuseChristmasTree, date(12, 25))
         }
-        if day >= date(11, 1) { event("eve", "New Year’s Eve", .fuseDisco, date(12, 31)) }
+        event("eve", "New Year’s Eve", .fuseDisco, NewYearState.nextMidnight(after: now, zone: zone))
+        items[items.count - 1].eventPreset = .newYear
         if day < date(2, 14) { event("valentine", "Valentine’s Day", .fuseFireflyHeart, date(2, 14)) }
         let easter = easterSunday(year: year, calendar: calendar)
         if (date(2, 10)...easter).contains(day) { event("easter", "Easter", .fuseSpringEggs, easter) }
@@ -1078,5 +1112,46 @@ struct BedtimeLights {
         if rank != slot { return rank < slot ? 0 : 1 }
         let remaining = min(1, (1-phase)/0.18)
         return remaining*remaining*(3-2*remaining)
+    }
+}
+
+/// Absolute deadline, not a local view clock or a frame count. Calendar arithmetic
+/// defines the annual boundary; seconds remain monotonic through the last minute.
+struct NewYearState: Equatable {
+    static let celebrationDuration: TimeInterval = 12
+    let remaining: TimeInterval
+    let finalDay: Bool
+    let dayProgress: Double
+    let ballProgress: Double
+    let celebrationAge: Double?
+    let year: Int
+
+    static func nextMidnight(after now: Date, zone: TimeZone) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let year = calendar.component(.year, from: now)
+        return calendar.date(from: DateComponents(year: year + 1, month: 1, day: 1, hour: 0))!
+    }
+
+    init(deadline: Date, now: Date, pausedAt: Date? = nil, calendar: Calendar) {
+        let effective = pausedAt ?? now
+        remaining = deadline.timeIntervalSince(effective)
+        let dayStart = calendar.date(byAdding: .day, value: -1, to: deadline) ?? deadline.addingTimeInterval(-86_400)
+        finalDay = effective >= dayStart
+        dayProgress = min(1, max(0, effective.timeIntervalSince(dayStart) / max(1, deadline.timeIntervalSince(dayStart))))
+        ballProgress = min(1, max(0, 1 - remaining / 60))
+        let age = -remaining
+        celebrationAge = age >= 0 && age < Self.celebrationDuration ? age : nil
+        year = calendar.component(.year, from: deadline)
+    }
+
+    init(timer: Countdown, now: Date) {
+        self.init(deadline: timer.dueAt, now: now, pausedAt: timer.pausedAt, calendar: timer.newYearCalendar)
+    }
+
+    var seconds: Int { max(0, Int(ceil(remaining))) }
+    var clock: String {
+        [Local.digits(seconds / 3600, 2), Local.digits(seconds / 60 % 60, 2), Local.digits(seconds % 60, 2)]
+            .joined(separator: Local.clockSeparator)
     }
 }
