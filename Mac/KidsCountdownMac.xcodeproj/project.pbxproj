@@ -36,6 +36,7 @@
 		971E39E286E01BF6005275F1 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 007696BCBAFAAC9FA3B4096B /* FuseArt.xcassets */; };
 		979AF4403DD939CD3BBE8BA3 /* CoasterCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058C3A150CE821AB1AD2845B /* CoasterCourse.swift */; };
 		9910781B965FFEB0793FB227 /* DesktopFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 972BC43D0D759D135ECB63C9 /* DesktopFlowTests.swift */; };
+		A27AECB1472126B015634B6C /* NewYearCinematic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B76C7D9308D39A4AE9064D5 /* NewYearCinematic.swift */; };
 		A95A7ACB9E74F519B3F1A2E4 /* FuseWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9286A0345911833E49691720 /* FuseWorld.swift */; };
 		AFD950A1D65C25D123C5215E /* WorldScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = C024DEB8E2F997B5807765B9 /* WorldScene.swift */; };
 		B748992B65307BD476BC36E2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */; };
@@ -84,6 +85,7 @@
 		6EF1F6582D9A4248F664F8D8 /* WebSlingAmbience.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSlingAmbience.swift; sourceTree = "<group>"; };
 		702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		7043A70CF4E9C4FA8A7819F5 /* FuseBurstSprites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseBurstSprites.swift; sourceTree = "<group>"; };
+		7B76C7D9308D39A4AE9064D5 /* NewYearCinematic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewYearCinematic.swift; sourceTree = "<group>"; };
 		7E7B1EBC6246A47B054CB922 /* HWvHArena.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HWvHArena.swift; sourceTree = "<group>"; };
 		81FDEF83543DBFD13DFC4E7B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		87574730B3A4C9F789C47885 /* FuseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuseCatalog.swift; sourceTree = "<group>"; };
@@ -189,6 +191,7 @@
 				F94F417465EE19861DBF079C /* HWvHRace.swift */,
 				702A8E1D51A2B4445CB60C75 /* Localizable.xcstrings */,
 				A9BF8EF953C57949841F20AE /* MetalWorld.swift */,
+				7B76C7D9308D39A4AE9064D5 /* NewYearCinematic.swift */,
 				D212EF789CEC48545A980AC9 /* PrivacyInfo.xcprivacy */,
 				43F538521B7E0AFC33211E9E /* TimerModel.swift */,
 				FA460D92CB3A5436965EB358 /* TimerSetup.swift */,
@@ -429,6 +432,7 @@
 				58645DD6C82A00182034E347 /* MacCountdownApp.swift in Sources */,
 				37B69A6D28BA0C6777A3E8C6 /* MacWorld.swift in Sources */,
 				F9F84E44B8CEC1523BCCE1D9 /* MetalWorld.swift in Sources */,
+				A27AECB1472126B015634B6C /* NewYearCinematic.swift in Sources */,
 				BA6575033FBD781B9BD4F0EC /* PhotoSlides.swift in Sources */,
 				F310DC4227911C4DA15463B4 /* SceneAdapters.swift in Sources */,
 				8CC77F25BAD2647B96B0AEA4 /* TimerModel.swift in Sources */,

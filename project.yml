@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: 5.0
-    CURRENT_PROJECT_VERSION: 32
+    CURRENT_PROJECT_VERSION: 33
     COUNTDOWN_APP_ID: com.nathanfennel.KidsCountdown.TimerDev
   configs:
     Release:
@@ -126,6 +126,7 @@ targets:
       - Sources/Finale.swift
       - Sources/TimerStill.swift
       - Sources/Atmosphere.swift
+      - Sources/NewYearCinematic.swift
       - Sources/BehindClockBackdrop.swift
       - Sources/BehindClock.xcassets
       - Sources/CoasterCourse.swift

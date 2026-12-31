@@ -45,6 +45,7 @@ targets:
         buildPhase: resources
       - ../Sources/TimerStill.swift
       - ../Sources/Atmosphere.swift
+      - ../Sources/NewYearCinematic.swift
       - ../Sources/WorldScene.swift
       - ../Sources/MetalWorld.swift
       - ../Sources/CountdownWorld.metal

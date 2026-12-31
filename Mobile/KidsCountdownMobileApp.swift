@@ -823,7 +823,7 @@ private struct MobilePlayer: View {
     private enum PlaybackControl: Hashable { case pause, restart, edit }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: .now, by: timer.isNewYear && !reduceMotion && !timer.isPaused ? 1.0/30 : 1)) { context in
             let sample = timer.sample(at: context.date)
             ZStack {
                 if duo {
@@ -922,9 +922,10 @@ private struct MobilePlayer: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            LinearGradient(colors: [.black.opacity(0.56), .black.opacity(0.15), .black.opacity(0.5)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            if !timer.isNewYear {
+                LinearGradient(colors: [.black.opacity(0.56), .black.opacity(0.15), .black.opacity(0.5)],
+                               startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            }
             let readout = LiveReadout(timer: timer, now: date) { value in
                 MobileReadout(sample: value, kind: timer.kind, size: timer.textSize)
             }
@@ -1303,9 +1304,7 @@ struct MobileWorld: View {
         let span = timer.dueAt.timeIntervalSince(timer.beganAt)
         let age = !preview && sample.done ? date.timeIntervalSince(timer.dueAt) : nil
         if timer.isNewYear {
-            TimelineView(.animation(minimumInterval: 1.0/24, paused: preview || timer.isPaused || reduceMotion || scenePhase != .active)) { frame in
-                NewYearWorld(state: NewYearState(timer: timer, now: preview ? date : frame.date), motion: !preview && !reduceMotion && scenePhase == .active && !timer.isPaused, showGreeting: false)
-            }
+            NewYearWorld(state: NewYearState(timer: timer, now: date), motion: !preview && !reduceMotion && scenePhase == .active && !timer.isPaused, showGreeting: false)
         } else if let media = timer.backgroundMedia {
             MediaBackdrop(media: media, timer: timer, done: sample.done, preview: preview)
         } else if timer.theme == .webSling {

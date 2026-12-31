@@ -488,7 +488,7 @@ private struct DesktopPlayer: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: timer.beganAt, by: 1)) { timeline in
+        TimelineView(.periodic(from: timer.beganAt, by: timer.isNewYear && !reducedMotion && !timer.isPaused ? 1.0/30 : 1)) { timeline in
             let sample = timer.sample(at: timeline.date)
             ZStack {
                 let animated = scenePhase == .active && timer.animatesLandscape && !timer.isPaused && !sample.done && !reducedMotion

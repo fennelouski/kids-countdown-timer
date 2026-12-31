@@ -36,6 +36,43 @@ final class TimerModelTests: XCTestCase {
         }
     }
 
+    func testNewYearClockShrinksLeadingUnitsWithoutPadding() {
+        let cases: [(Int,String,String)] = [
+            (86400,"24:00:00","23:59:59"),
+            (36000,"10:00:00","9:59:59"),
+            (3600,"1:00:00","59:59"),
+            (600,"10:00","9:59"),
+            (60,"1:00","59"),
+            (10,"10","9"),
+            (1,"1","0")
+        ]
+        for (value,before,after) in cases {
+            let a=NewYearClockFrame(seconds:value),b=NewYearClockFrame(seconds:value-1)
+            XCTAssertEqual(a.display,before)
+            XCTAssertEqual(b.display,after)
+            let aIDs=Set(a.glyphs.map(\.id)),bIDs=Set(b.glyphs.map(\.id))
+            XCTAssertEqual(aIDs.count,a.glyphs.count)
+            XCTAssertEqual(bIDs.count,b.glyphs.count)
+            XCTAssertTrue(bIDs.isSubset(of:aIDs))
+        }
+        // No stale units or state survives a backwards or forwards seek.
+        XCTAssertEqual(NewYearClockFrame(seconds:9).display,"9")
+        XCTAssertEqual(NewYearClockFrame(seconds:86400).display,"24:00:00")
+        XCTAssertEqual(NewYearClockFrame(seconds:0).display,"0")
+        XCTAssertEqual(NewYearClockFrame(seconds:-1).display,"0")
+    }
+
+    func testNewYearRolloverWallClockAndMotionReduction() {
+        XCTAssertEqual(NewYearClockFrame.rolloverFraction(remaining:3599,reducedMotion:false,paused:false),0)
+        XCTAssertGreaterThan(NewYearClockFrame.rolloverFraction(remaining:3598.83,reducedMotion:false,paused:false),0)
+        XCTAssertEqual(NewYearClockFrame.rolloverFraction(remaining:3598.60,reducedMotion:false,paused:false),1)
+        XCTAssertEqual(NewYearClockFrame.rolloverFraction(remaining:3598.99,reducedMotion:true,paused:false),1)
+        XCTAssertEqual(NewYearClockFrame.rolloverFraction(remaining:3598.99,reducedMotion:false,paused:true),1)
+        XCTAssertEqual(NewYearClockFrame.rolloverFraction(remaining:0,reducedMotion:false,paused:false),1)
+        XCTAssertEqual(NewYearClockFrame.rolloverFraction(remaining:59.9,reducedMotion:false,paused:false),
+                       NewYearClockFrame.rolloverFraction(remaining:9.9,reducedMotion:false,paused:false),accuracy:1e-9)
+    }
+
     func testLegacyEveStarterMigratesToNewYearMidnight() throws {
         let zone = try XCTUnwrap(TimeZone(identifier: "Europe/Amsterdam"))
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone

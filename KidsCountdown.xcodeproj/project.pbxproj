@@ -36,9 +36,11 @@
 		34E44854CE37E5533C31CF14 /* BehindClock.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DCB0B48C10E4432E47A39CFA /* BehindClock.xcassets */; };
 		356618E04A826501492497B2 /* MediaBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80A0D3D5C01C763337C77F0 /* MediaBackdrop.swift */; };
 		3977C356D9805E3A5DEDACF9 /* WebSlingAutoplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = E040C0B187A6114CB9C6FD0A /* WebSlingAutoplay.swift */; };
+		3BAEC2369BC49EBE9C9BD5DF /* NewYearCinematic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB9A0A6E1E8A3A33634A9BA /* NewYearCinematic.swift */; };
 		3C71C8BF89BAA4A5D1D94AE0 /* Illustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8907A5CE038A53318414F447 /* Illustrations.swift */; };
 		3CA824F8A7CF7A0B81D35F36 /* WorldScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E837C33670EEDA196026DE3 /* WorldScene.swift */; };
 		3CEEFEEFD59A8EA04225EA96 /* CoasterCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */; };
+		4107747AFF7C5C3AA31F7087 /* NewYearCinematic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB9A0A6E1E8A3A33634A9BA /* NewYearCinematic.swift */; };
 		4344D96B2B94A783D61C40A4 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6D1CA8411A2802B75B65559A /* FuseArt.xcassets */; };
 		45591B338417AFCCBDCC8BD2 /* SceneryStories.swift in Sources */ = {isa = PBXBuildFile; fileRef = F788EE0544A22EBDFF877D97 /* SceneryStories.swift */; };
 		4814FC0EAB4D23FE5407C91C /* WebSlingAmbience.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE900331CB996463181554F5 /* WebSlingAmbience.swift */; };
@@ -194,6 +196,7 @@
 		72023209B87B50BACAAF2E03 /* KidsCountdownMobileUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		77F602E45577851476126D6D /* RecentTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentTimer.swift; sourceTree = "<group>"; };
 		7C54062541BBE5F4C1DD9FED /* KidsCountdownMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KidsCountdownMobileApp.swift; sourceTree = "<group>"; };
+		7FB9A0A6E1E8A3A33634A9BA /* NewYearCinematic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewYearCinematic.swift; sourceTree = "<group>"; };
 		80FAC22E88FD148D0763A264 /* WebSlingPreviews.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WebSlingPreviews.xcassets; sourceTree = "<group>"; };
 		8907A5CE038A53318414F447 /* Illustrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Illustrations.swift; sourceTree = "<group>"; };
 		8AA3B108F5F50DBE91CF747E /* FuseBurstSprites.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = FuseBurstSprites.metal; sourceTree = "<group>"; };
@@ -321,6 +324,7 @@
 				93281C0074E942B580CC5629 /* InfoPlist.xcstrings */,
 				C8244C8218B7D8342B8B4035 /* Localizable.xcstrings */,
 				D1FE903AF92592944F3580C8 /* MetalWorld.swift */,
+				7FB9A0A6E1E8A3A33634A9BA /* NewYearCinematic.swift */,
 				8AC87F419839979ED693F11F /* PrivacyInfo.xcprivacy */,
 				4235A258280F55792F5FAFBA /* SceneLookPicker.swift */,
 				F788EE0544A22EBDFF877D97 /* SceneryStories.swift */,
@@ -735,6 +739,7 @@
 				99F6D9FA6391B44E070F596C /* KidsCountdownMobileApp.swift in Sources */,
 				356618E04A826501492497B2 /* MediaBackdrop.swift in Sources */,
 				9A7C00D2491705953C8C1B90 /* MetalWorld.swift in Sources */,
+				3BAEC2369BC49EBE9C9BD5DF /* NewYearCinematic.swift in Sources */,
 				69EF08796611502D80C9A91A /* SceneryStories.swift in Sources */,
 				C9F5CBC2BDFEFA250441E476 /* SpringMeadow.metal in Sources */,
 				77B26E828D8FD6CBD674780C /* TVCountdownFace.swift in Sources */,
@@ -777,6 +782,7 @@
 				573C06C324B3355185654581 /* HWvHRace.swift in Sources */,
 				065DB2AB561C356C716C8DF1 /* Illustrations.swift in Sources */,
 				ED5E5A76F90E79ACBF902CD6 /* MetalWorld.swift in Sources */,
+				4107747AFF7C5C3AA31F7087 /* NewYearCinematic.swift in Sources */,
 				89D015E0178B94B76A1D505D /* RecentTimer.swift in Sources */,
 				7DCDA6E40F95EF4020341095 /* SceneLookPicker.swift in Sources */,
 				45591B338417AFCCBDCC8BD2 /* SceneryStories.swift in Sources */,
@@ -932,7 +938,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				COUNTDOWN_APP_ID = com.nathanfennel.KidsCountdown.Timer;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -990,7 +996,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				COUNTDOWN_APP_ID = com.nathanfennel.KidsCountdown.TimerDev;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

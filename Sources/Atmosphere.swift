@@ -628,188 +628,30 @@ struct NewYearWorld: View {
     let state: NewYearState
     let motion: Bool
     var showGreeting = true
-    private let gold = Color(red: 1, green: 0.73, blue: 0.33)
-    private let ivory = Color(red: 1, green: 0.93, blue: 0.73)
-    private let teal = Color(red: 0.30, green: 0.83, blue: 0.87)
-    private let rose = Color(red: 0.99, green: 0.46, blue: 0.62)
-    private let navy = Color(red: 0.025, green: 0.045, blue: 0.14)
-
     var body: some View {
         GeometryReader { proxy in
-            Canvas { context, size in
-                paint(context, size: size)
-            }
-            .accessibilityHidden(true)
-            if showGreeting, state.remaining <= 0 {
-                VStack(spacing: 2) {
-                    Text(verbatim: Local.digits(state.year, 4))
-                        .font(.system(size: min(proxy.size.width * 0.115, proxy.size.height * 0.19), weight: .black, design: .rounded))
-                        .foregroundStyle(LinearGradient(colors: [ivory, gold], startPoint: .top, endPoint: .bottom))
-                    Text(tr("Happy New Year!"))
-                        .font(.system(size: min(proxy.size.width * 0.064, proxy.size.height * 0.105), weight: .heavy, design: .rounded))
-                        .foregroundStyle(ivory).minimumScaleFactor(0.35).lineLimit(1)
-                }
-                .shadow(color: navy, radius: 10, y: 4)
-                .frame(width: proxy.size.width * 0.89)
-                .position(x: proxy.size.width * 0.5, y: proxy.size.height * 0.72)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("new-year-greeting")
-            }
-        }
-        .allowsHitTesting(false)
-        .clipped()
-    }
-
-    private func noise(_ n: Int) -> Double {
-        let x = sin(Double(n) * 17.413 + 2.91) * 43758.5453
-        return x - floor(x)
-    }
-
-    private func paint(_ original: GraphicsContext, size: CGSize) {
-        // Fit independently in every aspect ratio. Main tower is central, the
-        // ornament remains circular, and the bottom quarter is kept for readout.
-        let unit = min(size.width / 1200, size.height / 675)
-        let W = size.width / unit, H = size.height / unit
-        let center = W * 0.5
-        var g = original; g.scaleBy(x: unit, y: unit)
-        let horizon = H * 0.64
-        let day = state.dayProgress
-        let lit = state.finalDay ? day : 0.15
-        let evening = min(1, max(0, (lit - 0.45) * 2.0))
-        func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Path {
-            Path(CGRect(x: x,y: y,width: w,height: h))
-        }
-        func ellipse(_ x: Double,_ y: Double,_ w: Double,_ h: Double) -> Path {
-            Path(ellipseIn: CGRect(x: x,y: y,width: w,height: h))
-        }
-        func polygon(_ points: [CGPoint]) -> Path {
-            Path { p in if let first=points.first { p.move(to:first); for v in points.dropFirst() { p.addLine(to:v) }; p.closeSubpath() } }
-        }
-        let skyTop = Color(red: 0.045 + 0.05 * (1-evening), green: 0.075 + 0.04 * (1-evening), blue: 0.20 + 0.12 * (1-evening))
-        let horizonColor = Color(red: 0.27 - 0.13*evening, green: 0.12 - 0.06*evening, blue: 0.29)
-        g.fill(rect(0,0,W,H), with: .linearGradient(.init(colors:[skyTop, horizonColor, navy]), startPoint:.zero,endPoint:.init(x:0,y:H)))
-        let glow = ellipse(center-W*0.35,horizon-H*0.55,W*0.7,H*0.90)
-        g.fill(glow, with: .radialGradient(.init(colors:[gold.opacity(0.14+0.11*lit),.clear]), center:.init(x:center,y:horizon*0.7),startRadius:0,endRadius:W*0.35))
-        // Stars and warm glints emerge progressively throughout December 31.
-        for i in 0..<120 {
-            let x = noise(i*5+1)*W, y = noise(i*5+2)*horizon*0.91
-            let visibility = 0.12+0.60*max(0,lit-noise(i*5+3)*0.65)
-            let twinkle = motion ? 0.82+0.18*sin(state.remaining*0.25+Double(i)) : 0.86
-            let r = 0.8+noise(i*5+4)*1.8
-            g.fill(ellipse(x-r,y-r,2*r,2*r),with:.color(ivory.opacity(visibility*twinkle)))
-        }
-        // Three parallax-like architectural planes, lit window facets and roof caps.
-        for layer in 0..<3 {
-            let base = horizon+Double(layer)*H*0.045
-            let spacing = 44.0+Double(layer)*25
-            let count = Int(W/spacing)+3
-            for i in 0..<count {
-                let n = i+layer*91, x = Double(i-1)*spacing
-                let w=spacing*(0.69+0.24*noise(n*7+1)), h=H*(0.10+noise(n*7+2)*0.19+Double(layer)*0.027)
-                let y=base-h
-                let front=Color(red:0.09+Double(layer)*0.028,green:0.10+Double(layer)*0.03,blue:0.23+Double(layer)*0.027)
-                let side=Color(red:0.047,green:0.064,blue:0.13)
-                g.fill(rect(x,y,w,h),with:.linearGradient(.init(colors:[front,navy]),startPoint:.init(x:x,y:y),endPoint:.init(x:x+w,y:base)))
-                g.fill(polygon([.init(x:x+w,y:y),.init(x:x+w+9,y:y+7),.init(x:x+w+9,y:base),.init(x:x+w,y:base)]),with:.color(side))
-                g.fill(polygon([.init(x:x,y:y),.init(x:x+8,y:y-7),.init(x:x+w+9,y:y-7),.init(x:x+w,y:y)]),with:.color(front.opacity(0.9)))
-                let rows = Int(h/15), cols = max(1,Int(w/12))
-                for row in 1..<max(2,rows) {
-                    for col in 0..<cols {
-                        let q = n*127+row*17+col
-                        let visible = noise(q) < 0.20+0.70*lit
-                        if visible {
-                            g.fill(rect(x+5+Double(col)*11,y+Double(row)*14,3.5,6.5),with:.color((noise(q+91)>0.25 ? gold:teal).opacity(0.25+Double(layer)*0.16)))
-                        }
+            ZStack {
+                NewYearCinematicSurface(state: state, motion: motion)
+                    .accessibilityHidden(true)
+                LinearGradient(stops: [.init(color: .clear, location: 0.68),
+                                       .init(color: .black.opacity(0.42), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .accessibilityHidden(true)
+                if showGreeting, state.remaining <= 0 {
+                    VStack(spacing: 2) {
+                        Text(verbatim: Local.digits(state.year, 4)).font(.system(size: min(proxy.size.width * 0.115, proxy.size.height * 0.19), weight: .black, design: .rounded))
+                        Text(tr("Happy New Year!")).font(.system(size: min(proxy.size.width * 0.064, proxy.size.height * 0.105), weight: .heavy, design: .rounded))
+                            .lineLimit(1).minimumScaleFactor(0.35)
                     }
+                    .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.78))
+                    .shadow(color: .black, radius: 10, y: 4)
+                    .position(x: proxy.size.width * 0.5, y: proxy.size.height * 0.83)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("new-year-greeting")
                 }
             }
         }
-        // Foreground plaza, golden rail and side lanterns; no invented photographic assets.
-        g.fill(rect(0,H*0.70,W,H*0.30),with:.linearGradient(.init(colors:[Color(red:0.09,green:0.12,blue:0.23),navy]),startPoint:.init(x:0,y:H*0.70),endPoint:.init(x:0,y:H)))
-        for i in -9...9 {
-            let x=center+Double(i)*W*0.09
-            g.fill(polygon([.init(x:center+Double(i)*5,y:H*0.7),.init(x:x,y:H),.init(x:x+W*0.035,y:H)]),with:.color(teal.opacity(0.035)))
-        }
-        // The physical drop tower: box-bevel silhouette, translucent shaft, ranked
-        // lanterns and lit ring at the base. It occupies upper half, never clock space.
-        let top=H*0.11, bottom=H*0.60, shaftWidth=min(W*0.13,112.0), left=center-shaftWidth/2
-        g.fill(ellipse(center-108,bottom-9,216,31),with:.radialGradient(.init(colors:[gold.opacity(0.46),.clear]),center:.init(x:center,y:bottom),startRadius:8,endRadius:108))
-        g.fill(rect(left,top,shaftWidth,bottom-top),with:.linearGradient(.init(colors:[navy,Color(red:0.22,green:0.29,blue:0.41),navy]),startPoint:.init(x:left,y:top),endPoint:.init(x:left+shaftWidth,y:top)))
-        g.fill(rect(left-4,top-2,8,bottom-top+4),with:.linearGradient(.init(colors:[ivory,gold.opacity(0.38),navy]),startPoint:.init(x:left,y:top),endPoint:.init(x:left,y:bottom)))
-        g.fill(rect(left+shaftWidth-4,top-2,8,bottom-top+4),with:.linearGradient(.init(colors:[ivory,gold.opacity(0.36),navy]),startPoint:.init(x:left+shaftWidth,y:top),endPoint:.init(x:left+shaftWidth,y:bottom)))
-        for i in 0..<11 {
-            let y=top+Double(i)*(bottom-top)/10
-            let bright = state.ballProgress >= Double(i)/10 && state.remaining <= 60
-            g.fill(rect(left+6,y,shaftWidth-12,2.4),with:.color((bright ? gold:teal).opacity(bright ? 0.82:0.16)))
-        }
-        let ballR=min(55.0,H*0.073,W*0.08)
-        let ballY=top+ballR+(bottom-top-2*ballR)*state.ballProgress
-        // Jewel ornament: illuminated sphere with depth, facets and specular highlight.
-        g.fill(ellipse(center-ballR*1.8,ballY-ballR*1.8,ballR*3.6,ballR*3.6),with:.radialGradient(.init(colors:[gold.opacity(0.24),.clear]),center:.init(x:center,y:ballY),startRadius:ballR*0.5,endRadius:ballR*1.8))
-        g.fill(ellipse(center-ballR,ballY-ballR,ballR*2,ballR*2),with:.radialGradient(.init(colors:[ivory,gold,Color(red:0.52,green:0.25,blue:0.15),navy]),center:.init(x:center-ballR*0.36,y:ballY-ballR*0.48),startRadius:0,endRadius:ballR*1.75))
-        var facet=g; facet.clip(to:ellipse(center-ballR,ballY-ballR,ballR*2,ballR*2))
-        for row in -3...3 { for col in -4...4 {
-            let y=ballY+Double(row)*ballR*0.31, x=center+(Double(col)+Double(row%2)*0.5)*ballR*0.30
-            let q=(row+4)*11+col+5, r=ballR*0.19
-            facet.fill(polygon([.init(x:x-r,y:y),.init(x:x,y:y-r),.init(x:x+r,y:y),.init(x:x,y:y+r)]),with:.color((noise(q)>0.5 ? ivory:teal).opacity(0.12+0.33*noise(q+35))))
-        } }
-        g.fill(ellipse(center-ballR*0.55,ballY-ballR*0.66,ballR*0.35,ballR*0.17),with:.color(.white.opacity(0.66)))
-        // Event cues: lanterns light by hour, tiny pinwheels after dusk. Never strobe.
-        for i in 0..<10 {
-            let x=center+(i<5 ? -1.0:1.0)*(shaftWidth*0.85+Double(i%5)*W*0.064)
-            let y=H*0.66+Double(i%2)*10
-            let on=lit>Double(i)*0.085
-            g.fill(rect(x-3,y-48,6,48),with:.color(navy))
-            g.fill(ellipse(x-12,y-58,24,17),with:.radialGradient(.init(colors:[on ? ivory:teal.opacity(0.3),on ? gold:navy]),center:.init(x:x-3,y:y-53),startRadius:1,endRadius:15))
-        }
-        // Rounded party-pop tubes flank the stage, their open rims oriented inward.
-        for side in [-1.0, 1.0] {
-            let x = center + side * W * 0.39, y = H * 0.71
-            var tube = g
-            tube.translateBy(x:x,y:y)
-            tube.rotate(by:.degrees(-side*24))
-            tube.fill(ellipse(-25,10,50,17),with:.color(.black.opacity(0.5)))
-            tube.fill(ellipse(-15,-5,30,29),with:.color(navy))
-            tube.fill(rect(-14,-40,28,53),with:.linearGradient(.init(colors:[navy,teal,gold,navy]),startPoint:.init(x:-14,y:0),endPoint:.init(x:14,y:0)))
-            tube.fill(ellipse(-17,-48,34,16),with:.color(gold))
-            tube.fill(ellipse(-12,-44,24,8),with:.color(navy))
-            tube.fill(rect(-14,-13,28,5),with:.color(ivory.opacity(0.66)))
-        }
-        // Midnight: functional cannons launch deterministic confetti with gravity;
-        // fireworks are sparse, soft fades, no full-screen flashes. Reduced Motion
-        // retains a static illuminated finale, without travel or particle flight.
-        if let age=state.celebrationAge {
-            if motion {
-                for burst in 0..<4 {
-                    let t=age-Double(burst)*0.85
-                    if t>0 && t<4.7 {
-                        let x=W*(burst%2==0 ? 0.19:0.81), y=H*(0.12+Double(burst/2)*0.13)
-                        for i in 0..<44 {
-                            let a=Double(i)/44*2*Double.pi, speed=24+noise(i+burst*101)*40
-                            let radius=speed*t, dx=cos(a)*radius,dy=sin(a)*radius+t*t*6
-                            let alpha=max(0,1-t/4.7)
-                            g.fill(ellipse(x+dx-2,y+dy-2,4,4),with:.color([gold,ivory,teal,rose][burst].opacity(alpha*0.85)))
-                        }
-                    }
-                }
-                for i in 0..<140 {
-                    let t=age-noise(i+191)*2.0
-                    if t>0 && t<7.2 {
-                        let side=i%2==0 ? -1.0:1.0
-                        let x=center+side*W*0.39-side*(40+noise(i+1)*80)*t
-                        let y=H*0.66-(96+noise(i+4)*145)*t+28*t*t
-                        let w=4+noise(i+6)*6, h=3+noise(i+5)*7
-                        var piece=g;piece.translateBy(x:x,y:y);piece.rotate(by:.radians(Double(i)+t*2.4))
-                        piece.fill(rect(-w/2,-h/2,w,h),with:.color([gold,ivory,teal,rose][i%4].opacity(max(0,1-t/7.2))))
-                    }
-                }
-            } else {
-                for i in 0..<60 {
-                    let x=noise(i*3)*W, y=noise(i*3+1)*H*0.55
-                    g.fill(ellipse(x,y,3.2,3.2),with:.color([gold,teal,rose][i%3].opacity(0.55)))
-                }
-            }
-        }
+        .allowsHitTesting(false).clipped()
     }
 }
 
@@ -819,25 +661,25 @@ struct NewYearReadout: View {
     let timer: Countdown
     let now: Date
     let identifier: String
+    var reduceMotionOverride = false
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         let state = NewYearState(timer: timer, now: now)
         return GeometryReader { proxy in
             let width = proxy.size.width, height = proxy.size.height
             VStack(spacing: max(2, height * 0.008)) {
                 if state.remaining <= 0 {
-                    Text(verbatim: Local.digits(state.year, 4))
-                        .font(.system(size: min(width * 0.115, height * 0.145), weight: .black, design: .rounded))
                     Text(tr("Happy New Year!"))
-                        .font(.system(size: min(width * 0.064, height * 0.085), weight: .heavy, design: .rounded))
+                        .font(.system(size: min(width * 0.054, height * 0.075), weight: .heavy, design: .rounded))
                         .minimumScaleFactor(0.30).lineLimit(1)
                 } else {
                     Text(verbatim: timer.playbackEventName ?? tr("New Year’s Eve"))
                         .font(.system(size: min(width * 0.036, height * 0.045), weight: .semibold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.45)
                     if state.finalDay {
-                        Text(verbatim: state.clock)
-                            .font(.system(size: min(width * 0.112, height * 0.135) * min(timer.textSize.scale, 1.3), weight: .black, design: .rounded).monospacedDigit())
-                            .environment(\.layoutDirection, .leftToRight).minimumScaleFactor(0.35).lineLimit(1)
+                        NewYearRollingClock(state: state, size: min(width * 0.112, height * 0.135) * min(timer.textSize.scale, 1.3),
+                                            reducedMotion: reducedMotion || timer.isPaused || reduceMotionOverride)
+                            .environment(\.layoutDirection, .leftToRight)
                     } else {
                         HStack(spacing: width * 0.027) {
                             let sample = timer.sample(at: now)
@@ -856,11 +698,51 @@ struct NewYearReadout: View {
             .foregroundStyle(Color(red:1,green:0.94,blue:0.77))
             .shadow(color:.black.opacity(0.9),radius:6,y:3)
             .frame(width:width*0.91,height:height*0.28)
-            .position(x:width/2,y:height*0.835)
+            .position(x:width/2,y:height*(state.remaining <= 0 ? 0.92 : 0.835))
             .accessibilityElement(children:.ignore)
             .accessibilityLabel(Text(verbatim: state.remaining > 0 ? timer.sample(at:now).spokenRemaining : tr("Happy New Year!") + " " + Local.digits(state.year,4)))
             .accessibilityIdentifier(identifier)
         }
         .allowsHitTesting(false)
+    }
+}
+
+
+private struct NewYearRollingClock: View {
+    let state: NewYearState
+    let size: CGFloat
+    let reducedMotion: Bool
+    var body: some View {
+        let current = NewYearClockFrame(seconds: state.seconds).glyphs
+        let previous = NewYearClockFrame(seconds: state.seconds + 1).glyphs
+        let progress = NewYearClockFrame.rolloverFraction(remaining: state.remaining, reducedMotion: reducedMotion, paused: false)
+        let currentByID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+        let previousByID = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, $0) })
+        let order = progress < 1 ? previous + current.filter { previousByID[$0.id] == nil } : current
+        HStack(spacing: 0) {
+            ForEach(order) { item in
+                let next = currentByID[item.id]
+                let previous = previousByID[item.id]
+                let changed = previous?.text != next?.text
+                let width = size * (item.separator ? 0.38 : 0.67)
+                let outgoing = next == nil
+                ZStack {
+                    if let before = previous, changed && progress < 1 {
+                        Text(verbatim: before.text)
+                            .opacity((outgoing ? 0.32 : 0.20) * (1 - progress))
+                            .offset(y: -size * (outgoing ? (0.22 + 0.40 * progress) : (0.12 + 0.28 * progress)))
+                    }
+                    if let next {
+                        Text(verbatim: next.text)
+                            .opacity(1)
+                            .offset(y: changed ? size * 0.09 * (1 - progress) : 0)
+                    }
+                }
+                .frame(width: width * (outgoing ? CGFloat(1-progress) : 1), height: size * 1.28)
+                .clipped()
+            }
+        }
+        .font(.system(size: size, weight: .black, design: .rounded).monospacedDigit())
+        .accessibilityHidden(true)
     }
 }

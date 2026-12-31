@@ -1150,8 +1150,47 @@ struct NewYearState: Equatable {
     }
 
     var seconds: Int { max(0, Int(ceil(remaining))) }
-    var clock: String {
-        [Local.digits(seconds / 3600, 2), Local.digits(seconds / 60 % 60, 2), Local.digits(seconds % 60, 2)]
-            .joined(separator: Local.clockSeparator)
+    var clock: String { NewYearClockFrame(seconds: seconds).display }
+}
+
+/// A wall-clock derived presentation. Only the first visible unit is
+/// unpadded; lower units remain two digits. Stable keys make the disappearing
+/// leading digits and separators independently animatable.
+struct NewYearClockFrame: Equatable {
+    struct Glyph: Equatable, Identifiable {
+        let id: String
+        let text: String
+        let separator: Bool
+    }
+    let seconds: Int
+    var glyphs: [Glyph] {
+        let s = max(0, seconds)
+        let hours = s / 3600, minutes = s / 60 % 60, seconds = s % 60
+        func unit(_ n: Int, key: String, padded: Bool) -> [Glyph] {
+            let digits = Array(Local.digits(n, padded ? 2 : 1)).map(String.init)
+            return digits.enumerated().map { i, digit in
+                Glyph(id: key + String(digits.count - i - 1), text: digit, separator: false)
+            }
+        }
+        var result: [Glyph] = []
+        if hours > 0 {
+            result += unit(hours, key: "h", padded: false)
+            result.append(Glyph(id: "hm", text: Local.clockSeparator, separator: true))
+        }
+        if hours > 0 || minutes > 0 {
+            result += unit(minutes, key: "m", padded: hours > 0)
+            result.append(Glyph(id: "ms", text: Local.clockSeparator, separator: true))
+        }
+        result += unit(seconds, key: "s", padded: hours > 0 || minutes > 0)
+        return result
+    }
+    var display: String { glyphs.map(\.text).joined() }
+
+    /// Transition progress is independent of frame rate. On seeks, pauses or
+    /// inverse clock changes the current value is always authoritative.
+    static func rolloverFraction(remaining: Double, reducedMotion: Bool, paused: Bool) -> Double {
+        guard !reducedMotion, !paused, remaining > 0, remaining.isFinite else { return 1 }
+        let t = min(1, max(0, (ceil(remaining) - remaining) / 0.34))
+        return t * t * (3 - 2 * t)
     }
 }

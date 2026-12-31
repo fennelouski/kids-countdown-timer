@@ -12,6 +12,7 @@ struct TVCountdownFace: View {
 
     var body: some View {
         ZStack {
+            if !timer.isNewYear {
             LinearGradient(stops: [
                 .init(color: .clear, location: 0),
                 .init(color: .black.opacity(0.11), location: 0.29),
@@ -20,8 +21,9 @@ struct TVCountdownFace: View {
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
             .accessibilityHidden(true)
+            }
             if timer.isNewYear {
-                NewYearReadout(timer: timer, now: now, identifier: preview ? "preview-readout" : "timer-countdown-date")
+                NewYearReadout(timer: timer, now: now, identifier: preview ? "preview-readout" : "timer-countdown-date", reduceMotionOverride: reduceMotion || preview)
             } else if timer.readoutOpacity(at: now) > 0 {
                 if let eventName {
                     GeometryReader { screen in

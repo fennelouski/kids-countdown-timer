@@ -1143,7 +1143,7 @@ struct FullTimer: View {
         let deadline = timer.kind == .date ? "\(timer.targetLabel()), \(timer.targetClock())" : ""
         let eventName = timer.playbackEventName
         let scenery = timer.theme.isCastle || timer.theme.behindClockPlate != nil
-        let smoothMotion = isComplete || timer.theme == .coaster || (timer.theme.isCastle && sceneryMotion)
+        let smoothMotion = timer.isNewYear || isComplete || timer.theme == .coaster || (timer.theme.isCastle && sceneryMotion)
         let interval = smoothMotion ? 1.0 / 30 : (scenery && sceneryMotion ? 1.0 / 15 : 0.2)
         return ZStack(alignment: .top) {
             TimelineView(.periodic(from: .now, by: reduceMotion || timer.isPaused ? 0.2 : interval)) { clock in
@@ -1316,14 +1316,9 @@ struct FullTimer: View {
         let autoplay = timer.theme.isAutoplay && sceneryMotion && playerScenePhase == .active && !timer.isPaused && !complete
         if timer.isNewYear {
             let animate = sceneryMotion && playerScenePhase == .active && !timer.isPaused
-            let countdown = timer.dueAt.timeIntervalSince(timer.pausedAt ?? now)
-            if animate && countdown <= 60 {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { frame in
-                    NewYearWorld(state: NewYearState(timer: timer, now: frame.date), motion: true, showGreeting: false)
-                }
-            } else {
-                NewYearWorld(state: NewYearState(timer: timer, now: now), motion: animate, showGreeting: false)
-            }
+            // Both world and readout use the same sampling instant: the
+            // lights/sign switch at the same midnight frame as the digits.
+            NewYearWorld(state: NewYearState(timer: timer, now: now), motion: animate, showGreeting: false)
         } else if timer.theme == .webSling {
             WebSlingAutoplayView(seed: timer.activeWebSlingSeed, look: timer.webSlingLook ?? .init(),
                                 animate: autoplay,
