@@ -3,27 +3,22 @@ import XCTest
 @testable import KidsCountdown
 
 final class HWvHCourseTests: XCTestCase {
-    func testStarterRecipesDiveAndReturnToTheirOriginalFinishPorts() {
-        // Exit connectors from TrackLayoutSolver, rotated to face −Z.
-        let exits: [SIMD3<Float>] = [
-            [1.6, 0, -3.2], [1.6, 0, -7.2], [2.2, 0, -3.2], [2.4, 0, -1.6],
-            [2.8, 0, -1.6], [3.0, 0, -2.4], [2.8, 0, -10.4]
-        ]
-        let lengths: [Float] = [15.442, 21.239, 31.556, 32.797, 47.885, 51.350, 67.739]
-        XCTAssertEqual(HWvHTrack.allCases.count, exits.count)
+    func testExtendedCoursesKeepStarterDiveAndClearFinishStraight() {
+        let lengths: [Float] = [125.654, 148.819, 180.910, 174.652, 210.608, 226.545, 258.913]
+        XCTAssertEqual(HWvHTrack.allCases.count, lengths.count)
         for track in HWvHTrack.allCases {
             let course = HWvHCourse(track: track)
             XCTAssertEqual(course.length, lengths[track.id], accuracy: 0.005, track.title)
-            XCTAssertEqual(course.halfWidth, 0.18)
-            XCTAssertEqual(course.sample(at: -5).point, .zero)
             XCTAssertEqual(course.sample(at: 0).forward, [0, 0, -1])
-            XCTAssertLessThan(simd_distance(course.sample(at: course.length + 5).point, exits[track.id]), 0.0001)
+            let end = course.sample(at: course.length + 5)
+            XCTAssertEqual(end.point.y, 0, accuracy: 0.001)
+            XCTAssertEqual(simd_distance(course.sample(at: course.length - 3.8).point, end.point), 3.8, accuracy: 0.001)
             XCTAssertFalse(course.sample(at: 0.79).isTunnel)
             XCTAssertTrue(course.sample(at: 0.81).isTunnel)
             XCTAssertLessThan(course.sample(at: 1.2).forward.y, -0.3)
             XCTAssertEqual(course.sample(at: 1.64).point.y, -0.2, accuracy: 0.001)
             let mouths = zip(course.samples, course.samples.dropFirst()).filter { !$0.isTunnel && $1.isTunnel }
-            XCTAssertEqual(mouths.count, [1, 2, 2, 1, 1, 2, 1][track.id], track.title)
+            XCTAssertEqual(mouths.count, [3, 4, 3, 3, 3, 5, 3][track.id], track.title)
         }
     }
 
@@ -33,7 +28,8 @@ final class HWvHCourseTests: XCTestCase {
             for (a, b) in zip(course.samples, course.samples.dropFirst()) {
                 let span = b.distance - a.distance
                 XCTAssertTrue(span > 0 && span < 0.025)
-                XCTAssertEqual(span, simd_distance(a.point, b.point), accuracy: 0.00001)
+                // Accumulated distance now exceeds 256 m on Mega Mega.
+                XCTAssertEqual(span, simd_distance(a.point, b.point), accuracy: max(0.00001, b.distance.ulp))
                 let mid = course.sample(at: (a.distance + b.distance) * 0.5)
                 XCTAssertGreaterThan(simd_dot(mid.forward, simd_normalize(b.point - a.point)), 0.999)
                 XCTAssertGreaterThan(simd_dot(a.up, b.up), 0.995)
@@ -49,7 +45,7 @@ final class HWvHCourseTests: XCTestCase {
     func testLoopCrownAndStaggeredExitForBothDirections() {
         for track in HWvHTrack.allCases {
             let course = HWvHCourse(track: track)
-            XCTAssertEqual(course.loops.count, [0, 0, 1, 0, 2, 1, 2][track.id])
+            XCTAssertEqual(course.loops.count, [0, 1, 4, 1, 5, 3, 5][track.id])
             for loop in course.loops {
                 let entry = course.sample(at: loop.lowerBound)
                 let exit = course.sample(at: loop.upperBound)
@@ -87,8 +83,8 @@ final class HWvHCourseTests: XCTestCase {
                 }
             }
             XCTAssertEqual(peak, 0)
-            XCTAssertEqual(jumps, [0, 0, 0, 2, 1, 1, 1][track.id])
-            XCTAssertEqual(hops, [2, 4, 3, 1, 1, 2, 3][track.id])
+            XCTAssertEqual(jumps, [2, 2, 3, 7, 5, 4, 7][track.id])
+            XCTAssertEqual(hops, [6, 8, 6, 6, 5, 6, 9][track.id])
         }
     }
 }

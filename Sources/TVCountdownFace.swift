@@ -8,6 +8,7 @@ struct TVCountdownFace: View {
     let reduceMotion: Bool
     let deadline: String
     let eventName: String?
+    var preview = false
 
     var body: some View {
         ZStack {
@@ -31,12 +32,12 @@ struct TVCountdownFace: View {
                             .modifier(CountdownFade(opacity: timer.readoutOpacity(at: now)))
                             .position(x: screen.size.width * 0.5,
                                       y: screen.size.height * (timer.dateIllustration == nil ? 0.29 : 0.91))
-                            .accessibilityIdentifier("timer-event-name")
+                            .accessibilityIdentifier(preview ? "preview-event-name" : "timer-event-name")
                     }
                     .modifier(CastleReadoutFrame(isCastle: timer.theme.isCastle))
                     .ignoresSafeArea()
                 }
-                CountdownReadout(timer: timer, reduceMotion: reduceMotion, deadline: deadline)
+                CountdownReadout(timer: timer, reduceMotion: reduceMotion, deadline: deadline, snapshot: preview ? now : nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .modifier(CastleReadoutFrame(isCastle: timer.theme.isCastle))
                     .ignoresSafeArea()
@@ -95,76 +96,91 @@ private struct CountdownReadout: View {
     let reduceMotion: Bool
     let deadline: String
 
+    let snapshot: Date?
+
+    private var readoutID: String {
+        if snapshot != nil { return "preview-readout" }
+        return timer.kind == .date ? "timer-countdown-date" : "timer-countdown-value"
+    }
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: timer.isPaused)) { timeline in
-            let sample = timer.sample(at: timeline.date)
-            let beat = timer.finalBeat(at: timeline.date)
-            let growth = reduceMotion ? 0 : beat.intensity * (0.23 + 0.15 * beat.pulse)
-            let remaining = timer.dueAt.timeIntervalSince(timer.pausedAt ?? timeline.date)
-            if timer.theme == .goodnight && remaining <= Double(FinaleDigit.start) && timer.kind == .duration {
-                // Keep the same quiet clock color through zero, without the starburst.
-                FittedReadout(requested: timer.textSize.scale) {
-                    Text(Local.digits(sample.seconds))
-                        .font(.system(size: 162, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.77))
-                }
-                    .accessibilityLabel(sample.clock)
-                    .accessibilityIdentifier("timer-countdown-value")
-                    .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timeline.date)))
-            } else if let digit = FinaleDigit(remaining: remaining, reduceMotion: reduceMotion) {
-                Canvas { context, size in
-                    context.withCGContext { FinaleArt.draw(digit, in: $0, size: size) }
-                }
-                .opacity(timer.isPaused ? max(0.85, digit.opacity) : digit.opacity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: timer.kind == .date ? deadline : sample.clock))
-                .accessibilityValue(Text(verbatim: timer.kind == .date ? sample.spokenRemaining : ""))
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityIdentifier(timer.kind == .date ? "timer-countdown-date" : "timer-countdown-value")
-            } else if timer.kind == .date {
-                FittedReadout(requested: timer.textSize.scale * (1 + growth * 0.32)) {
-                    DateRow(sample: sample)
-                }
-                .padding(.top, timer.dateIllustration == nil ? 0 : 370)
-                .shadow(color: .yellow.opacity(0.8 * beat.intensity), radius: 24 * beat.intensity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: deadline))
-                .accessibilityValue(Text(verbatim: sample.spokenRemaining))
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityIdentifier("timer-countdown-date")
-                .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timeline.date)))
-            } else {
-                let prefix = timer.durationPrefix(at: timeline.date, reduceMotion: reduceMotion)
-                FittedReadout(requested: timer.textSize.scale * (1 + growth)) {
-                    Group {
-                        if sample.seconds < 60 {
-                            HStack(spacing: 0) {
-                                FadingPrefixGlyph(presence: prefix.zero) {
-                                    Text(Local.digits(0)).opacity(prefix.zero).accessibilityHidden(true)
-                                }
-                                FadingPrefixGlyph(presence: prefix.colon) {
-                                    Text(":").opacity(prefix.colon).accessibilityHidden(true)
-                                }
-                                Text(Local.digits(sample.second, 2))
-                            }
-                        } else {
-                            Text(sample.clock)
-                        }
-                    }
-                    .modifier(DurationStyle(theme: timer.theme))
-                }
-                .frame(maxHeight: timer.theme.isAutoplay ? 300 : .infinity)
-                .frame(maxHeight: .infinity, alignment: timer.theme.isAutoplay ? .top : .center)
-                .shadow(color: .black.opacity(timer.theme.isAutoplay ? 0.74 : 0), radius: 10, y: 4)
-                .shadow(color: .yellow.opacity(beat.intensity), radius: 22 * beat.intensity)
-                .shadow(color: .orange.opacity(beat.intensity * 0.9), radius: 43 * beat.intensity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(sample.clock)
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityIdentifier("timer-countdown-value")
-                .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timeline.date)))
+        if let snapshot {
+            readout(at: snapshot)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: timer.isPaused)) { timeline in
+                readout(at: timeline.date)
             }
+        }
+    }
+
+    @ViewBuilder private func readout(at now: Date) -> some View {
+        let sample = timer.sample(at: now)
+        let beat = timer.finalBeat(at: now)
+        let growth = reduceMotion ? 0 : beat.intensity * (0.23 + 0.15 * beat.pulse)
+        let remaining = timer.dueAt.timeIntervalSince(timer.pausedAt ?? now)
+        if timer.theme == .goodnight && remaining <= Double(FinaleDigit.start) && timer.kind == .duration {
+            // Keep the same quiet clock color through zero, without the starburst.
+            FittedReadout(requested: timer.textSize.scale) {
+                Text(Local.digits(sample.seconds))
+                    .font(.system(size: 162, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.77))
+            }
+                .accessibilityLabel(sample.clock)
+                .accessibilityIdentifier(readoutID)
+                .modifier(CountdownFade(opacity: timer.readoutOpacity(at: now)))
+        } else if let digit = FinaleDigit(remaining: remaining, reduceMotion: reduceMotion) {
+            Canvas { context, size in
+                context.withCGContext { FinaleArt.draw(digit, in: $0, size: size) }
+            }
+            .opacity(timer.isPaused ? max(0.85, digit.opacity) : digit.opacity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: timer.kind == .date ? deadline : sample.clock))
+            .accessibilityValue(Text(verbatim: timer.kind == .date ? sample.spokenRemaining : ""))
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityIdentifier(readoutID)
+        } else if timer.kind == .date {
+            FittedReadout(requested: timer.textSize.scale * (1 + growth * 0.32)) {
+                DateRow(sample: sample)
+            }
+            .padding(.top, timer.dateIllustration == nil ? 0 : 370)
+            .shadow(color: .yellow.opacity(0.8 * beat.intensity), radius: 24 * beat.intensity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: deadline))
+            .accessibilityValue(Text(verbatim: sample.spokenRemaining))
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityIdentifier(readoutID)
+            .modifier(CountdownFade(opacity: timer.readoutOpacity(at: now)))
+        } else {
+            let prefix = timer.durationPrefix(at: now, reduceMotion: reduceMotion)
+            FittedReadout(requested: timer.textSize.scale * (1 + growth)) {
+                Group {
+                    if sample.seconds < 60 {
+                        HStack(spacing: 0) {
+                            FadingPrefixGlyph(presence: prefix.zero) {
+                                Text(Local.digits(0)).opacity(prefix.zero).accessibilityHidden(true)
+                            }
+                            FadingPrefixGlyph(presence: prefix.colon) {
+                                Text(":").opacity(prefix.colon).accessibilityHidden(true)
+                            }
+                            Text(Local.digits(sample.second, 2))
+                        }
+                    } else {
+                        Text(sample.clock)
+                    }
+                }
+                .modifier(DurationStyle(theme: timer.theme))
+            }
+            .frame(maxHeight: timer.theme.isAutoplay ? 300 : .infinity)
+            .frame(maxHeight: .infinity, alignment: timer.theme.isAutoplay ? .top : .center)
+            .shadow(color: .black.opacity(timer.theme.isAutoplay ? 0.74 : 0), radius: 10, y: 4)
+            .shadow(color: .yellow.opacity(beat.intensity), radius: 22 * beat.intensity)
+            .shadow(color: .orange.opacity(beat.intensity * 0.9), radius: 43 * beat.intensity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(sample.clock)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityIdentifier(readoutID)
+            .modifier(CountdownFade(opacity: timer.readoutOpacity(at: now)))
         }
     }
 }

@@ -22,7 +22,7 @@ struct HWvHCourse: Sendable {
     // Rows of the seven solved blueprints, including the downhillStart replacements.
     // The two gates each use one flat piece. Each row break is a pair of 90° turns.
     private enum Piece: Equatable {
-        case flat(Int), up, down, bump, ramp, loop
+        case flat(Int), up, down, bump, ramp, loop, slalom
     }
 
     private static func rows(_ track: HWvHTrack) -> [[Piece]] {
@@ -65,7 +65,36 @@ struct HWvHCourse: Sendable {
         }
     }
 
-    init(track: HWvHTrack) {
+    // Keep the original opening of each route. Add distinct, exchangeable
+    // sectors with level connectors. The last straight clears the finish orbit.
+    private static func extendedRows(_ track: HWvHTrack, variant: Int) -> [[Piece]] {
+        let bends: [Piece] = [.flat(2), .slalom, .bump, .flat(3)]
+        let ridge: [Piece] = [.flat(2), .up, .flat(1), .up, .flat(2), .down, .flat(1), .down, .flat(2)]
+        let dive: [Piece] = [.flat(1), .down, .flat(2), .slalom, .up, .flat(2)]
+        let flight: [Piece] = [.flat(2), .ramp, .flat(3), .bump, .flat(1), .ramp, .flat(3)]
+        let crest: [Piece] = [.flat(2), .up, .flat(2), .loop, .flat(2), .down, .flat(3)]
+        let weave: [Piece] = [.flat(1), .slalom, .flat(1), .up, .flat(1), .down, .flat(1)]
+        let valley: [Piece] = [.flat(2), .down, .flat(3), .up, .bump, .flat(2), .up, .down, .flat(1)]
+        let launch: [Piece] = [.flat(2), .ramp, .flat(3), .loop, .flat(4)]
+        let sprint: [Piece] = [.flat(1), .bump, .flat(3), .up, .flat(2), .down, .flat(3)]
+        var sectors: [[Piece]]
+        switch track {
+        case .wiggleWorm: sectors = [bends, ridge, dive, sprint, weave, flight, valley]
+        case .mountKaboom: sectors = [ridge, valley, flight, dive, sprint, bends, crest, weave]
+        case .loopyLouie: sectors = [crest, bends, sprint, launch, dive, ridge, weave, flight, crest]
+        case .jumpyJunction: sectors = [flight, weave, ridge, sprint, dive, flight, valley, bends, launch]
+        case .loopDeLeap: sectors = [launch, valley, crest, flight, bends, weave, ridge, launch, dive, sprint]
+        case .thunderMountain: sectors = [dive, crest, ridge, bends, valley, launch, weave, sprint, flight, dive, ridge]
+        case .megaMega: sectors = [flight, sprint, launch, weave, valley, bends, ridge, crest, dive, flight, launch, sprint]
+        }
+        // Alternate the middle sectors between heats even on a pinned track.
+        let split = (variant * 3) % sectors.count
+        sectors = Array(sectors[split...] + sectors[..<split])
+        if variant % 2 != 0 { sectors.reverse() }
+        return rows(track) + sectors + [[.flat(2), .up, .flat(2), .down, .flat(5)]]
+    }
+
+    init(track: HWvHTrack, variant: Int = 0) {
         let vertical = V(0, 1, 0)
         var points = [Sample(point: .zero, forward: [0, 0, -1], right: [1, 0, 0], up: vertical,
                              distance: 0, isLoop: false, jump: 0, isTunnel: false)]
@@ -82,16 +111,27 @@ struct HWvHCourse: Sendable {
                                  distance: Float(distance), isLoop: loop, jump: 0, isTunnel: buried))
         }
 
-        for (rowIndex, row) in Self.rows(track).enumerated() {
+        for (rowIndex, row) in Self.extendedRows(track, variant: variant).enumerated() {
             let heading = V(0, 0, rowIndex.isMultiple(of: 2) ? -1 : 1)
             let right = simd_cross(heading, vertical)
             if rowIndex > 0 {
                 let start = points.last!.point
                 buried = start.y < 0
-                for i in 1...64 {
-                    let a = Float(i) * .pi / 64
-                    let point = start + V(0.4 * (1 - cos(a)), 0, 0) - heading * (0.4 * sin(a))
-                    append(point, V(sin(a), 0, 0) - heading * cos(a))
+                // Ease curvature and camber from zero at both connections.
+                // Integrate unit tangents by arc length so lane width stays fixed.
+                let span = 3.04 + Float((rowIndex + track.id + variant) % 3) * 0.30
+                let count = 160
+                let step = span / Float(count)
+                var point = start
+                func yaw(_ t: Float) -> Float { .pi * t - 0.5 * sin(2 * .pi * t) }
+                func tangent(_ a: Float) -> V { V(sin(a), 0, 0) - heading * cos(a) }
+                for i in 1...count {
+                    let t = Float(i) / Float(count)
+                    point += tangent(yaw(t - 0.5 / Float(count))) * step
+                    let a = yaw(t)
+                    let inside = V(cos(a), 0, 0) + heading * sin(a)
+                    let bank: Float = 0.105 * (1 - cos(2 * .pi * t))
+                    append(point, tangent(a), normal: vertical + inside * bank)
                 }
             }
 
@@ -104,15 +144,23 @@ struct HWvHCourse: Sendable {
                     for i in 1...(40 * count) {
                         append(start + heading * (Float(i) / 50), heading)
                     }
+                case .slalom:
+                    // A pair of linked sweepers across six track pieces.
+                    let width: Float = (rowIndex + variant).isMultiple(of: 2) ? 0.39 : -0.39
+                    for i in 1...240 {
+                        let a = Float(i) * .pi / 120
+                        let side = width * sin(a) * sin(a) * sin(a)
+                        let slope = 3 * width * sin(a) * sin(a) * cos(a) * (.pi / 2.4)
+                        let point = start + heading * (Float(i) / 50) + right * side
+                        append(point, heading + right * slope, normal: vertical - right * (side * 0.32))
+                    }
                 case .up, .down:
-                    // All hills in the starter layouts are solo moulds. The first
-                    // and last 4 cm sit flat at the connector on either end.
+                    // Quintic profile joins both level connectors at zero slope and curvature.
                     let rise: Float = piece == .up ? 0.2 : -0.2
                     for i in 1...40 {
                         let t = Float(i) / 40
-                        let u: Float = i <= 2 ? 0 : i >= 38 ? 1 : t
-                        let y = rise * u * u * u * (u * (u * 6 - 15) + 10)
-                        let slope = rise * 30 * u * u * (1 - u) * (1 - u)
+                        let y = rise * t * t * t * (t * (t * 6 - 15) + 10)
+                        let slope = rise * 30 * t * t * (1 - t) * (1 - t)
                         append(start + heading * (0.8 * t) + vertical * y, heading * 0.8 + vertical * slope)
                     }
                 case .bump, .ramp:

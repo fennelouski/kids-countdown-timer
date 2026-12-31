@@ -9,13 +9,15 @@ struct HWvHSeries: Equatable {
         let number: Int
         let progress: Float
         let seed: UInt32
+        var opacity: Float = 1
+        var variant: Int { Int(number.magnitude % 3) }
     }
 
     private let seed: UInt32
     private let duration: Double
     private let order: [HWvHTrack]
     private let cycle: Double
-    private let scale: Double
+    private let startOffset: Double
 
     init(timer: Countdown) {
         self.init(track: timer.hwvhTrack, seed: timer.activeHWvHSeed,
@@ -29,27 +31,18 @@ struct HWvHSeries: Equatable {
         order = tracks
         let lap = tracks.reduce(0) { $0 + Self.seconds($1) }
         cycle = lap
-        // Fit the nearest whole number of races. The final heat ends at zero.
-        var span = floor(self.duration / lap) * lap
-        for next in tracks {
-            let time = Self.seconds(next)
-            if span > 0 && span + time * 0.5 > self.duration { break }
-            span += time
-        }
-        scale = span / self.duration
+        // Align the finish flag to zero without ever time-compressing a
+        // course. A short countdown joins a race in progress. Long timers
+        // include as many full heats as fit after that opening shot.
+        let remainder = self.duration.truncatingRemainder(dividingBy: lap)
+        var span = 0.0
+        for track in tracks where span < remainder { span += Self.seconds(track) }
+        startOffset = span - remainder
     }
 
-    private static func seconds(_ track: HWvHTrack) -> Double {
-        // Driving budgets include extra time for hairpins and stunts.
-        switch track {
-        case .wiggleWorm: 14
-        case .mountKaboom: 18
-        case .loopyLouie: 23
-        case .jumpyJunction: 26
-        case .loopDeLeap: 32
-        case .thunderMountain: 39
-        case .megaMega: 49
-        }
+    static func seconds(_ track: HWvHTrack) -> Double {
+        // Rounded integrated driving times plus a brief finish hold.
+        [72, 84, 98, 98, 113, 125, 139][track.id]
     }
 
     static func rotation(seed: UInt32) -> [HWvHTrack] {
@@ -63,7 +56,7 @@ struct HWvHSeries: Equatable {
 
     func heat(remaining: Double) -> Heat {
         // Extending past the original start visits earlier races.
-        let time = (duration - max(0, remaining)) * scale
+        let time = startOffset + duration - max(0, remaining)
         let lap = floor(time / cycle)
         var offset = time - lap * cycle
         var number = Int(lap) * order.count
@@ -74,8 +67,14 @@ struct HWvHSeries: Equatable {
         for (index, track) in order.enumerated() {
             let span = Self.seconds(track)
             if offset < span || (remaining <= 0 && offset <= span + 0.00001) || index == order.count - 1 {
-                return Heat(track: track, number: number, progress: Float(min(1, max(0, offset / span))),
-                            seed: seed &+ UInt32(truncatingIfNeeded: number) &* 0x9E37_79B9)
+                let another = remaining > span - offset + 0.00001
+                let fromStart = min(1, max(0, offset / 0.56))
+                let toEnd = min(1, max(0, (span - offset) / 0.48))
+                let fade = min(number == 0 ? 1 : fromStart, another ? toEnd : 1)
+                let progress = min(1, max(0, offset / (span - (another ? 0.82 : 0))))
+                return Heat(track: track, number: number, progress: Float(progress),
+                            seed: seed &+ UInt32(truncatingIfNeeded: number) &* 0x9E37_79B9,
+                            opacity: smooth(0, 1, Float(fade)))
             }
             offset -= span
             number += 1
@@ -113,43 +112,106 @@ struct HWvHRace {
     }
 
     let course: HWvHCourse
-    private let times: [Float]
+    private let times: [Double]
+    private let speeds: [Float]
+    private let startTime: Double
+    let travelTime: Double
 
     init(course: HWvHCourse) {
         self.course = course
         let samples = course.samples
-        var times: [Float] = [0]
-        times.reserveCapacity(samples.count)
-        var speed: Float = 0.42
+        // Plan velocity squared over measured arc length. The lateral
+        // acceleration cap increases slightly as the road banks inward.
+        var limits = samples.map { point -> Float in
+            let cruise: Float = 1.89 - 0.32 * point.forward.y
+            return cruise * cruise
+        }
+        for i in 1..<(samples.count - 1) {
+            let a = samples[i - 1], b = samples[i + 1], s = samples[i]
+            if s.isLoop { continue }
+            let curvature = abs(simd_dot(b.forward - a.forward, s.right)) / (b.distance - a.distance)
+            let grip = 2.40 + 2.5 * abs(s.right.y)
+            limits[i] = min(limits[i], grip / max(0.01, curvature))
+        }
+
+        // Store kinetic energy on the approach, exchange it for height
+        // through the ring, and recover it on the descent. Leave enough
+        // speed at the crown for contact even without a retaining rail.
+        for loop in course.loops {
+            let base = course.sample(at: loop.lowerBound).point.y
+            for i in samples.indices {
+                let s = samples[i]
+                let gap = max(0, loop.lowerBound - s.distance, s.distance - loop.upperBound)
+                if gap > 1.55 { continue }
+                if gap == 0 {
+                    limits[i] = max(3.35, 10.24 - 6 * (s.point.y - base))
+                } else {
+                    let weight = 1 - smooth(0, 1.55, gap)
+                    limits[i] += (10.24 - limits[i]) * weight
+                }
+            }
+        }
+
+        // A forward traction pass limits exit acceleration. A reverse pass
+        // finds where to begin braking, even before a blind hairpin.
+        for i in samples.indices where samples[i].distance < 0.24 { limits[i] = 0.18 }
         for i in 1..<samples.count {
-            let s = samples[i]
-            let step = s.distance - samples[i-1].distance
-            let ahead = course.sample(at: s.distance + 0.26)
-            let turn = min(1, abs(simd_dot(ahead.forward, s.right)) * 1.8)
-            let target: Float = s.isLoop ? 2.25 : 1.78 - turn * 1.03 - 0.74 * s.forward.y
-            speed += (target - speed) * min(1, step / 0.15)
-            times.append(times[i-1] + step / speed)
+            let step = samples[i].distance - samples[i - 1].distance
+            let acceleration: Float = samples[i].isLoop ? 3.1 : 2.45
+            limits[i] = min(limits[i], limits[i - 1] + 2 * acceleration * step)
+        }
+        for i in stride(from: samples.count - 2, through: 0, by: -1) {
+            let step = samples[i + 1].distance - samples[i].distance
+            limits[i] = min(limits[i], limits[i + 1] + 6.4 * step)
+        }
+
+        // A compact raised-cosine window eases the change in acceleration.
+        let speeds = limits.indices.map { i -> Float in
+            var energy: Float = 0, weight: Float = 0
+            for j in max(0, i - 10)...min(limits.count - 1, i + 10) {
+                let x = min(1, abs(samples[j].distance - samples[i].distance) / 0.16)
+                let w = 1 + cos(Float.pi * x)
+                energy += w * limits[j]
+                weight += w
+            }
+            return sqrt(energy / weight)
+        }
+        var times: [Double] = [0]
+        times.reserveCapacity(samples.count)
+        for i in 1..<samples.count {
+            let step = samples[i].distance - samples[i - 1].distance
+            times.append(times[i - 1] + 2 * Double(step) / Double(speeds[i] + speeds[i - 1]))
+        }
+        func time(at d: Float) -> Double {
+            let i = samples.firstIndex { $0.distance >= d }!
+            let f = (d - samples[i - 1].distance) / (samples[i].distance - samples[i - 1].distance)
+            return times[i - 1] + Double(f) * (times[i] - times[i - 1])
         }
         self.times = times
+        self.speeds = speeds
+        startTime = time(at: 0.24)
+        travelTime = time(at: course.length - 0.16) - startTime
     }
 
     func distance(at progress: Float) -> Float {
-        let time = times.last! * progress
+        let time = startTime + travelTime * Double(min(1, max(0, progress)))
         var low = 0, high = times.count - 1
         while high > low + 1 {
             let mid = (low + high) / 2
             if times[mid] <= time { low = mid } else { high = mid }
         }
-        let amount = (time - times[low]) / (times[high] - times[low])
-        let a = course.samples[low].distance, b = course.samples[high].distance
-        return 0.24 + (a + (b - a) * amount) * (course.length - 0.4) / course.length
+        // Integrate the linear velocity across this station. Unlike a
+        // linear position interpolation, both sides share the join speed.
+        let dt = Float(time - times[low])
+        let u = dt / Float(times[high] - times[low])
+        return course.samples[low].distance + dt * (speeds[low] + 0.5 * u * (speeds[high] - speeds[low]))
     }
 
     func shot(progress: Float, seed: UInt32, aspect: Float) -> Shot {
         let d = distance(at: progress)
         let tail = course.length - d
         let phase = Float(seed % 628) / 100
-        let beat = d * 1.21 + phase
+        let beat = d * 0.64 + phase
         let spread = smooth(0.25, 1.5, d) * (0.33 + 0.67 * smooth(0.18, 1.1, tail))
         let gap = (0.104 * sin(beat) + 0.045 * sin(beat * 1.77)) * spread
         let surge = cos(beat) * spread
@@ -160,12 +222,13 @@ struct HWvHRace {
         // racers, looking into a bend before they reach its apex.
         let portrait = 1 - smooth(0.48, 1.35, aspect)
         let side: Float = seed & 1 == 0 ? -1 : 1
-        let reach = 0.58 + portrait * 0.26
+        let reach = 0.64 + portrait * 0.26
         let here = course.sample(at: d)
         let behind = course.sample(at: d - reach)
         let ahead = course.sample(at: d + 0.30)
         let height = (left.transform.columns.3.y + right.transform.columns.3.y) * 0.5
-        let ground = max(height, behind.point.y)
+        let delta = height - behind.point.y
+        let ground = 0.5 * (height + behind.point.y + sqrt(delta * delta + 0.0025))
         var eye = behind.point + behind.forward * min(0, d - reach)
         let lateral = side * 0.078 * sin(d * 0.66 + phase)
         eye += behind.right * lateral
@@ -187,7 +250,8 @@ struct HWvHRace {
             let arcStart = loop.lowerBound + 0.82
             let arcEnd = loop.upperBound - 0.82
             let leave = smooth(arcEnd - 1.05, arcEnd, d)
-            let along = min(d - arcStart, 0) + max(0, d - arcEnd)
+            let along = min(d - arcStart, 0) * (1 - smooth(arcStart - 0.6, arcStart, d))
+                + max(0, d - arcEnd) * smooth(arcEnd, arcEnd + 0.6, d)
             let across = (0.89 + portrait * 0.55) * (1 - leave) + 0.08 * leave
             let offset = -a.right * across + a.forward * (along - 0.22) + V(0,0.08,0)
             eye += (center + offset - eye) * blend
@@ -214,7 +278,10 @@ struct HWvHRace {
         let forward = simd_normalize(nose - rear)
         let right = simd_normalize(simd_cross(forward, s.up))
         let up = simd_cross(right, forward)
-        let point = position(s) + 0.001 * up
+        // Fit the tire contact plane to the two axles. Using just the rail
+        // center sinks the tires at the foot of a loop and lifts them on crests.
+        let contact = simd_dot((nose + rear) * 0.5 - position(s), up)
+        let point = position(s) + (contact + 0.0008) * up
         return Car(distance: d, transform: simd_float4x4(
             SIMD4(right,0), SIMD4(up,0), SIMD4(-forward,0), SIMD4(point,1)
         ), boost: smooth(0.38, 1, boost))

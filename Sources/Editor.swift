@@ -30,6 +30,8 @@ struct EditorScreen: View {
         }
     }
 
+    @State private var previewAnchor = Date.now
+    @State private var previewID = UUID()
     @State private var kind: Kind = .duration
     @State private var title = ""
     @State private var pendingSuggestion: TimerSuggestion?
@@ -112,156 +114,33 @@ struct EditorScreen: View {
     private var theme: Theme { chosenTheme ?? suggested }
     private var valid: Bool { !cleanTitle.isEmpty && (kind == .duration || target > .now) }
 
+    private var presentingPicker: Bool {
+        showingSize || showingCategories || showingMaterials || showingLooks || showingRideChoices
+    }
+
     var body: some View {
-        ZStack {
-            Atmosphere(theme: kind == .date ? .dusk : theme, ambient: false, elapsed: 0.23, complete: false)
-            HStack(alignment: .top, spacing: 56) {
-                VStack(alignment: .leading, spacing: 14) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(editing == nil ? tr("New timer") : tr("Edit countdown"))
-                                .font(.system(size: 52, weight: .black, design: .rounded))
-                                .lineLimit(2).minimumScaleFactor(0.7)
-                                .accessibilityAddTraits(.isHeader)
-                            if editing == nil { quickEntry }
-                            HStack {
-                                ForEach(Kind.allCases) { option in
-                                    Button { kind = option } label: {
-                                        Label(option.title, systemImage: option == .duration ? "timer" : "calendar")
-                                    }
-                                    .buttonStyle(SoftButtonStyle(active: kind == option))
-                                    .accessibilityAddTraits(kind == option ? [.isSelected] : [])
-                                    .accessibilityIdentifier("kind-\(option.rawValue)")
-                                }
-                            }.focusSection()
-                            if kind == .duration { durationControls } else { dateControls }
-                            Button {
-                                showingCategories = true
-                            } label: {
-                                Label(tr("Background") + " · \(category.title(for: kind))", systemImage: "square.grid.2x2")
-                            }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-category")
-                            if category == .coasters { rideControls }
-                            else if category == .webSling { webSlingOptions }
-                            else if category == .hwvh { hwvhTrackButton }
-                            else if category != .random {
-                                Button { showingLooks = true } label: {
-                                    Label(tr("Theme") + " · \(theme.title)", systemImage: theme.icon)
-                                }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-theme")
-                            }
-                            if kind == .duration && (category == .trails || random) { fuseMaterialButton }
-                            Button { showingSize = true } label: {
-                                Label(tr("Countdown size") + " · " + textSize.label, systemImage: "textformat.size")
-                            }.buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-text-size")
-                            // tvOS paints a white focus plate even for the plain field.
-                            // Keep keyboard and accessibility native, with a separate display face.
-                            TextField(generatedName, text: $title)
-                                .textFieldStyle(.plain)
-                                .frame(height: 64)
-                                .clipShape(Capsule())
-                                .overlay {
-                                    HStack(spacing: 15) {
-                                        Image(systemName: "pencil").foregroundStyle(.mint)
-                                        Text(customName.isEmpty ? tr("Timer name") : customName)
-                                            .foregroundStyle(customName.isEmpty ? .white.opacity(0.73) : .white)
-                                            .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.middle)
-                                        Spacer(minLength: 0)
-                                    }
-                                    .font(.system(size: 26, weight: .medium))
-                                    .padding(.horizontal, 23).frame(height: 64)
-                                    .background(Color(red: 0.12, green: 0.15, blue: 0.23), in: Capsule())
-                                    .overlay { Capsule().strokeBorder(nameFocused ? .white : .white.opacity(0.16), lineWidth: nameFocused ? 3 : 1) }
-                                    .accessibilityHidden(true).allowsHitTesting(false)
-                                }
-                                .focusEffectDisabled()
-                                .accessibilityIdentifier("timer-name").focused($nameFocused)
-                                .accessibilityLabel(tr("Timer name"))
-                                .accessibilityHint(tr("Clear the name to use the automatic title."))
-                        }.padding(10)
-                    }
-                    HStack(spacing: 20) {
-                        Button(tr("Back"), action: dismiss).buttonStyle(SoftButtonStyle())
-                            .accessibilityIdentifier("timer-editor-back")
-                        Button(action: finish) {
-                            Label(editing == nil ? tr("Save and start") : tr("Save changes"),
-                                  systemImage: editing == nil ? "playpause.fill" : "checkmark")
-                                .font(.system(size: 29, weight: .heavy, design: .rounded))
-                                .lineLimit(1).minimumScaleFactor(0.65)
-                                .frame(maxWidth: .infinity)
-                        }.buttonStyle(EditorSaveStyle())
-                            .accessibilityIdentifier("timer-save").disabled(!valid).focused($saveFocused)
-                    }.padding(.horizontal, 10).focusSection()
-                }
-                VStack(alignment: .leading, spacing: 17) {
-                    ZStack {
-                        if showingSize || showingCategories || showingMaterials || showingLooks { Color.clear }
-                        else if random {
-                            RandomPreview(timer: previewTimer)
-                        } else if theme == .webSling {
-                            WebSlingStill(seed: webSlingSeed, look: webSlingLook)
-                        } else if theme == .hwvh {
-                            HWvHStill(track: hwvhTrack, seed: hwvhSeed)
-                        } else if theme.isCastle && (theme == .goodnight || landscapeMotion) {
-                            BedtimeScene(progress: 0.18, seconds: 29)
-                        } else if theme == .coaster {
-                            if !showingRideChoices { RidePreview(ride: ride) }
-                        } else if let plate = theme.behindClockPlate {
-                            BehindClockBackdrop(plate: plate, animate: landscapeMotion && !reduceMotion)
-                                .accessibilityHidden(true)
-                        } else if kind == .date, let style = theme.calendarArt {
-                            CalendarScene(style: style, animate: false)
-                        } else if let fuse = FuseStyle(theme: theme) {
-                            let seed = editing?.fuseRun ?? 172
-                            FuseWorld(style: fuse, progress: 0, animate: false, completeAge: nil,
-                                      calm: reduceMotion, span: Double(durationSeconds), seed: seed,
-                                      material: fuseMaterial ?? .shuffled(seed: seed))
-                                .accessibilityHidden(true)
-                        } else {
-                            TimerArtwork(timer: previewTimer)
-                        }
-                    }
-                    .frame(width: 512, height: 288)
-                    .clipShape(.rect(cornerRadius: 26))
-                    .accessibilityHidden(true)
-                    Text(cleanTitle)
-                        .font(.system(size: 34, weight: .heavy, design: .rounded))
-                        .lineLimit(3).minimumScaleFactor(0.7)
-                        .accessibilityIdentifier("timer-title-preview")
-                    if random {
-                        Text(tr("A different background on each new run."))
-                            .font(.system(size: 23, weight: .medium)).foregroundStyle(.secondary)
-                    } else if !customName.isEmpty || category == .landscapes || category == .trails {
-                        Text(lookName)
-                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            .lineLimit(2).minimumScaleFactor(0.65).foregroundStyle(.mint)
-                    }
-                    if category == .landscapes || category.first.isAutoplay {
-                        Toggle(tr("Animate landscape"), isOn: $landscapeMotion)
-                            .font(.system(size: 23, weight: .semibold))
-                            .accessibilityIdentifier("timer-landscape-motion")
-                        if reduceMotion && landscapeMotion {
-                            Text(tr("Reduce Motion keeps the landscape still."))
-                                .font(.system(size: 21, weight: .medium))
-                        }
-                    }
-                    if kind == .duration && (category == .trails || random) {
-                        Toggle(tr("Fuse sound"), isOn: $fuseSound)
-                            .font(.system(size: 23, weight: .semibold))
-                            .accessibilityIdentifier("timer-fuse-sound")
-                            .accessibilityHint(tr("Each new fuse picks a sizzle at random."))
-                    }
-                    if kind == .duration {
-                        Toggle(tr("Show progress bar"), isOn: $showProgressBar)
-                            .font(.system(size: 23, weight: .semibold))
-                            .accessibilityIdentifier("timer-show-progress")
-                    }
-                }
-                .frame(width: 512, alignment: .leading)
-                .padding(29)
-                .background(Color.black.opacity(0.57), in: RoundedRectangle(cornerRadius: 35))
-                .overlay { RoundedRectangle(cornerRadius: 35).strokeBorder(.white.opacity(0.16)) }
+        let draft = previewTimer
+        GeometryReader { viewport in
+            let gap = viewport.size.width * 0.035
+            let formWidth = (viewport.size.width - gap) * 0.47
+            HStack(alignment: .top, spacing: gap) {
+                form(draft)
+                    .frame(width: formWidth)
+                preview(draft, height: viewport.size.height)
             }
-            .padding(.horizontal, 65).padding(.vertical, 46)
-            .background(Color(red: 0.03, green: 0.06, blue: 0.14).opacity(0.89).ignoresSafeArea())
+            .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .foregroundStyle(.white)
+        .background {
+            ZStack {
+                Atmosphere(theme: .dusk, ambient: false, elapsed: 0.23, complete: false)
+                LinearGradient(colors: [Color(red: 0.026, green: 0.047, blue: 0.115).opacity(0.95),
+                                        Color(red: 0.035, green: 0.05, blue: 0.115).opacity(0.65)],
+                               startPoint: .leading, endPoint: .trailing)
+                RadialGradient(colors: [draft.theme.colors.1.opacity(0.17), .clear],
+                               center: UnitPoint(x: 0.78, y: 0.32), startRadius: 40, endRadius: 860)
+            }.ignoresSafeArea()
         }
         // Keep the local preview and Save available while looking up a scene.
         // A manual edit always wins, including a visit to the theme picker.
@@ -330,6 +209,154 @@ struct EditorScreen: View {
         }
         .toggleStyle(TimerToggleStyle())
         .timerMenu($menu)
+    }
+
+    private func form(_ draft: Countdown) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: kind == .date ? 10 : 16) {
+                    Text(editing == nil ? tr("New timer") : tr("Edit countdown"))
+                        .font(.system(size: 54, weight: .black, design: .rounded))
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                    if editing == nil { quickEntry }
+                    HStack {
+                        ForEach(Kind.allCases) { option in
+                            Button { kind = option } label: {
+                                Label(option.title, systemImage: option == .duration ? "timer" : "calendar")
+                            }
+                            .buttonStyle(SoftButtonStyle(active: kind == option))
+                            .accessibilityAddTraits(kind == option ? [.isSelected] : [])
+                            .accessibilityIdentifier("kind-\(option.rawValue)")
+                        }
+                        if kind == .duration {
+                            Spacer(minLength: 8)
+                            Text(Local.duration(durationSeconds, full: true))
+                                .font(.system(size: 35, weight: .heavy, design: .rounded))
+                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                                .accessibilityIdentifier("duration-value")
+                        }
+                    }.focusSection()
+                    if kind == .duration { durationControls } else { dateControls }
+                    EditorSceneChoice(title: tr("Background"), value: category.title(for: kind),
+                                      timer: draft, category: category) { showingCategories = true }
+                        .accessibilityIdentifier("timer-category")
+                    if category == .coasters { rideControls }
+                    else if category == .webSling { webSlingOptions }
+                    else if category == .hwvh { hwvhTrackButton }
+                    else if category != .random {
+                        EditorSceneChoice(title: tr("Theme"), value: theme.title,
+                                          timer: draft) { showingLooks = true }
+                            .accessibilityIdentifier("timer-theme")
+                    }
+                    if kind == .duration && (category == .trails || random) { fuseMaterialButton }
+                    Button { showingSize = true } label: {
+                        HStack {
+                            Label(tr("Countdown size"), systemImage: "textformat.size")
+                            Spacer()
+                            Text(textSize.label).foregroundStyle(.mint)
+                            Image(systemName: "chevron.forward").font(.system(size: 19, weight: .bold))
+                        }
+                    }.buttonStyle(SoftButtonStyle())
+                        .accessibilityLabel(tr("Countdown size") + " · " + textSize.label)
+                        .accessibilityIdentifier("timer-text-size")
+                    // tvOS paints a white focus plate even for the plain field.
+                    // Keep keyboard and accessibility native, with a separate display face.
+                    TextField(generatedName, text: $title)
+                        .textFieldStyle(.plain)
+                        .frame(height: 64)
+                        .clipShape(Capsule())
+                        .overlay {
+                            HStack(spacing: 15) {
+                                Image(systemName: "pencil").foregroundStyle(.mint)
+                                Text(customName.isEmpty ? tr("Timer name") : customName)
+                                    .foregroundStyle(customName.isEmpty ? .white.opacity(0.73) : .white)
+                                    .lineLimit(1).minimumScaleFactor(0.65).truncationMode(.middle)
+                                Spacer(minLength: 0)
+                            }
+                            .font(.system(size: 26, weight: .medium))
+                            .padding(.horizontal, 23).frame(height: 64)
+                            .background(Color(red: 0.12, green: 0.15, blue: 0.23), in: Capsule())
+                            .overlay { Capsule().strokeBorder(nameFocused ? .white : .white.opacity(0.16), lineWidth: nameFocused ? 3 : 1) }
+                            .accessibilityHidden(true).allowsHitTesting(false)
+                        }
+                        .focusEffectDisabled()
+                        .accessibilityIdentifier("timer-name").focused($nameFocused)
+                        .accessibilityLabel(tr("Timer name"))
+                        .accessibilityHint(tr("Clear the name to use the automatic title."))
+                }.padding(8)
+            }
+            HStack(spacing: 20) {
+                Button(tr("Back"), action: dismiss).buttonStyle(SoftButtonStyle())
+                    .accessibilityIdentifier("timer-editor-back")
+                Button(action: finish) {
+                    Label(editing == nil ? tr("Save and start") : tr("Save changes"),
+                          systemImage: editing == nil ? "playpause.fill" : "checkmark")
+                        .font(.system(size: 29, weight: .heavy, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity)
+                }.buttonStyle(EditorSaveStyle())
+                    .accessibilityIdentifier("timer-save").disabled(!valid).focused($saveFocused)
+            }.padding(.horizontal, 10).focusSection()
+        }
+    }
+
+    private func preview(_ draft: Countdown, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Label(tr("Preview"), systemImage: "tv")
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .foregroundStyle(.mint)
+                .frame(height: 63, alignment: .bottomLeading)
+                .accessibilityAddTraits(.isHeader)
+            Color.black
+                .aspectRatio(16.0 / 9, contentMode: .fit)
+                .overlay {
+                    if !presentingPicker {
+                        EditorStage(timer: draft)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 34))
+                .overlay { RoundedRectangle(cornerRadius: 34).strokeBorder(.white.opacity(0.24), lineWidth: 2) }
+                .shadow(color: .black.opacity(0.34), radius: 24, y: 15)
+                .frame(maxHeight: height * 0.56)
+                .allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(cleanTitle)
+                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .lineLimit(3).minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("timer-title-preview")
+                if random {
+                    Text(tr("A different background on each new run."))
+                        .font(.system(size: 23, weight: .medium)).foregroundStyle(.secondary)
+                } else if !customName.isEmpty || category == .landscapes || category == .trails {
+                    Text(lookName)
+                        .font(.system(size: 24, weight: .semibold, design: .rounded))
+                        .lineLimit(2).minimumScaleFactor(0.65).foregroundStyle(.mint)
+                }
+                if category == .landscapes || category.first.isAutoplay {
+                    Toggle(tr("Animate landscape"), isOn: $landscapeMotion)
+                        .font(.system(size: 23, weight: .semibold))
+                        .accessibilityIdentifier("timer-landscape-motion")
+                    if reduceMotion && landscapeMotion {
+                        Text(tr("Reduce Motion keeps the landscape still."))
+                            .font(.system(size: 21, weight: .medium))
+                    }
+                }
+                if kind == .duration && (category == .trails || random) {
+                    Toggle(tr("Fuse sound"), isOn: $fuseSound)
+                        .font(.system(size: 23, weight: .semibold))
+                        .accessibilityIdentifier("timer-fuse-sound")
+                        .accessibilityHint(tr("Each new fuse picks a sizzle at random."))
+                }
+                if kind == .duration {
+                    Toggle(tr("Show progress bar"), isOn: $showProgressBar)
+                        .font(.system(size: 23, weight: .semibold))
+                        .accessibilityIdentifier("timer-show-progress")
+                }
+            }
+            .focusSection()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func previewDescription(_ phrase: String) {
@@ -449,8 +476,6 @@ struct EditorScreen: View {
 
     private var durationControls: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(Local.duration(durationSeconds, full: true)).font(.system(size: 48, weight: .black, design: .rounded))
-                .monospacedDigit().accessibilityIdentifier("duration-value")
             HStack(spacing: 14) {
                 Button(Local.duration(30)) { durationSeconds = 30 }
                     .buttonStyle(SoftButtonStyle(active: durationSeconds == 30))
@@ -473,14 +498,17 @@ struct EditorScreen: View {
 
     private var dateControls: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Button {
-                menu = TimerMenu(title: tr("Event"), choices: EventPreset.allCases.map { tr($0.rawValue) }) {
-                    choose(EventPreset.allCases[$0])
-                }
-            } label: { Label(tr(event.rawValue), systemImage: "calendar") }
-                .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-event")
-            Text(eventDate)
-                .font(.system(size: 36, weight: .black, design: .rounded)).accessibilityIdentifier("event-date")
+            HStack(spacing: 18) {
+                Button {
+                    menu = TimerMenu(title: tr("Event"), choices: EventPreset.allCases.map { tr($0.rawValue) }) {
+                        choose(EventPreset.allCases[$0])
+                    }
+                } label: { Label(tr(event.rawValue), systemImage: "calendar") }
+                    .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-event")
+                Text(eventDate)
+                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.62).accessibilityIdentifier("event-date")
+            }
             HStack(spacing: 13) {
                 Button(tr("Earlier")) {
                     let units: [Calendar.Component] = [.day, .weekOfYear, .month, .year]
@@ -540,11 +568,19 @@ struct EditorScreen: View {
     }
 
     private var previewTimer: Countdown {
-        let now = Date()
-        var timer = Countdown(title: cleanTitle, theme: random ? .clockBalloonValley : theme,
+        // This value never enters the library or the player. All previews, including
+        // the size picker, share the same sample even when SwiftUI recomputes body.
+        let now = previewAnchor
+        var timer = Countdown(id: previewID, title: cleanTitle, theme: random ? .clockBalloonValley : theme,
                               kind: kind, minutes: durationSeconds / 60, extraSeconds: durationSeconds % 60, beganAt: now,
                               dueAt: kind == .date ? target : now.addingTimeInterval(Double(durationSeconds)),
-                              ride: theme == .coaster ? ride : nil)
+                              targetTimeZone: eventCalendar.timeZone.identifier,
+                              ride: theme == .coaster ? ride : nil,
+                              showProgressBar: showProgressBar, landscapeMotion: landscapeMotion)
+        timer.pausedAt = now
+        timer.automaticTitle = customName.isEmpty
+        timer.eventPreset = kind == .date && event != .custom ? event : nil
+        timer.randomLook = random
         timer.textSizeOverride = textSize
         timer.fuseSeed = editing?.fuseRun ?? 172
         timer.fuseMaterial = fuseMaterial
@@ -646,6 +682,138 @@ struct EditorScreen: View {
                        minutes: 1, beganAt: editing?.beganAt ?? now, dueAt: target,
                        targetTimeZone: eventCalendar.timeZone.identifier,
                        ride: theme == .coaster ? ride : editing?.ride, showProgressBar: showProgressBar, landscapeMotion: motion))
+        }
+    }
+}
+
+/// A paused value and the real player typography. No FullTimer, playback
+/// lifecycle, library writes, audio, or screen-saver suppression in the editor.
+private struct EditorClock: View {
+    var timer: Countdown
+    let size: CountdownTextSize
+
+    var body: some View {
+        var sample = timer
+        sample.textSizeOverride = size
+        return GeometryReader { proxy in
+            TVCountdownFace(timer: sample, now: sample.beganAt, reduceMotion: true,
+                            deadline: "", eventName: sample.playbackEventName, preview: true)
+                .frame(width: 1920, height: 1080)
+                .scaleEffect(proxy.size.width / 1920)
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct EditorStage: View {
+    let timer: Countdown
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        let snapshot = timer.sample(at: timer.beganAt)
+        ZStack(alignment: .bottomLeading) {
+            scenery
+            EditorClock(timer: timer, size: timer.textSize)
+            if timer.showsProgressBar {
+                Rectangle().fill(timer.theme.colors.1.opacity(0.55)).frame(height: 3)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Preview"))
+        .accessibilityValue(Text(verbatim: [timer.randomLook == true ? tr("Random") : timer.theme.title, timer.textSize.label,
+            timer.kind == .duration ? snapshot.clock : snapshot.spokenRemaining].joined(separator: " · ")))
+        .accessibilityIdentifier("timer-stage")
+    }
+
+    @ViewBuilder private var scenery: some View {
+        let theme = timer.theme
+        let animate = !reduceMotion && phase == .active
+        if timer.randomLook == true {
+            RandomPreview(timer: timer)
+        } else if theme.isAutoplay {
+            TimerArtwork(timer: timer)
+        } else if theme == .coaster {
+            RidePreview(ride: timer.rideLook)
+        } else if let illustration = timer.dateIllustration {
+            CalendarScene(style: illustration, animate: animate)
+        } else if let fuse = timer.burningFuse {
+            FuseWorld(style: fuse, progress: 0, animate: false, completeAge: nil,
+                      calm: reduceMotion, span: Double(timer.durationSeconds), seed: timer.fuseRun,
+                      material: timer.activeFuseMaterial)
+        } else if animate && (timer.animatesLandscape || theme.behindClockPlate == nil) {
+            LiveLook(theme: theme)
+        } else {
+            TimerArtwork(timer: timer)
+        }
+    }
+}
+
+private struct EditorSceneChoice: View {
+    let title: String
+    let value: String
+    let timer: Countdown
+    var category: LookCategory?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 23) {
+                Color.black
+                    .frame(width: 184, height: 102)
+                    .overlay {
+                        if let category, !category.first.isAutoplay {
+                            let examples = category.examples(for: timer.kind)
+                            HStack(spacing: 2) {
+                                ForEach(0..<min(3, examples.count), id: \.self) { index in
+                                    let rotation = Array(examples.dropFirst(index) + examples.prefix(index))
+                                    if category == .worlds, case .still(let key) = rotation[0] {
+                                        Atmosphere(theme: key.theme, ambient: true, elapsed: 0.25,
+                                                   complete: false, fullBleed: false)
+                                            .clipped()
+                                    } else {
+                                        VisualCard(title: "", examples: rotation, selected: false,
+                                                   slot: 0, artworkOnly: true)
+                                    }
+                                }
+                            }.id(category.rawValue + timer.kind.rawValue)
+                        } else {
+                            TimerArtwork(timer: timer)
+                                .overlay(alignment: .bottomTrailing) { WorldBadge(theme: timer.theme) }
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: 18))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.mint).lineLimit(1).minimumScaleFactor(0.65)
+                    Text(value).font(.system(size: 31, weight: .bold, design: .rounded))
+                        .lineLimit(2).minimumScaleFactor(0.67).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 23, weight: .bold)).foregroundStyle(.secondary)
+                    .padding(.trailing, 21)
+            }
+            .padding(6)
+            .contentShape(.rect(cornerRadius: 24))
+        }
+        .buttonStyle(SceneChoiceStyle())
+        .accessibilityLabel(title + " · " + value)
+    }
+
+    private struct SceneChoiceStyle: ButtonStyle {
+        @Environment(\.isFocused) private var focused
+        @Environment(\.accessibilityReduceMotion) private var reduced
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .background(.white.opacity(focused ? 0.15 : 0.075), in: .rect(cornerRadius: 24))
+                .overlay { TimerOutline(shape: RoundedRectangle(cornerRadius: 24)) }
+                .opacity(configuration.isPressed ? 0.72 : 1)
+                .scaleEffect(focused && !reduced ? 1.012 : 1)
+                .animation(reduced ? nil : .easeOut(duration: 0.18), value: focused)
+                .focusEffectDisabled()
         }
     }
 }
@@ -789,8 +957,8 @@ private struct EditorSaveStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(Color(red: 0.018, green: 0.09, blue: 0.14))
             .frame(minHeight: 70)
-            .background(focused ? Color.white : .mint, in: Capsule())
-            .overlay { Capsule().strokeBorder(focused ? Color.mint : .clear, lineWidth: 5) }
+            .background(.mint, in: Capsule())
+            .overlay { Capsule().strokeBorder(focused ? Color.white : .clear, lineWidth: 3) }
             .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
             .focusEffectDisabled()
     }
@@ -1262,51 +1430,33 @@ private struct CountdownSizePicker: View {
                 Spacer()
                 Button(tr("Cancel")) { finish(nil) }.buttonStyle(SoftButtonStyle())
             }
-            TimelineView(.periodic(from: timer.beganAt, by: 1)) { tick in
-                let sample = timer.sample(at: tick.date)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 24) {
-                    ForEach(CountdownTextSize.allCases, id: \.self) { size in
-                        Button { finish(size) } label: {
-                            Color.black.aspectRatio(16.0 / 9, contentMode: .fit)
-                                .overlay {
-                                    TimerArtwork(timer: timer)
-                                }
-                                .overlay {
-                                    GeometryReader { frame in
-                                        FittedReadout(requested: size.scale) {
-                                            if timer.kind == .date {
-                                                DateRow(sample: sample)
-                                            } else {
-                                                Text(sample.clock).modifier(DurationStyle(theme: timer.theme))
-                                            }
-                                        }
-                                        .padding(.top, timer.dateIllustration == nil ? 0 : 370)
-                                        .foregroundStyle(.white)
-                                        .modifier(CountdownFade(opacity: timer.readoutOpacity(at: timer.beganAt)))
-                                        .modifier(CastleReadoutFrame(isCastle: timer.theme.isCastle))
-                                        .frame(width: 1920, height: 1080)
-                                        .scaleEffect(frame.size.width / 1920)
-                                        .position(x: frame.size.width / 2, y: frame.size.height / 2)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28), count: 3), spacing: 24) {
+                ForEach(CountdownTextSize.allCases, id: \.self) { size in
+                    Button { finish(size) } label: {
+                        Color.black.aspectRatio(16.0 / 9, contentMode: .fit)
+                            .overlay {
+                                TimerArtwork(timer: timer)
+                            }
+                            .overlay {
+                                EditorClock(timer: timer, size: size)
+                            }
+                            .overlay(alignment: .topLeading) {
+                                HStack {
+                                    Text(size.label)
+                                    if timer.textSize == size {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
                                     }
                                 }
-                                .overlay(alignment: .topLeading) {
-                                    HStack {
-                                        Text(size.label)
-                                        if timer.textSize == size {
-                                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint)
-                                        }
-                                    }
-                                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                                    .padding(.horizontal, 18).padding(.vertical, 9)
-                                    .background(.black.opacity(0.72), in: Capsule()).padding(20)
-                                }
-                                .clipShape(.rect(cornerRadius: 30))
-                        }
-                        .buttonStyle(CardStyle())
-                        .accessibilityLabel(size.label)
-                        .accessibilityAddTraits(timer.textSize == size ? .isSelected : [])
-                        .accessibilityIdentifier("size-\(size.rawValue)")
+                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .padding(.horizontal, 18).padding(.vertical, 9)
+                                .background(.black.opacity(0.72), in: Capsule()).padding(20)
+                            }
+                            .clipShape(.rect(cornerRadius: 30))
                     }
+                    .buttonStyle(CardStyle())
+                    .accessibilityLabel(size.label)
+                    .accessibilityAddTraits(timer.textSize == size ? .isSelected : [])
+                    .accessibilityIdentifier("size-\(size.rawValue)")
                 }
             }
         }

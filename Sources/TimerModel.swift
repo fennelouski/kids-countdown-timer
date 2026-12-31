@@ -106,7 +106,7 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .goodnight: tr("Goodnight Castle")
         case .webSling: tr("WebSling Autoplay")
-        case .hwvh: tr("HWvH Autoplay")
+        case .hwvh: tr("Racetrack")
         case .dusk: tr("Moon Garden")
         case .beams: tr("Light Show")
         case .coaster: tr("Coaster Ride")

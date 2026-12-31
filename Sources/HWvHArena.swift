@@ -7,12 +7,14 @@ private typealias V = SIMD3<Float>
 
 struct HWvHArena: Sendable {
     let track: HWvHTrack
+    let variant: Int
     let race: HWvHRace
     private let mesh: RacingMesh
 
-    init(track: HWvHTrack) {
+    init(track: HWvHTrack, variant: Int = 0) {
+        self.variant = variant
         self.track = track
-        let course = HWvHCourse(track: track)
+        let course = HWvHCourse(track: track, variant: variant)
         race = HWvHRace(course: course)
         var batch = RacingMesh()
         batch.landscape(course, track: track)
@@ -101,7 +103,7 @@ private struct RacingMesh: Sendable {
         for s in course.samples.dropFirst() {
             // Coalesce coplanar stations on the long straights.
             if s.distance < course.length && s.distance - previous.distance < 0.075 &&
-                simd_dot(s.forward, previous.forward) > 0.99999 && !s.isLoop { continue }
+                simd_dot(s.forward, previous.forward) > 0.99999 && simd_dot(s.up, previous.up) > 0.99999 && !s.isLoop { continue }
             let next = section.map { s.point + s.right * $0.0 + s.up * $0.1 }
             let stripe = Int(s.distance * 5).isMultiple(of: 2)
             for j in 0..<(section.count - 1) {
@@ -196,20 +198,22 @@ private struct RacingMesh: Sendable {
         let grass = alpine ? 0xc3e6f6 : sand ? 0xffce83 : 0x90ce67
         let forest = alpine ? 0x31878a : sand ? 0xe5773b : 0x14876e
         let ridge = alpine ? 0x709acf : sand ? 0xc85334 : 0x487f9c
-        box(center - [0,0.05,0], [52,0.1,52], grass)
+        let extent = (hi - lo) * 0.5
+        let radius = simd_length(SIMD2(extent.x, extent.z)) + 4.6
+        box(center - [0,0.05,0], [radius * 3,0.1,radius * 3], grass)
         // Two rings of distant hills behind the trackside trees.
         for i in 0..<54 {
             let a = Float(i) * 2.4
             let direction = V(cos(a),0,sin(a))
-            let p = center + direction * (9 + random.unit()*6)
+            let p = center + direction * (radius + random.unit()*6)
             let h = 1.8 + random.unit()*4.6
             let r = 1.7 + random.unit()*1.7
             cone(p, r, r*0.28, h*0.72, ridge)
             cone(p + vertical*(h*0.72), r*0.28, sand ? r*0.24 : 0.0, h*0.28, sand ? 0xff9851 : 0xf7faff)
-            cone(center + direction*9.3, 1.6, 0.45, 0.75+random.unit()*1.2, forest)
+            cone(center + direction*(radius - 1.4), 1.6, 0.45, 0.75+random.unit()*1.2, forest)
         }
-        for i in 0..<210 {
-            let p = center + V((random.unit()-0.5)*17,0,(random.unit()-0.5)*18)
+        for i in 0..<420 {
+            let p = center + V((random.unit()-0.5)*(hi.x-lo.x+10),0,(random.unit()-0.5)*(hi.z-lo.z+10))
             if lo.x-1.05 < p.x && p.x < hi.x+1.05 && lo.z-1.0 < p.z && p.z < hi.z+1.0 { continue }
             let h = 0.46 + random.unit()*1.35
             cone(p, h*0.23, h*0.23, 0.002, alpine ? 0x8cb8cd : sand ? 0xdc9148 : 0x5bab67)

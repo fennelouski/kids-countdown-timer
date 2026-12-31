@@ -49,6 +49,7 @@ final class HWvHScene {
     private var lastSeed: UInt32?
     private var lastAspect: Float?
     private(set) var track: HWvHTrack?
+    private(set) var variant = 0
     private var race: HWvHRace?
 
     init() {
@@ -88,6 +89,7 @@ final class HWvHScene {
         scene.rootNode.addChildNode(node)
         trackNode = node
         track = arena.track
+        variant = arena.variant
         race = arena.race
     }
 
@@ -220,7 +222,7 @@ private struct RaceSurface: UIViewRepresentable {
         var input: RaceSurface
         var size = CGSize.zero
         var work: Task<Void, Never>?
-        private var loading: HWvHTrack?
+        private var loading: Int?
         private var prepared: HWvHArena?
 
         init(_ input: RaceSurface) { self.input = input }
@@ -232,9 +234,15 @@ private struct RaceSurface: UIViewRepresentable {
             let remaining = input.deadline.timeIntervalSince(clock)
             link?.isPaused = !playing || remaining <= 0
             let heat = input.series.heat(remaining: remaining)
-            if stage.track != heat.track {
-                guard let prepared, prepared.track == heat.track else {
-                    prepare(heat.track)
+            let opacity = playing ? CGFloat(heat.opacity) : 1
+            #if os(macOS)
+            view.alphaValue = opacity
+            #else
+            view.alpha = opacity
+            #endif
+            if stage.track != heat.track || stage.variant != heat.variant {
+                guard let prepared, prepared.track == heat.track, prepared.variant == heat.variant else {
+                    prepare(heat)
                     return
                 }
                 stage.install(prepared)
@@ -245,16 +253,19 @@ private struct RaceSurface: UIViewRepresentable {
             stage.display(heat, aspect: aspect)
             view.setNeedsDisplay()
             if playing && remaining > 0 && heat.progress > 0.70 {
-                prepare(input.series.heat(remaining: max(0,remaining - 9)).track)
+                prepare(input.series.heat(remaining: max(0,remaining - 9)))
             }
         }
 
-        private func prepare(_ track: HWvHTrack) {
-            guard track != stage.track, track != prepared?.track, loading != track else { return }
+        private func prepare(_ heat: HWvHSeries.Heat) {
+            let track = heat.track, variant = heat.variant
+            guard track != stage.track || variant != stage.variant,
+                  track != prepared?.track || variant != prepared?.variant,
+                  loading != heat.number else { return }
             work?.cancel()
-            loading = track
+            loading = heat.number
             work = Task { [weak self] in
-                let arena = await Task.detached(priority: .userInitiated) { HWvHArena(track: track) }.value
+                let arena = await Task.detached(priority: .userInitiated) { HWvHArena(track: track, variant: variant) }.value
                 guard let self, !Task.isCancelled else { return }
                 self.loading = nil
                 self.prepared = arena

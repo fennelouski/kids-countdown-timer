@@ -28,7 +28,8 @@ enum LookCategory: String, CaseIterable, Identifiable {
     var id: Self { self }
 
     func title(for kind: Kind) -> String {
-        self == .trails && kind == .date ? tr("Illustrations") : tr(rawValue)
+        if self == .hwvh { return Theme.hwvh.title }
+        return self == .trails && kind == .date ? tr("Illustrations") : tr(rawValue)
     }
 
     static func category(for theme: Theme) -> Self {

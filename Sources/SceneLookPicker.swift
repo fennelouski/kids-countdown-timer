@@ -159,7 +159,7 @@ struct BackgroundPicker: View {
     }
 }
 
-private extension LookCategory {
+extension LookCategory {
     func examples(for kind: Kind) -> [VisualExample] {
         switch self {
         case .webSling, .hwvh: []
@@ -198,6 +198,7 @@ struct VisualCard: View {
     var size: CGFloat = 27
     var swatch: Color? = nil
     var liveTheme: Theme?
+    var artworkOnly = false
     @State private var playing = false
     @Environment(\.isFocused) private var focused
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -240,8 +241,10 @@ struct VisualCard: View {
                 if !Task.isCancelled { playing = true }
             }
             .overlay {
-                LinearGradient(colors: [.clear, .black.opacity(0.88)],
-                               startPoint: UnitPoint(x: 0.5, y: 0.48), endPoint: .bottom)
+                if !artworkOnly {
+                    LinearGradient(colors: [.clear, .black.opacity(0.88)],
+                                   startPoint: UnitPoint(x: 0.5, y: 0.48), endPoint: .bottom)
+                }
             }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 12) {
@@ -253,7 +256,7 @@ struct VisualCard: View {
                         .font(.system(size: size, weight: .heavy, design: .rounded))
                         .lineLimit(2).minimumScaleFactor(0.72).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
-                    if cycling && slot != nil {
+                    if cycling && slot != nil && !artworkOnly {
                         HStack(spacing: 7) {
                             ForEach(examples.indices, id: \.self) { index in
                                 Circle().fill(.white.opacity(index == current?.index ? 1 : 0.42))
@@ -278,7 +281,7 @@ struct VisualCard: View {
                         .shadow(radius: 5).padding(size * 0.6)
                 }
             }
-            .clipShape(.rect(cornerRadius: 30))
+            .clipShape(.rect(cornerRadius: artworkOnly ? 0 : 30))
             .contentShape(.rect(cornerRadius: 30))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
@@ -323,7 +326,7 @@ struct VisualCard: View {
 
 /// Only mount one player after focus settles. Scrolling through the catalog
 /// never starts a timer, triggers a finish, or plays audio.
-private struct LiveLook: View {
+struct LiveLook: View {
     let theme: Theme
     @State private var start = Date.now
 

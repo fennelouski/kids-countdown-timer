@@ -6,6 +6,38 @@ final class RemoteFlowTests: XCTestCase {
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    func testEditorPreviewIsFrozenUntilExplicitSave() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        activate(app.buttons["timer-add"], in: app)
+        let preview = app.descendants(matching: .any)["timer-stage"].firstMatch
+        let player = app.staticTexts["timer-countdown-value"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 6))
+        XCTAssertTrue((preview.value as? String)?.contains("10:00") == true)
+        Thread.sleep(forTimeInterval: 1)
+        capture("New timer", app: app)
+        activate(app.buttons["seconds-30"], in: app)
+        activate(app.buttons["timer-text-size"], in: app)
+        activate(app.buttons["size-200"], in: app)
+        XCTAssertTrue(preview.waitForExistence(timeout: 6))
+        let value = preview.value as? String
+        XCTAssertTrue(value?.contains("0:30") == true, value ?? "missing time")
+        XCTAssertTrue(value?.contains("2×") == true)
+        Thread.sleep(forTimeInterval: 2.2)
+        XCTAssertEqual(preview.value as? String, value)
+        XCTAssertFalse(player.exists)
+        capture("Half minute at double size", app: app)
+        activate(app.buttons["kind-date"], in: app)
+        let dateValue = preview.value as? String
+        activate(app.buttons["date-week"], in: app)
+        XCTAssertNotEqual(dateValue, preview.value as? String)
+        capture("Date preview", app: app)
+        remote.press(.menu)
+        XCTAssertTrue(app.buttons["timer-add"].waitForExistence(timeout: 6))
+        XCTAssertFalse(player.exists)
+    }
+
     func testCountdownTextSize() {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
@@ -1459,12 +1491,14 @@ extension RemoteFlowTests {
         activate(app.buttons["timer-add"], in: app)
         activate(app.buttons["timer-category"], in: app)
         XCTAssertTrue(app.buttons["background-hwvh"].waitForExistence(timeout: 5))
-        capture("HWvH background category", app: app)
+        XCTAssertEqual(app.buttons["background-hwvh"].label, "Racetrack")
+        capture("Racetrack background category", app: app)
         activate(app.buttons["background-hwvh"], in: app)
         activate(app.buttons["hwvh-track"], in: app)
         activate(app.buttons["Loop-de-Leap"], in: app)
         XCTAssertTrue(app.buttons["hwvh-track"].label.contains("Loop-de-Leap"))
-        capture("Selected HWvH track", app: app)
+        XCTAssertTrue(app.buttons["timer-category"].label.contains("Racetrack"))
+        capture("Selected Racetrack course", app: app)
         activate(app.buttons["timer-save"], in: app)
         let digits = app.staticTexts["timer-countdown-value"]
         XCTAssertTrue(digits.waitForExistence(timeout: 8))

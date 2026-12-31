@@ -23250,349 +23250,349 @@
         }
       }
     },
-    "HWvH Autoplay": {
+    "Racetrack": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تشغيل HWvH التلقائي"
+            "value": "حلبة سباق"
           }
         },
         "bg": {
           "stringUnit": {
             "state": "translated",
-            "value": "Автоматична игра в HWvH"
+            "value": "Състезателна писта"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH স্বয়ংক্রিয়ভাবে চালান"
+            "value": "রেস ট্র্যাক"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH automàtic"
+            "value": "Circuit de curses"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatické přehrávání"
+            "value": "Závodní okruh"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatisk afspilning"
+            "value": "Racerbane"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatische Wiedergabe"
+            "value": "Rennstrecke"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – αυτόματη αναπαραγωγή"
+            "value": "Πίστα αγώνων"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH Autoplay"
+            "value": "Racetrack"
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH Autoplay"
+            "value": "Racetrack"
           }
         },
         "en-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH Autoplay"
+            "value": "Racetrack"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH Autoplay"
+            "value": "Racetrack"
           }
         },
         "en-IN": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH Autoplay"
+            "value": "Racetrack"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH en reproducción automática"
+            "value": "Pista de carreras"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH en reproducción automática"
+            "value": "Pista de carreras"
           }
         },
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH en reproducción automática"
+            "value": "Pista de carreras"
           }
         },
         "es-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH en reproducción automática"
+            "value": "Pista de carreras"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automaattinen toisto"
+            "value": "Kilparata"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH en lecture automatique"
+            "value": "Circuit de course"
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH en lecture automatique"
+            "value": "Circuit de course"
           }
         },
         "gu": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH આપમેળે ચલાવો"
+            "value": "રેસ ટ્રૅક"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הפעלה אוטומטית של HWvH"
+            "value": "מסלול מרוצים"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH अपने आप चलाएँ"
+            "value": "रेस ट्रैक"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatska reprodukcija"
+            "value": "Trkaća staza"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatikus lejátszás"
+            "value": "Versenypálya"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH putar otomatis"
+            "value": "Lintasan balap"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH in riproduzione automatica"
+            "value": "Pista da corsa"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH 自動再生"
+            "value": "サーキット"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH автоойыны"
+            "value": "Жарыс жолы"
           }
         },
         "kn": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH ಸ್ವಯಂಚಾಲನೆ"
+            "value": "ರೇಸ್ ಟ್ರ್ಯಾಕ್"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH 자동 재생"
+            "value": "레이싱 트랙"
           }
         },
         "lt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatinis „HWvH“ žaidimas"
+            "value": "Lenktynių trasa"
           }
         },
         "ml": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH ഓട്ടോപ്ലേ"
+            "value": "റേസ് ട്രാക്ക്"
           }
         },
         "mr": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH आपोआप चालवा"
+            "value": "शर्यतीचा ट्रॅक"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH main automatik"
+            "value": "Litar lumba"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatisk avspilling"
+            "value": "Racerbane"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH automatisch afspelen"
+            "value": "Racebaan"
           }
         },
         "or": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH ସ୍ୱୟଂଚାଳନ"
+            "value": "ରେସ୍ ଟ୍ରାକ୍"
           }
         },
         "pa": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH ਆਪਣੇ ਆਪ ਚਲਾਓ"
+            "value": "ਰੇਸ ਟਰੈਕ"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – odtwarzanie automatyczne"
+            "value": "Tor wyścigowy"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH em reprodução automática"
+            "value": "Pista de corrida"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH em reprodução automática"
+            "value": "Pista de corridas"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – redare automată"
+            "value": "Pistă de curse"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – автовоспроизведение"
+            "value": "Гоночная трасса"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatické prehrávanie"
+            "value": "Pretekársky okruh"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – samodejno predvajanje"
+            "value": "Dirkališče"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – automatisk uppspelning"
+            "value": "Racerbana"
           }
         },
         "ta": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH தானியக்கம்"
+            "value": "பந்தயப் பாதை"
           }
         },
         "te": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH ఆటోప్లే"
+            "value": "రేస్ ట్రాక్"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH เล่นอัตโนมัติ"
+            "value": "สนามแข่งรถ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH otomatik oynatma"
+            "value": "Yarış pisti"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH – автовідтворення"
+            "value": "Перегонова траса"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH کا خودکار کھیل"
+            "value": "ریس ٹریک"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH tự động phát"
+            "value": "Đường đua"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH 自动播放"
+            "value": "赛车场"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH 自動播放"
+            "value": "賽車場"
           }
         },
         "zh-Hant-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "HWvH 自動播放"
+            "value": "賽車場"
           }
         }
       }
