@@ -30,7 +30,7 @@ struct MacWorld: NSViewRepresentable {
                                    span: timer.dueAt.timeIntervalSince(timer.beganAt),
                                    ride: timer.theme == .coaster ? timer.rideLook : nil,
                                    deadline: timer.dueAt, pausedAt: timer.pausedAt,
-                                   skipOutro: true, onRideCollapseFinished: nil)
+                                   skipOutro: timer.theme != .beams, onRideCollapseFinished: nil)
         view.enableSetNeedsDisplay = !motion
         view.isPaused = !motion
         if !motion { view.needsDisplay = true }
@@ -51,8 +51,10 @@ struct MacBackdrop: View {
 
     var body: some View {
         ZStack {
-            Atmosphere(theme: timer.theme, ambient: motion, elapsed: sample.elapsed,
-                       complete: sample.done, fullBleed: false)
+            if timer.theme != .beams || !Self.metalAvailable {
+                Atmosphere(theme: timer.theme, ambient: motion, elapsed: sample.elapsed,
+                           complete: sample.done, fullBleed: false)
+            }
             let age = sample.done ? Date.now.timeIntervalSince(timer.dueAt) : nil
             if timer.isNewYear {
                 NewYearWorld(state: NewYearState(timer: timer, now: now), motion: motion && !reducedMotion, showGreeting: false)
@@ -92,6 +94,7 @@ struct MacBackdrop: View {
             }
             LinearGradient(colors: [.black.opacity(0.37), .black.opacity(0.27), .black.opacity(0.62)],
                            startPoint: .top, endPoint: .bottom)
+                .opacity(timer.theme == .beams ? 0.55 : 1)
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)

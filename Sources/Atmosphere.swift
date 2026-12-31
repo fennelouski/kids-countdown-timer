@@ -65,7 +65,7 @@ struct Atmosphere: View {
             speckles(ctx, size, t, tint)
             switch theme {
             case .goodnight, .dusk, .ocean: waves(ctx, size, t, tint, ocean: theme == .ocean)
-            case .beams: beams(ctx, size, t, tint)
+            case .beams: beams(ctx, size, t)
             case .coaster: coaster(ctx, size, t, tint)
             case .blocks: blocks(ctx, size, t, tint)
             case .clockRedwoods, .clockNebula, .clockTide, .clockSolstice, .clockValley, .clockAtolls, .clockGlacier,
@@ -109,17 +109,38 @@ struct Atmosphere: View {
         }
     }
 
-    private func beams(_ ctx: GraphicsContext, _ s: CGSize, _ t: CGFloat, _ tint: Color) {
-        let origin = CGPoint(x: s.width * 0.5, y: s.height * 0.83)
-        for n in 0..<9 {
-            let phase = CGFloat(n - 4) * 0.21 + sin(t * 0.34 + CGFloat(n) * 0.27) * 0.18
-            let endpoint = CGPoint(x: s.width * (0.5 + phase), y: -s.height * 0.14)
-            var line = Path()
-            line.move(to: origin)
-            line.addLine(to: endpoint)
-            let color = n % 3 == 0 ? Color.cyan : tint
-            ctx.stroke(line, with: .color(color.opacity(0.07)), style: .init(lineWidth: 22, lineCap: .round))
-            ctx.stroke(line, with: .color(color.opacity(0.29)), style: .init(lineWidth: 2.2, lineCap: .round))
+    // Compact category art and the Mac fallback when Metal is unavailable.
+    private func beams(_ context: GraphicsContext, _ s: CGSize, _ t: CGFloat) {
+        var ctx = context
+        ctx.blendMode = .plusLighter
+        let w = s.width, h = s.height
+        let colors: [Color] = [.cyan, .blue, .purple, .pink, .orange]
+        for side: CGFloat in [-1, 1] {
+            let origin = CGPoint(x: w * (0.5 + side * 0.37), y: h * 0.8)
+            for (i, color) in colors.enumerated() {
+                let swing = sin(t * 0.73 + side * 0.42) * 0.25
+                let aim = CGFloat(i - 2) * 0.21 + swing - 0.15
+                let end = CGPoint(x: origin.x + w * side * aim, y: 0)
+                var beam = Path()
+                beam.move(to: origin)
+                beam.addLine(to: end)
+                ctx.stroke(beam, with: .linearGradient(.init(colors: [color, .clear]), startPoint: origin, endPoint: end),
+                           lineWidth: max(1, w * 0.009))
+            }
+            var ribbon = Path()
+            for i in 0...64 {
+                let x = CGFloat(i) / 64
+                let y = 0.21 + 0.13 * sin(x * 5 + side * t * 0.54 + side)
+                let point = CGPoint(x: w * x, y: h * y)
+                if i == 0 { ribbon.move(to: point) } else { ribbon.addLine(to: point) }
+            }
+            let spectrum = Gradient(colors: side > 0 ? colors : colors.reversed())
+            let light = GraphicsContext.Shading.linearGradient(spectrum, startPoint: .zero, endPoint: CGPoint(x: w, y: 0))
+            ctx.stroke(ribbon, with: light, lineWidth: max(1, h * 0.01))
+            ctx.drawLayer { glow in
+                glow.addFilter(.blur(radius: h * 0.055))
+                glow.stroke(ribbon, with: light, lineWidth: h * 0.085)
+            }
         }
     }
 

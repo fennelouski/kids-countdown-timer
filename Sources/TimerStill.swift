@@ -14,6 +14,7 @@ extension StillKey {
             return "ride-" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
         if let dateIllustration { return "calendar-\(theme.rawValue)-\(dateIllustration.rawValue)" }
+        if theme == .beams { return "beams-v2" }
         return "\(theme.rawValue)-\(seed)-\(material.rawValue)-\(Int(fuseSpan))"
     }
 }
@@ -314,7 +315,7 @@ struct WorldBadge: View {
     let theme: Theme
 
     var body: some View {
-        if [.dusk, .beams, .blocks, .snow, .confetti, .ocean, .launch].contains(theme) {
+        if [.dusk, .blocks, .snow, .confetti, .ocean, .launch].contains(theme) {
             Image(systemName: theme.icon)
                 .font(.headline)
                 .foregroundStyle(theme.colors.1)

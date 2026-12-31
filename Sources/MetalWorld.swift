@@ -115,6 +115,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
     private var rideCache: RideCache?
     private var rideTexture = RideTexture.original
     private var rideDeadline: Date?
+    private var lightShowDeadline: Date?
     private var ridePausedAt: Date?
     private var rideSkipOutro = false
     private var collapsePlan: CoasterCollapsePlan?
@@ -210,6 +211,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         if wasMoving && !wantsMotion { heldTime += Float(CACurrentMediaTime()-motionStarted) }
         if !wasMoving && wantsMotion { motionStarted = CACurrentMediaTime() }
         self.animate = wantsMotion
+        lightShowDeadline = scene == .lightShow && wantsMotion && !skipOutro ? deadline : nil
         self.finishAge = completeAge.map(Float.init)
         let nextDeadline = theme == .coaster ? deadline : nil
         if self.rideDeadline != nextDeadline { collapsePlan = nil }
@@ -273,7 +275,17 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         let now = CACurrentMediaTime()
         let elapsed: Float = calm ? 0 : heldTime + (animate ? Float(now-motionStarted) : 0)
         let sinceSample = animate ? min(0.55, max(0, now-sampleTime)) : 0
-        let renderProgress = min(1, progress + (span.map { Float(sinceSample / max(1,$0)) } ?? 0))
+        // The player can sample only once a second. Anchor launches to zero
+        // on the render clock, including the interval before the next sample.
+        let showRemaining = lightShowDeadline.map {
+            rideClock.remaining(deadline: $0, pausedAt: nil, tick: now, skipOutro: false)
+        }
+        let renderProgress: Float
+        if let showRemaining, let span {
+            renderProgress = Float(min(1, max(0, 1 - showRemaining / max(1,span))))
+        } else {
+            renderProgress = min(1, progress + (span.map { Float(sinceSample / max(1,$0)) } ?? 0))
+        }
         let timing = activeRide.flatMap { _ in
             rideDeadline.map { deadline in
                 RideTiming(signedSecondsRemaining: rideClock.remaining(deadline: deadline, pausedAt: ridePausedAt,
@@ -282,6 +294,7 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         }
         let age: Float
         if calm || rideSkipOutro { age = -1 }
+        else if let showRemaining { age = Float(-showRemaining) }
         else if let ride = timing, ride.signedSecondsRemaining <= 0 { age = Float(-ride.signedSecondsRemaining) }
         else { age = finishAge.map { $0+Float(sinceSample) } ?? -1 }
         let camera = activeRide.flatMap { course in timing.map { course.track.camera(timing: $0, reduced: calm) } }
@@ -308,7 +321,11 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
         var u = WorldUniforms(viewProjection: projection * cameraMatrix,
                              eyeTime: V4(camera.eye,elapsed), forwardAspect: V4(forward,aspect),
                              rightProgress: V4(right,renderProgress), upCelebration: V4(up,age),
-                             tintScene: V4(theme.worldTint,scene == .garden ? 1 : 0))
+                             tintScene: V4(theme.worldTint,scene.rawValue))
+        if scene == .lightShow {
+            u.options.x = Float(min(size.width,size.height))
+            u.options.y = calm ? 0 : 1
+        }
         if let activeRide, let timing {
             let p=activeRide.track.point(at: 1.3)+V3(0,7.2,0)
             u.options = V4(p,1)
@@ -376,7 +393,8 @@ final class WorldRenderer: NSObject, MTKViewDelegate {
             encoder.setRenderPipelineState(particlesPipeline)
             encoder.setDepthStencilState(zRead)
             encoder.setVertexBytes(&u,length: MemoryLayout<WorldUniforms>.stride,index: 1)
-            encoder.drawPrimitives(type: .point,vertexStart: 0,vertexCount: 320)
+            let count = scene == .lightShow ? 5 * 8 * 64 : 320
+            encoder.drawPrimitives(type: .point,vertexStart: 0,vertexCount: count)
         }
         encoder.endEncoding()
         if let drawable { cmd.present(drawable) }

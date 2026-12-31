@@ -1370,7 +1370,8 @@ struct FullTimer: View {
         } else {
             MetalWorld(theme: timer.theme, progress: progress, animate: active,
                        completeAge: openedAfterFinish ? nil : finishAge,
-                       calm: reduceMotion, span: timer.dueAt.timeIntervalSince(timer.beganAt),
+                       calm: timer.theme == .beams ? !sceneryMotion : reduceMotion,
+                       span: timer.dueAt.timeIntervalSince(timer.beganAt),
                        ride: timer.theme == .coaster ? timer.rideLook : nil,
                        rideDeadline: timer.dueAt, ridePausedAt: timer.pausedAt,
                        rideSkipOutro: openedAfterFinish,

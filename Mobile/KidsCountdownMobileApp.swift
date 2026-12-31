@@ -926,6 +926,7 @@ private struct MobilePlayer: View {
             if !timer.isNewYear {
                 LinearGradient(colors: [.black.opacity(0.56), .black.opacity(0.15), .black.opacity(0.5)],
                                startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                    .opacity(timer.theme == .beams && timer.backgroundMedia == nil && timer.kind == .duration ? 0.42 : 1)
             }
             let readout = LiveReadout(timer: timer, now: date) { value in
                 MobileReadout(sample: value, kind: timer.kind, size: timer.textSize)
@@ -1356,8 +1357,11 @@ struct MobileWorld: View {
                 }
             }
         } else {
-            MetalWorld(theme: timer.theme, progress: sample.elapsed, animate: motion,
-                       completeAge: age, calm: !motion, span: span,
+            let show = timer.theme == .beams
+            let showCalm = preview || reduceMotion || !timer.animatesLandscape
+            let fireworks = show && !showCalm && scenePhase == .active && !timer.isPaused && (age ?? 9) < SceneryFall.start
+            MetalWorld(theme: timer.theme, progress: sample.elapsed, animate: motion || fireworks,
+                       completeAge: age, calm: show ? showCalm : !motion, span: span,
                        ride: timer.theme == .coaster ? timer.rideLook : nil,
                        rideDeadline: timer.dueAt, ridePausedAt: timer.pausedAt)
         }

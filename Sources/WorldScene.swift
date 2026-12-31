@@ -86,10 +86,17 @@ struct WorldCamera {
     var roll: Float = 0
 }
 
-enum WorldScene {
-    case coaster, garden
+enum WorldScene: Float {
+    // Corresponds to tintScene.w in CountdownWorld.metal.
+    case lightShow = -1, coaster = 0, garden = 1
 
-    static func scene(for theme: Theme) -> Self { theme == .coaster ? .coaster : .garden }
+    static func scene(for theme: Theme) -> Self {
+        switch theme {
+        case .beams: .lightShow
+        case .coaster: .coaster
+        default: .garden
+        }
+    }
 
     static func rail(_ z: Float) -> V3 {
         let x = 9.5 * sin(z*0.046) + 4.4 * sin(z*0.083 + 0.3)
@@ -104,6 +111,8 @@ enum WorldScene {
 
     func camera(progress: Float, seconds: Float, reduced: Bool) -> WorldCamera {
         switch self {
+        case .lightShow:
+            return WorldCamera(eye: .zero, target: V3(0,0,1))
         case .coaster:
             let z = 18 + progress*715 + (reduced ? 0 : sin(seconds*0.33)*0.6)
             let eye = Self.rail(z) + V3(0,2.05,0)
@@ -120,9 +129,33 @@ enum WorldScene {
 
     func geometry() -> WorldMesh {
         switch self {
+        case .lightShow: Self.starLights()
         case .coaster: Self.canyon()
         case .garden: Self.moonGarden()
         }
+    }
+
+    // Five beveled, faceted stars. Keep the vertices in local space so the
+    // shader can turn each star about its own center and frame the row on phones.
+    private static func starLights() -> WorldMesh {
+        var mesh = WorldMesh()
+        func corner(_ i: Int) -> V3 {
+            let a = Float(i % 10) * .pi / 5
+            return V3(sin(a), cos(a), 0) * (i.isMultiple(of: 2) ? 1 : 0.49)
+        }
+        for star in 0..<5 {
+            let face = V4(Float(star), 0, 0, 0)
+            let rim = V4(Float(star), 1, 0, 0)
+            for i in 0..<10 {
+                let a = corner(i), b = corner(i+1)
+                let bevel = V3(0,0,0.07)
+                let innerA = a * 0.87 - bevel, innerB = b * 0.87 - bevel
+                mesh.triangle(V3(0,0,-0.34), innerA, innerB, .one, face)
+                mesh.quad(innerA, a, b, innerB, .one, rim)
+                mesh.triangle(V3(0,0,0.34), b, a, .one, face)
+            }
+        }
+        return mesh
     }
 
     static func noise(_ i: Int) -> Float {

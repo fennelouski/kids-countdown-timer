@@ -1,4 +1,5 @@
 import Foundation
+import simd
 import XCTest
 @testable import KidsCountdown
 
@@ -340,6 +341,17 @@ final class TimerModelTests: XCTestCase {
 }
 
 extension TimerModelTests {
+    func testLightShowUsesItsOwnFiveStarMesh() {
+        let scene = WorldScene.scene(for: .beams)
+        XCTAssertEqual(scene, .lightShow)
+        let mesh = scene.geometry()
+        XCTAssertEqual(Set(mesh.vertices.map { $0.surface.x }), [0, 1, 2, 3, 4])
+        XCTAssertTrue(mesh.indices.allSatisfy { Int($0) < mesh.vertices.count })
+        XCTAssertLessThan(mesh.bounds.0.z, 0)
+        XCTAssertGreaterThan(mesh.bounds.1.z, 0)
+        XCTAssertTrue(mesh.vertices.allSatisfy { abs(simd_length($0.normal) - 1) < 0.001 })
+    }
+
     func testMetalWorldMeshesHaveValidDepthCoverage() {
         for world in [WorldScene.coaster, .garden] {
             let scene = world.geometry()

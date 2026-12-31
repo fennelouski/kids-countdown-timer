@@ -194,7 +194,116 @@ static float3 skyRadiance(float3 cameraRay, constant Uniforms& u, bool volumetri
     return color;
 }
 
+// Light Show. Mirror the light field in the lake before adding the foreground
+// stars. Positions are in clip-space units, with Y pointing up.
+static float3 spectrum(float phase) {
+    float3 c = .5 + .5*cos(phase + float3(0.,-2.0944,2.0944));
+    return .018 + c*c;
+}
+
+static float glow(float x) { return 1./(1.+x*x); }
+
+static float spark(float2 p) {
+    float2 d = abs(p);
+    return 1./(1.+dot(p,p)+40.*d.x*d.y);
+}
+
+static float starCharge(float i, float progress) {
+    return smoothstep(0.,1.,progress*5.-i);
+}
+
+static float2 starCenter(float i, float t) {
+    float x = i-2.;
+    return float2(.225*x, -.41-.018*x*x + .016*sin(1.8*t+1.5*i));
+}
+
+static float3 starDust(float2 p, float t) {
+    float2 cell = floor(p);
+    float seed = hash21(cell);
+    float2 offset = .2+.6*float2(hash21(cell+8.),hash21(cell-2.));
+    float2 d = fract(p)-offset;
+    float pulse = .68+.32*sin(36.*seed+t*(1.+seed));
+    float3 tint = mix(float3(.27,.66,1.),float3(1.,.54,.84),seed);
+    float size = .012 + .02*seed;
+    return tint*pulse*(1.-smoothstep(0.,size+.018,length(d))
+            + (seed>.89 ? 2.*spark(d*24.) : 0.));
+}
+
+// A pleated curtain with a hot lower edge and fine, drifting shafts above it.
+static float3 curtain(float2 p, float t, float phase) {
+    float x = p.x + .08*sin(6.*p.x+t*.47+phase);
+    float wave = 3.8*x+.54*t+phase;
+    float h = p.y - (.56 + .17*sin(wave) + .085*cos(7.*x-.35*t) - .23*p.x*p.x);
+    float striation = noise21(float2((x+.15*h)*95.,t*.42));
+    float3 hue = spectrum(x*3.5 + phase + .38*t + 4.5 + h*2.);
+    float body = smoothstep(-.025,.045,h)*exp(-max(h,0.)*4.);
+    float line = h-.035*sin(wave*2.);
+    // Two glints chase the folds, leaving a fine trail in the curtain.
+    float trail = fract((p.x-.29*t)*.79);
+    float head = min(trail,1.-trail);
+    float3 dust = starDust(float2(p.x-.23*t,line)*37.,t);
+    float3 gleam = 6.*spark(float2(head,line)*42.) + glow(8.*line)*exp(-7.*(1.-trail))*dust;
+    return hue*(.39*glow(h*6.)+body*(.42+striation*1.16)+.71*glow(h*45.))
+           + (.34+hue)*(glow(190.*line)*(.74+glow(10.*head)) + gleam);
+}
+
+static float3 lightFan(float2 p, float t, float side, float progress) {
+    float2 q = float2(side*p.x-.73,p.y+.575);
+    float sweep = sin(.73*t+.42*side);
+    float spread = .29+.11*cos(t*.51)+progress*.11;
+    float angle = atan2(q.x,max(.001,q.y));
+    float3 beams = 0.;
+    for (int k=-2; k<=2; k++) {
+        float f = float(k);
+        float a = angle - (.26*sweep-.15+f*spread+.07*sin(f+t*.83));
+        float3 hue = spectrum(4.4+side*.98+f*.77+.47*t);
+        float width = .055+.022*cos(t+f);
+        beams += hue*(.92*glow(a/width)+.92*glow(a*132.));
+    }
+    float3 lamp = spectrum(4.4+side*.98+.47*t);
+    return beams*(1.+progress*.48)*exp(-.91*length(q))
+           + (lamp+.25)*(4.*glow(length(q)*26.) + .77*glow(length(q*float2(6.,130.))));
+}
+
+static float3 lightShow(float2 uv, constant Uniforms& u) {
+    float t = u.eyeTime.w, progress = u.rightProgress.w, aspect = u.forwardAspect.w;
+    float2 p = uv;
+    float water = max(0.,-.60-uv.y);
+    float ripple = 0.;
+    if (water > 0.) {
+        float2 lake = float2(uv.x*aspect,water);
+        ripple = noise21(lake*float2(13.,160.)+float2(t*.58,-t*1.9))-.5;
+        ripple += .5*noise21(lake*float2(22.,300.)-t*.83)-.25;
+        p.y = -.60 + water*2.6 + ripple*(.06+.58*water);
+        p.x += ripple*(.035+.14*water);
+    }
+    float2 metric = p*float2(aspect,1.);
+    float edge = smoothstep(.16,.73,abs(p.y)+.67*p.x*p.x);
+    float haze = clouds(metric*float2(2.,3.)+float2(.09*t,.04*t));
+    float3 color = float3(.012,.008,.074) + float3(.096,.031,.26)*haze;
+    color += float3(.39,.036,.31)*glow((p.y+.60)*6.);
+    color += starDust(metric*12.,t)*(.35+.65*edge);
+    color += starDust(metric*26.+3.,t)*.38;
+    color += (curtain(p,t,0.) + .58*curtain(p-float2(0.,.17),-t*.77,2.1))*edge;
+    float energy = progress*u.options.y;
+    float3 fans = lightFan(p,t,-1.,energy) + lightFan(p,t,1.,energy);
+    color += fans*(.075+.925*edge)*(.35+1.3*haze);
+    for (int i=0; i<5; i++) {
+        float2 d = (p-starCenter(float(i),t))*float2(aspect,1.);
+        float charged = starCharge(float(i),progress);
+        float3 aura = mix(float3(.1,.47,1.),float3(1.,.45,.045),charged);
+        float radius = min(aspect,1.);
+        color += aura*glow(length(d)*10./radius)*(.46+.86*charged);
+        if (water > 0.) color += aura*glow(length(d)*17./radius)*1.8;
+    }
+    if (water > 0.) {
+        color *= float3(.75,.83,1.)*(1.+ripple*.92)*exp(-water*1.45);
+    }
+    return 1.-exp(-color);
+}
+
 fragment half4 countdown_sky_fragment(SkyOut in [[stage_in]], constant Uniforms& u [[buffer(1)]]) {
+    if (u.tintScene.w < 0.) return half4(half3(lightShow(in.uv,u)),1);
     return half4(half3(tonemap(skyRadiance(skyRay(in,u),u,false))),1);
 }
 
@@ -394,10 +503,27 @@ static void birdPose(thread Vertex& v, thread float3& world, float seconds) {
     v.material = 0.;
 }
 
+static GeometryOut starLight(Vertex v, constant Uniforms& u) {
+    float i = v.surface.x, t = u.eyeTime.w, aspect = u.forwardAspect.w;
+    float charge = starCharge(i,u.rightProgress.w);
+    float2 center = starCenter(i,t);
+    float depth = 9.+abs(i-2.)*1.6;
+    float tilt = .48*sin(t*1.24+i*1.8), roll = .14*sin(t+i)-.10*(i-2.);
+    float3 p = v.position.xyz, n = v.normal.xyz;
+    p.xz = rotatePlane(p.xz,tilt);
+    n.xz = rotatePlane(n.xz,tilt);
+    p.xy = rotatePlane(p.xy,roll);
+    n.xy = rotatePlane(n.xy,roll);
+    float radius = min(1.,aspect)*(.087+.014*charge*u.options.y+.019*(i==2.));
+    float3 world = depth*(float3(center*float2(aspect,1.)*.66,1.) + p*radius*.66);
+    return {u.viewProjection*float4(world,1),world,n,v.material,v.pigment,v.surface};
+}
+
 vertex GeometryOut countdown_mesh_vertex(uint id [[vertex_id]], const device Vertex* vertices [[buffer(0)]],
                                            constant Uniforms& u [[buffer(1)]],
                                            constant float& worldDrop [[buffer(2)]]) {
     Vertex v=vertices[id];
+    if (u.tintScene.w < 0.) return starLight(v,u);
     float3 world=v.position.xyz+float3(0,worldDrop,0);
     if (u.tintScene.w > .5 && v.normal.w > 0.) {
         float fall = saturate((u.upCelebration.w - v.normal.w) / .95);
@@ -829,6 +955,16 @@ static half4 shadeMesh(GeometryOut in, constant Uniforms& u, float visibility) {
 }
 
 fragment half4 countdown_mesh_fragment(GeometryOut in [[stage_in]],constant Uniforms& u [[buffer(1)]]) {
+    if (u.tintScene.w < 0.) {
+        float charge = starCharge(in.surface.x,u.rightProgress.w);
+        float3 light = normalize(float3(-.5,.79,-.54));
+        float face = saturate(.36+.67*dot(in.normal,light));
+        float3 blue = mix(float3(.13,.12,.65),float3(.37,.96,1.),face);
+        float3 gold = mix(float3(1.,.36,.04),float3(1.,1.,.53),face);
+        float3 color = mix(blue,gold,charge);
+        float specular = pow(saturate(dot(in.normal,normalize(light-normalize(in.world)))),12.);
+        return half4(half3(color + .48*specular + .36*in.surface.y),1);
+    }
     return shadeMesh(in,u,1.);
 }
 
@@ -866,7 +1002,37 @@ static float seed1(uint n) {
     return float(n & 16777215u)/16777215.0;
 }
 
+// Each star launches one shell. Delaying successive points along a trajectory
+// draws the rising tail, then spreads that tail into a spherical chrysanthemum.
+static ParticleOut starFirework(uint id, constant Uniforms& u) {
+    float i = float(id%5), side = i-2.;
+    float age = u.upCelebration.w - (2.-abs(side))*.43;
+    float tail = float((id/5)%8)/8.;
+    uint ray = id/40;
+    float t = age-.115*tail;
+    float2 start = starCenter(i,u.eyeTime.w-age);
+    float2 burst = float2(side*.336,.49-.09*abs(side));
+    float rise = saturate(t/.61);
+    float2 p = mix(start,burst,rise);
+    p.y += .26*rise*(1.-rise);
+    float flight = max(0.,t-.61);
+    float angle = float(ray)*2.4+i;
+    float z = seed1(ray+92)*1.8-.9;
+    float3 velocity = float3(cos(angle)*sqrt(1.-z*z),sin(angle)*sqrt(1.-z*z),z);
+    float radius = min(1.,u.forwardAspect.w)*(.42+.19*seed1(ray+1));
+    float3 d = velocity*radius*(1.-exp(-flight*2.53));
+    float3 world = float3(p*float2(u.forwardAspect.w,1.),1./.66)+d;
+    world.y -= .36*flight*flight;
+    float3 hue = mix(float3(1.,.72,.23),spectrum(i*1.35+4.+.56*z)+.18,smoothstep(0.,.16,flight));
+    float alpha = smoothstep(0.,.12,t)*(1.-smoothstep(.65,1.67,flight))*(1.-tail);
+    // All rays coincide during ascent. Draw a single trail until they separate.
+    if (ray != 0) alpha *= smoothstep(0.,.09,flight);
+    float size = max(2.,u.options.x*.013*(1.-.6*tail));
+    return {u.viewProjection*float4(world*10.,1.),size,half4(half3(hue),half(alpha))};
+}
+
 vertex ParticleOut countdown_particle_vertex(uint id [[vertex_id]],constant Uniforms& u [[buffer(1)]]) {
+    if (u.tintScene.w < 0.) return starFirework(id,u);
     float age=u.upCelebration.w;
     float3 origin=u.options.w>0.5 ? u.options.xyz : u.eyeTime.xyz+u.forwardAspect.xyz*15.0+float3(0,2.8,0);
     float radius=1.2+seed1(id*77+9)*15.0;

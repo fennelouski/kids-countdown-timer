@@ -302,7 +302,7 @@ extension DesktopSessionTests {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = StillStore(cache: PreviewCache(directory: directory))
-        for theme in [Theme.fuseDragon, .clockRedwoods, .dusk] {
+        for theme in [Theme.fuseDragon, .clockRedwoods, .dusk, .beams] {
             let key = StillKey(.duration(title: "", minutes: 5, theme: theme, now: .now))
             let frame = await store.image(for: key)
             let image = try XCTUnwrap(frame)
