@@ -189,6 +189,81 @@ final class TimerModelTests: XCTestCase {
         XCTAssertEqual(eve.dueAt,NewYearState.nextMidnight(after:dec30,zone:zone))
         XCTAssertEqual(library.timers.filter { $0.isNewYear }.count,1)
         XCTAssertEqual(eve.eventPreset,.newYear)
+        XCTAssertEqual(eve.displayTitle, Local.digits(2027))
+        XCTAssertEqual(eve.playbackEventName, eve.displayTitle)
+    }
+
+    func testNewYearKeepsItsMidnightAndIdentityUntilSix() throws {
+        for name in ["Europe/Amsterdam", "Asia/Kathmandu", "Pacific/Kiritimati", "America/Los_Angeles"] {
+            let zone = try XCTUnwrap(TimeZone(identifier: name))
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let midnight = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+            let six = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 6)))
+            let key = UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+            defer { defaults.removePersistentDomain(forName: key) }
+            let initial = Library(defaults: defaults)
+            initial.refreshStarters(at: midnight - 60, zone: zone)
+            var event = try XCTUnwrap(initial.timers.first(where: \.isNewYear))
+            event.title = "New Year’s Eve" // current-format library saved by the previous build
+            initial.save(event)
+            let library = Library(defaults: defaults)
+            for now in [midnight - 1, midnight, midnight + 120, six - 1, six] {
+                library.refreshStarters(at: now, zone: zone)
+                let annual = library.timers.filter(\.isNewYear)
+                XCTAssertEqual(annual.count, 1)
+                let timer = try XCTUnwrap(annual.first)
+                let year = now < six ? 2027 : 2028
+                XCTAssertEqual(timer.id, event.id)
+                XCTAssertEqual(timer.displayTitle, Local.digits(year))
+                XCTAssertEqual(timer.playbackEventName, timer.displayTitle)
+                XCTAssertEqual(timer.dueAt, calendar.date(from: DateComponents(year: year, month: 1, day: 1)))
+                XCTAssertEqual(library.open(timer, at: now).sample(at: now).done, now >= midnight && now < six)
+            }
+            let saved = try XCTUnwrap(Library(defaults: defaults).timers.first(where: \.isNewYear))
+            XCTAssertEqual(saved.displayTitle, Local.digits(2028))
+            XCTAssertEqual(saved.id, event.id)
+        }
+    }
+
+    func testCalendarStartersStayUntilSixAfterTheirEventDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        for (key, month, day) in [("valentine", 2, 14), ("easter", 4, 5), ("halloween", 10, 31),
+                                  ("christmas", 12, 25), ("season-3", 3, 1), ("season-12", 12, 1)] {
+            let target = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
+            let nextDay = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: target))
+            let six = StarterTimers.nextRefresh(after: nextDay, zone: calendar.timeZone)
+            XCTAssertEqual(calendar.component(.hour, from: six), 6)
+            XCTAssertTrue(calendar.isDate(six, inSameDayAs: nextDay))
+            if key == "halloween" { XCTAssertEqual(six.timeIntervalSince(target), 31 * 3600) }
+            func match(_ now: Date) -> Countdown? {
+                StarterTimers.make(at: now, zone: calendar.timeZone).first { $0.starterKey == key + "-2026" }
+            }
+            let item = try XCTUnwrap(match(six - 1), key)
+            XCTAssertEqual(item.dueAt, target)
+            XCTAssertTrue(item.sample(at: six - 1).done)
+            XCTAssertNil(match(six), key)
+        }
+    }
+
+    func testCustomDateDoesNotRecurOrLoseItsName() throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let library = Library(defaults: defaults)
+        let midnight = NewYearState.nextMidnight(after: now, zone: .current)
+        var custom = Countdown(title: "Family Party", theme: .fuseDisco, kind: .date, minutes: 1,
+                               beganAt: now, dueAt: midnight)
+        custom.eventPreset = .newYear
+        library.save(custom)
+        for next in [midnight, midnight + 5 * 3600, midnight + 2 * 86400] {
+            library.refreshStarters(at: next)
+            let saved = try XCTUnwrap(library.timers.first { $0.id == custom.id })
+            XCTAssertEqual(saved.playbackEventName, "Family Party")
+            XCTAssertEqual(library.open(saved, at: next), custom)
+        }
     }
 
     func testHalfMinuteDurationSurvivesEditsAndRestart() throws {
@@ -425,23 +500,23 @@ extension TimerModelTests {
             return StarterTimers.make(at: date, zone: zone)
         }
         func names(_ m: Int, _ d: Int) -> [String] { options(m, d).dropFirst(4).dropLast().map(\.title) }
-        XCTAssertEqual(names(1, 1), ["New Year’s Eve", "Valentine’s Day"])
-        XCTAssertEqual(names(2, 9), ["New Year’s Eve", "Valentine’s Day"])
-        XCTAssertEqual(names(2, 10), ["New Year’s Eve", "Valentine’s Day", "Easter"])
-        XCTAssertEqual(names(2, 13), ["New Year’s Eve", "Valentine’s Day", "Easter"])
-        XCTAssertEqual(names(2, 14), ["New Year’s Eve", "Easter"])
-        XCTAssertEqual(names(4, 5), ["New Year’s Eve", "Easter"])
-        XCTAssertEqual(names(4, 6), ["New Year’s Eve"])
-        XCTAssertEqual(names(8, 31), ["New Year’s Eve"])
-        XCTAssertEqual(names(9, 1), ["Christmas", "New Year’s Eve"])
-        XCTAssertEqual(names(10, 1), ["Christmas", "New Year’s Eve", "Halloween"])
-        XCTAssertEqual(names(10, 31), ["Christmas", "New Year’s Eve", "Halloween"])
-        XCTAssertEqual(names(11, 1), ["Christmas", "New Year’s Eve"])
-        XCTAssertEqual(names(12, 24), ["Christmas", "New Year’s Eve"])
-        XCTAssertEqual(names(12, 25), ["New Year’s Eve"])
-        XCTAssertEqual(names(12, 31), ["New Year’s Eve"])
-        XCTAssertEqual(options(3, 1).last?.title, "First Day of Summer")
-        let next = try XCTUnwrap(options(12, 1).last)
+        XCTAssertEqual(names(1, 1), ["2027", "Valentine’s Day"])
+        XCTAssertEqual(names(2, 9), ["2027", "Valentine’s Day"])
+        XCTAssertEqual(names(2, 10), ["2027", "Valentine’s Day", "Easter"])
+        XCTAssertEqual(names(2, 13), ["2027", "Valentine’s Day", "Easter"])
+        XCTAssertEqual(names(2, 14), ["2027", "Valentine’s Day", "Easter"])
+        XCTAssertEqual(names(4, 5), ["2027", "Easter"])
+        XCTAssertEqual(names(4, 6), ["2027"])
+        XCTAssertEqual(names(8, 31), ["2027"])
+        XCTAssertEqual(names(9, 1), ["Christmas", "2027"])
+        XCTAssertEqual(names(10, 1), ["Christmas", "2027", "Halloween"])
+        XCTAssertEqual(names(10, 31), ["Christmas", "2027", "Halloween"])
+        XCTAssertEqual(names(11, 1), ["Christmas", "2027"])
+        XCTAssertEqual(names(12, 24), ["Christmas", "2027"])
+        XCTAssertEqual(names(12, 25), ["Christmas", "2027"])
+        XCTAssertEqual(names(12, 31), ["2027"])
+        XCTAssertEqual(options(3, 1).last?.title, "First Day of Spring")
+        let next = try XCTUnwrap(options(12, 2).last)
         XCTAssertEqual(next.dueAt, calendar.date(from: DateComponents(year: 2027, month: 3, day: 1)))
     }
 
@@ -904,7 +979,7 @@ extension TimerModelTests {
         XCTAssertEqual(event.playbackEventName, tr("Christmas Day"))
         event.starterKey = "eve-2026"
         event.title = "New Year’s Eve"
-        XCTAssertEqual(event.playbackEventName, tr("New Year’s Eve"))
+        XCTAssertEqual(event.playbackEventName, Local.digits(event.newYearCalendar.component(.year, from: event.dueAt), 4))
         event.starterKey = nil
         event.automaticTitle = true
         event.eventPreset = .christmas

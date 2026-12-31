@@ -1,5 +1,28 @@
 import SwiftUI
 
+/// Keep a library that's left open overnight in sync with a fresh launch.
+/// Calendar changes also reschedule the wake-up for the local time zone.
+struct StarterRefresh: ViewModifier {
+    let refresh: () -> Void
+    @Environment(\.scenePhase) private var phase
+    @State private var calendarChange = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in calendarChange += 1 }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in calendarChange += 1 }
+            .task(id: phase == .active ? calendarChange : nil) {
+                guard phase == .active else { return }
+                while !Task.isCancelled {
+                    refresh()
+                    let next = StarterTimers.nextRefresh(after: .now, zone: .current)
+                    do { try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow))) }
+                    catch { return }
+                }
+            }
+    }
+}
+
 #if DEBUG && !os(tvOS)
 extension Countdown {
     static func screenshotTimer(_ scene: String) -> Countdown? {

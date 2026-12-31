@@ -40,9 +40,17 @@ struct MacCountdownApp: App {
                     .disabled(session.showingSheet)
             }
             CommandMenu("Playback") {
-                Button(session.chosen?.isPaused == true ? tr("Resume") : tr("Pause")) { session.pause() }
+                if let timer = session.chosen, timer.kind == .date {
+                    Button(tr("Light Show"), systemImage: session.spectacle.isPlaying ? "pause.fill" : "play.fill") {
+                        session.playPause()
+                    }
                     .keyboardShortcut(.space, modifiers: [])
-                    .disabled(!session.canPause)
+                    .disabled(session.showingSheet || timer.sample(at: .now).done)
+                } else {
+                    Button(session.chosen?.isPaused == true ? tr("Resume") : tr("Pause")) { session.playPause() }
+                        .keyboardShortcut(.space, modifiers: [])
+                        .disabled(!session.canPause)
+                }
                 Button("Start Over") { session.restart() }
                     .keyboardShortcut("r")
                     .disabled(!session.canRestart)
@@ -84,7 +92,10 @@ final class DesktopSession {
     let library: Library
     let photos: DesktopPhotos
     let export = DesktopExport()
-    var selection: UUID?
+    var spectacle = DateSpectacle()
+    var selection: UUID? {
+        didSet { spectacle = DateSpectacle() }
+    }
     var editing: Edit?
     var quick = QuickTimer()
     var showingBackgrounds = false
@@ -162,6 +173,15 @@ final class DesktopSession {
         library.save(adjusted)
     }
 
+    func playPause(now: Date = .now) {
+        guard !showingSheet, let chosen else { return }
+        if chosen.kind == .date {
+            spectacle.toggle(for: chosen, at: now)
+        } else {
+            pause(now: now)
+        }
+    }
+
     func pause(now: Date = .now) {
         guard canRestart, let chosen, !chosen.sample(at: now).done else { return }
         Usage.shared.count(chosen.isPaused ? .resume : .pause)
@@ -195,7 +215,8 @@ private struct DesktopLibrary: View {
             Group {
                 if let timer = session.chosen {
                     DesktopPlayer(timer: timer, sequence: session.photos.sequence(for: timer.id), photos: session.photos,
-                                  pause: { session.pause() }, restart: { session.restart() },
+                                  spectacle: $session.spectacle,
+                                  playPause: { session.playPause() }, restart: { session.restart() },
                                   adjust: { session.adjust(by: $0) },
                                   edit: { session.editing = .init(timer: timer) },
                                   back: { session.leavePlayback() },
@@ -208,6 +229,7 @@ private struct DesktopLibrary: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { Usage.shared.launched() }
+        .modifier(StarterRefresh { session.library.refreshStarters(at: .now) })
         .sheet(isPresented: $session.showingFeedback) { FamilyFeedback() }
         .sheet(isPresented: $session.showingBackgrounds) {
             BackgroundGallery(timer: session.quick.timer(at: .now), selection: $session.quick.theme)
@@ -454,7 +476,8 @@ private struct DesktopPlayer: View {
     let timer: Countdown
     let sequence: PhotoSlides
     let photos: DesktopPhotos
-    let pause: () -> Void
+    @Binding var spectacle: DateSpectacle
+    let playPause: () -> Void
     let restart: () -> Void
     let adjust: (TimeInterval) -> Void
     let edit: () -> Void
@@ -464,7 +487,7 @@ private struct DesktopPlayer: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    private var toolbar: some View {
+    private func toolbar(_ sample: TimerSample) -> some View {
         HStack {
             Button("Timers", systemImage: "chevron.backward", action: back)
                 .buttonStyle(DesktopAction())
@@ -474,6 +497,14 @@ private struct DesktopPlayer: View {
                 .font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(2)
                 .shadow(color: .black.opacity(0.6), radius: 4)
             Spacer()
+            if timer.kind == .date && !sample.done {
+                Button(tr("Light Show"), systemImage: spectacle.isPlaying ? "pause.fill" : "play.fill", action: playPause)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(DesktopAction(selected: spectacle.isPlaying))
+                    .help(tr("Light Show"))
+                    .accessibilityValue(Text(tr(spectacle.isPlaying ? "On" : "Off")))
+                    .accessibilityIdentifier("desktop-date-spectacle")
+            }
             Button("Export video", systemImage: "film", action: export)
                 .buttonStyle(DesktopAction())
                 .help(tr("Export video"))
@@ -508,10 +539,11 @@ private struct DesktopPlayer: View {
                                    startPoint: .top, endPoint: .bottom)
                         .accessibilityHidden(true)
                 }
+                DateSpectacleLayer(show: spectacle, timer: timer, now: timeline.date)
                 VStack(spacing: 10) {
                     ViewThatFits(in: .horizontal) {
-                        toolbar
-                        toolbar.labelStyle(.iconOnly)
+                        toolbar(sample)
+                        toolbar(sample).labelStyle(.iconOnly)
                     }
                     Group {
                         if timer.isNewYear {
@@ -551,7 +583,11 @@ private struct DesktopPlayer: View {
                 }.padding(22)
             }
             .fuseImpact(for: timer, active: sequence.photos.isEmpty && scenePhase == .active)
-            .onChange(of: sample.done) { _, done in if done { Usage.shared.count(.finish) } }
+            .onChange(of: sample.done) { _, done in
+                guard done else { return }
+                if timer.kind == .date { spectacle = DateSpectacle() }
+                Usage.shared.count(.finish)
+            }
         }
     }
 
@@ -560,7 +596,7 @@ private struct DesktopPlayer: View {
             if !sample.done {
                 minuteButton(-1).disabled(sample.seconds <= 10)
                 let action = timer.isPaused ? tr("Resume") : tr("Pause")
-                Button(action, systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: pause)
+                Button(action, systemImage: timer.isPaused ? "play.fill" : "pause.fill", action: playPause)
                     .buttonStyle(DesktopAction(primary: true))
                     .help(action)
                     .accessibilityIdentifier("desktop-toggle-pause")

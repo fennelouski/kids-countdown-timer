@@ -2,6 +2,44 @@ import XCTest
 @testable import KidsCountdown
 
 final class PlaybackDisplayTests: XCTestCase {
+    func testStoppedDateShowLetsOnlyExistingFireworksFinish() {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let event = Countdown(title: "Trip", theme: .clockValley, kind: .date, minutes: 1,
+                              beganAt: start, dueAt: start + 86400)
+        var show = DateSpectacle()
+        XCTAssertFalse(show.isVisible(at: start))
+        show.toggle(for: event, at: start)
+        XCTAssertEqual(show.volleys(at: start).map(\.launch), [start])
+        let stop = start + 3600
+        let active = show.volleys(at: stop)
+        XCTAssertGreaterThan(active.count, 1)
+        XCTAssertLessThanOrEqual(active.count, 4)
+        show.toggle(for: event, at: stop)
+        XCTAssertFalse(show.isPlaying)
+        XCTAssertEqual(show.volleys(at: stop), active)
+        XCTAssertEqual(show.volleys(at: stop + 1), active.filter { $0.isVisible(at: stop + 1) })
+        XCTAssertFalse(show.isVisible(at: stop + DateSpectacle.lifetime))
+        XCTAssertTrue(show.volleys(at: stop + DateSpectacle.lifetime).isEmpty)
+    }
+
+    func testDateShowCanRestartDuringLastFlightButNeverStartsOnDurationOrAtMidnight() {
+        let now = Date.now
+        var event = Countdown(title: "NYE", theme: .fuseDisco, kind: .date, minutes: 1,
+                              beganAt: now, dueAt: now + 60)
+        event.eventPreset = .newYear
+        var show = DateSpectacle()
+        show.toggle(for: .duration(title: "", minutes: 5, theme: .beams, now: now), at: now)
+        XCTAssertFalse(show.isPlaying)
+        show.toggle(for: event, at: now)
+        show.toggle(for: event, at: now + 0.1)
+        show.toggle(for: event, at: now + 0.2)
+        XCTAssertEqual(show.volleys(at: now + 0.3).map(\.launch), [now, now + 0.2])
+        show.toggle(for: event, at: now + 0.4)
+        show.toggle(for: event, at: event.dueAt)
+        XCTAssertFalse(show.isVisible(at: event.dueAt))
+        XCTAssertEqual(NewYearState(timer: event, now: event.dueAt).celebrationAge, 0)
+    }
+
     func testLegacyCountdownShowsProgressWithoutAField() throws {
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let legacy = Countdown.duration(title: "Clean up", minutes: 13, theme: .blocks, now: now)

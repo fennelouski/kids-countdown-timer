@@ -223,6 +223,45 @@ final class TouchFlowTests: XCTestCase {
         checkScenes("KIDS_COUNTDOWN_QA_HOLIDAYS", names: ["Christmas QA", "NYE QA"])
     }
 
+    func testDatePlayPauseLightShow() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_HOLIDAYS"] = "1"
+        app.launch()
+
+        // Use the annual starter for the midnight scene. The "NYE QA" tile is a regular date.
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date.now
+        let beforeReset = calendar.component(.month, from: now) == 1 && calendar.component(.day, from: now) == 1
+            && calendar.component(.hour, from: now) < 6
+        let year = calendar.component(.year, from: now) + (beforeReset ? 0 : 1)
+        for (name, identifier) in [("Christmas QA", "mobile-readout"), (String(year), "new-year-readout")] {
+            if beforeReset && identifier == "new-year-readout" { continue }
+            XCTAssertTrue(app.buttons["mobile-new-timer"].waitForExistence(timeout: 8))
+            let tile = app.buttons.matching(identifier: "mobile-preset")
+                .matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            for _ in 0..<3 where !tile.exists || !tile.isHittable { app.swipeUp() }
+            tile.tap()
+            let clock = app.descendants(matching: .any)[identifier].firstMatch
+            XCTAssertTrue(clock.waitForExistence(timeout: 8))
+            app.buttons["mobile-player-options"].tap()
+            let show = app.buttons["mobile-player-light-show"]
+            XCTAssertTrue(show.waitForExistence(timeout: 5))
+            XCTAssertEqual(show.value as? String, "Off")
+            show.tap()
+            XCTAssertEqual(show.value as? String, "On")
+            let ticking = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", clock.label), object: clock)
+            XCTAssertEqual(XCTWaiter.wait(for: [ticking], timeout: 4), .completed)
+            attachScreen(app, "\(name) fireworks")
+            show.tap()
+            XCTAssertEqual(show.value as? String, "Off")
+            XCTAssertFalse(app.buttons["mobile-player-restart"].exists)
+            app.buttons["mobile-player-library"].tap()
+            XCTAssertTrue(app.buttons["mobile-new-timer"].waitForExistence(timeout: 8))
+        }
+    }
+
     private func checkScenes(_ fixture: String, names: [String]) {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString

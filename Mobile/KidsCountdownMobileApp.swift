@@ -228,9 +228,7 @@ private struct MobileLibrary: View {
             .modifier(FeedbackPrompt(active: editor == nil && playing == nil && !feedback))
             .sheet(isPresented: $feedback) { FamilyFeedback() }
             .task { Usage.shared.launched() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active && playing == nil { library.refreshStarters(at: .now) }
-            }
+            .modifier(StarterRefresh { library.refreshStarters(at: .now) })
             .sheet(item: $editor, onDismiss: {
                 playing = openAfterEditing
                 openAfterEditing = nil
@@ -241,6 +239,7 @@ private struct MobileLibrary: View {
             }
             .fullScreenCover(item: $playing, onDismiss: {
                 UIApplication.shared.isIdleTimerDisabled = false
+                library.refreshStarters(at: .now)
             }) { timer in
                 MobilePlayer(timer: timer, library: library)
                     .onAppear { featuredID = timer.id }
@@ -301,15 +300,19 @@ private struct MobileShortcuts: UIViewRepresentable {
 
         override var keyCommands: [UIKeyCommand]? {
             guard enabled else { return [] }
-            if restart != nil {
-                let startOver = UIKeyCommand(input: "r", modifierFlags: .command, action: #selector(restartTimer))
-                startOver.discoverabilityTitle = tr("Start Over")
-                guard let pauseTitle else { return [startOver] }
+            var commands: [UIKeyCommand] = []
+            if let pauseTitle {
                 let pause = UIKeyCommand(input: " ", modifierFlags: [], action: #selector(runCommand))
                 pause.discoverabilityTitle = pauseTitle
                 pause.wantsPriorityOverSystemBehavior = true
-                return [pause, startOver]
+                commands.append(pause)
             }
+            if restart != nil {
+                let startOver = UIKeyCommand(input: "r", modifierFlags: .command, action: #selector(restartTimer))
+                startOver.discoverabilityTitle = tr("Start Over")
+                commands.append(startOver)
+            }
+            if !commands.isEmpty { return commands }
             let command = UIKeyCommand(input: "n", modifierFlags: .command, action: #selector(runCommand))
             command.discoverabilityTitle = tr("New timer")
             command.wantsPriorityOverSystemBehavior = true
@@ -853,10 +856,11 @@ private struct MobilePlayer: View {
                 }
             }
             .background {
-                if timer.kind == .duration {
-                    MobileShortcuts(enabled: scenePhase == .active && !showingEditor,
-                                    perform: playPause, restart: { activate(.restart) },
-                                    pauseTitle: sample.done ? nil : tr(timer.isPaused ? "Resume" : "Pause"))
+                if timer.kind == .duration || !sample.done {
+                    let title = timer.kind == .date ? "Light Show" : (timer.isPaused ? "Resume" : "Pause")
+                    MobileShortcuts(enabled: scenePhase == .active && !showingEditor, perform: playPause,
+                                    restart: timer.kind == .duration ? { activate(.restart) } : nil,
+                                    pauseTitle: sample.done ? nil : tr(title))
                         .frame(width: 0, height: 0)
                         .accessibilityHidden(true)
                 }
@@ -864,6 +868,7 @@ private struct MobilePlayer: View {
             .onChange(of: sample.done) { _, done in
                 if done {
                     selection = nil
+                    if timer.kind == .date { display.spectacle = DateSpectacle() }
                     Usage.shared.count(.finish)
                 }
             }
@@ -928,6 +933,10 @@ private struct MobilePlayer: View {
                                startPoint: .top, endPoint: .bottom).ignoresSafeArea()
                     .opacity(timer.theme == .beams && timer.backgroundMedia == nil && timer.kind == .duration ? 0.42 : 1)
             }
+            if !display.presenting {
+                DateSpectacleLayer(show: display.spectacle, timer: timer, now: date)
+                    .ignoresSafeArea()
+            }
             let readout = LiveReadout(timer: timer, now: date) { value in
                 MobileReadout(sample: value, kind: timer.kind, size: timer.textSize)
             }
@@ -984,7 +993,7 @@ private struct MobilePlayer: View {
                     .accessibilityIdentifier("mobile-player-options")
                 }.padding(.horizontal, 18).padding(.top, 8)
                 if timer.kind == .date, controlsVisible, !sample.done {
-                    control(.edit, "Edit timer", icon: "pencil")
+                    dateControls
                 }
                 Spacer(minLength: 0)
                 if timer.kind == .duration || sample.done {
@@ -1022,6 +1031,7 @@ private struct MobilePlayer: View {
                                 LinearGradient(colors: [.black.opacity(0.48), .black.opacity(0.09), .black.opacity(0.55)],
                                                startPoint: .top, endPoint: .bottom)
                             }
+                            DateSpectacleLayer(show: display.spectacle, timer: timer, now: date)
                         }
                         .inPane(canvas)
                         .allowsHitTesting(false)
@@ -1084,6 +1094,15 @@ private struct MobilePlayer: View {
         }
     }
 
+    private var dateControls: some View {
+        HStack {
+            control(.pause, "Light Show", icon: display.spectacle.isPlaying ? "pause.fill" : "play.fill")
+                .accessibilityValue(tr(display.spectacle.isPlaying ? "On" : "Off"))
+            control(.edit, "Edit timer", icon: "pencil")
+                .labelStyle(.iconOnly)
+        }
+    }
+
     @ViewBuilder private func playerActions(sample: TimerSample, date: Date) -> some View {
         if timer.isNewYear && sample.done {
             Button("Done",systemImage:"checkmark.circle.fill") { dismiss() }
@@ -1106,7 +1125,7 @@ private struct MobilePlayer: View {
                 .padding(8)
                 .background(.black.opacity(0.60), in: Capsule())
             } else {
-                control(.edit, "Edit timer", icon: "pencil")
+                dateControls
             }
         } else if sample.done, controlsVisible || date.timeIntervalSince(timer.dueAt) >= 1 {
             VStack(spacing: 12) {
@@ -1165,8 +1184,9 @@ private struct MobilePlayer: View {
             // Match physical remote gestures in both language directions.
             adjust(delta.width < 0 ? 1 : -1)
         } else if controlsVisible {
-            let choices: [PlaybackControl] =
-                (timer.kind == .duration ? (isComplete ? [.restart] : [.pause, .restart]) : []) + [.edit]
+            var choices: [PlaybackControl] = isComplete ? [] : [.pause]
+            if timer.kind == .duration { choices.append(.restart) }
+            choices.append(.edit)
             let step = delta.height > 0 ? 1 : -1
             guard let selection, let index = choices.firstIndex(of: selection) else {
                 selection = step > 0 ? choices.first : choices.last
@@ -1193,7 +1213,11 @@ private struct MobilePlayer: View {
     }
 
     private func playPause() {
-        if timer.kind == .duration && !timer.sample(at: .now).done {
+        if timer.kind == .date {
+            display.spectacle.toggle(for: timer)
+            return
+        }
+        if !timer.sample(at: .now).done {
             Usage.shared.count(timer.isPaused ? .resume : .pause)
             save(timer.toggledPause(at: .now))
         }
@@ -1217,7 +1241,7 @@ private struct MobilePlayer: View {
             .buttonStyle(MobilePlayerButton(selected: selection == item, prominent: item == .pause))
             .accessibilityAddTraits(selection == item ? [.isSelected] : [])
         switch item {
-        case .pause: button.accessibilityIdentifier("mobile-player-pause")
+        case .pause: button.accessibilityIdentifier(timer.kind == .date ? "mobile-player-light-show" : "mobile-player-pause")
         case .restart: button.accessibilityIdentifier("mobile-player-restart")
         case .edit: button.accessibilityIdentifier("mobile-player-edit")
         }

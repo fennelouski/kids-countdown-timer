@@ -2,7 +2,7 @@
 
 Open `KidsCountdownMac.xcodeproj`, choose the KidsCountdownMac scheme, and run on My Mac. Or run `./script/build_and_run.sh --verify` for a local unsigned development build. The target shares the Apple TV countdown model, timing, saved timer format, world renderer, localized theme names, and source artwork without sharing a database or requiring an account.
 
-- **Command–N** opens a new timer. **Space** pauses or resumes playback and is not intercepted while editing. **Command–R** restarts a duration timer. **Command–E** exports a video. **Escape** returns to the library or dismisses editing.
+- **Command–N** opens a new timer. **Space** pauses or resumes a duration timer. On a date countdown, press **Space** to start fireworks and press it again to let the last bursts finish. The clock keeps running. **Command–R** restarts a duration timer. **Command–E** exports a video. **Escape** returns to the library or dismisses editing.
 - Start a quick timer or save a duration or event countdown. Pause state and end times persist when the window or library is reopened. Clock sizes are requests: the entire time scales down if the window is too narrow.
 - Describe a timer, such as “18 minutes for reading”, and select the sparkles to fill in the editor. Names stay local. Choose a background by category, customize a coaster or fuse, or select a WebSling world and activity. Behind the Clock uses the original stills on Mac.
 - Playback shares the Apple TV final ten seconds, including the quieter Goodnight countdown and Reduce Motion support.

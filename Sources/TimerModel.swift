@@ -378,6 +378,7 @@ struct Countdown: Codable, Identifiable, Equatable {
     var eventPreset: EventPreset?
 
     var displayTitle: String {
+        if isNewYear { return newYearName(year: newYearCalendar.component(.year, from: dueAt)) }
         if starterKey != nil { return tr(title) }
         if backgroundMedia != nil && title.isEmpty {
             return kind == .duration ? tr("Timer") : targetLabel(compact: true)
@@ -392,6 +393,7 @@ struct Countdown: Codable, Identifiable, Equatable {
     // Library titles can include the target time and look. Playback needs only the event.
     var playbackEventName: String? {
         guard kind == .date else { return nil }
+        if isNewYear { return displayTitle }
         if let starterKey {
             return starterKey.hasPrefix("christmas-") ? tr("Christmas Day") : tr(title)
         }
@@ -410,6 +412,14 @@ struct Countdown: Codable, Identifiable, Equatable {
     // Special annual date world; the backing disco theme stays compatible with older saved timers.
     var isNewYear: Bool {
         kind == .date && (eventPreset == .newYear || starterKey?.hasPrefix("eve-") == true)
+    }
+
+    // Resolve the year from the saved midnight, even when viewed after the
+    // ball drops or in a different time zone. Preserve personal event names.
+    func newYearName(year: Int) -> String {
+        guard starterKey != nil || automaticTitle == true || title.isEmpty ||
+                title == EventPreset.newYear.rawValue || title == tr(EventPreset.newYear.rawValue) else { return title }
+        return Local.digits(year, 4)
     }
     mutating func recognizeNewYearPreset() {
         guard kind == .date, theme == .fuseDisco, backgroundMedia == nil else { return }
@@ -650,8 +660,16 @@ struct TimerSample {
 }
 
 enum EventPreset: String, Codable, CaseIterable, Identifiable {
+    // Raw values are part of the saved library format.
     case halloween = "Halloween", christmas = "Christmas", newYear = "New Year’s Eve", vacation = "Vacation", birthday = "Birthday", custom = "My own event"
     var id: Self { self }
+
+    func name(for target: Date, zone: TimeZone) -> String {
+        guard self == .newYear else { return tr(rawValue) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return Local.digits(calendar.component(.year, from: target), 4)
+    }
 
     func date(after now: Date, calendar: Calendar = .current) -> Date {
         let monthDay: (Int, Int)
@@ -740,13 +758,19 @@ final class Library {
         var offered = Set(defaults.stringArray(forKey: "offered-starters") ?? [])
         let annual = options.first(where: { $0.eventPreset == .newYear })
         let existing = timers.map { timer -> Countdown in
-            guard let annual, timer.starterKey?.hasPrefix("eve-") == true,
-                  timer.newYearCalendar.component(.month, from: timer.dueAt) == 12,
-                  timer.newYearCalendar.component(.day, from: timer.dueAt) == 31,
-                  timer.newYearCalendar.date(byAdding: .day, value: 1, to: timer.dueAt) == annual.dueAt else { return timer }
+            guard let annual, timer.starterKey?.hasPrefix("eve-") == true else { return timer }
             var migrated = timer
-            migrated.dueAt = annual.dueAt
-            migrated.starterKey = annual.starterKey
+            if timer.starterKey != annual.starterKey {
+                // Keep the card, its order and Top Shelf link when rolling to
+                // a new year. Older releases targeted the start of Dec 31.
+                guard let key = annual.starterKey, !offered.contains(key) else { return timer }
+                let legacy = timer.newYearCalendar.date(byAdding: .day, value: 1, to: timer.dueAt) == annual.dueAt
+                if !legacy { migrated.beganAt = now }
+                migrated.dueAt = annual.dueAt
+                migrated.targetTimeZone = annual.targetTimeZone
+                migrated.starterKey = key
+            }
+            migrated.title = String(migrated.newYearCalendar.component(.year, from: migrated.dueAt))
             migrated.eventPreset = .newYear
             return migrated
         }
@@ -800,11 +824,24 @@ final class Library {
 }
 
 enum StarterTimers {
+    static let resetHour = 6
+
+    static func nextRefresh(after now: Date, zone: TimeZone) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.nextDate(after: now, matching: DateComponents(hour: resetHour, minute: 0, second: 0),
+                                 matchingPolicy: .nextTime)!
+    }
+
     static func make(at now: Date, zone: TimeZone) -> [Countdown] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let year = calendar.component(.year, from: now)
         let day = calendar.startOfDay(for: now)
+        // A finished card belongs to the previous evening until 06:00.
+        // Use civil days so a daylight-saving change never shifts the cutoff.
+        let eventDay = calendar.component(.hour, from: now) < resetHour
+            ? calendar.date(byAdding: .day, value: -1, to: day)! : day
         func date(_ month: Int, _ day: Int, nextYear: Bool = false) -> Date {
             calendar.date(from: DateComponents(year: year + (nextYear ? 1 : 0), month: month, day: day))!
         }
@@ -832,21 +869,22 @@ enum StarterTimers {
             item.starterKey = "\(key)-\(calendar.component(.year, from: target))"
             items.append(item)
         }
-        if (date(9, 1)..<date(12, 25)).contains(day) {
+        if day >= date(9, 1) && eventDay <= date(12, 25) {
             event("christmas", "Christmas", .fuseChristmasTree, date(12, 25))
         }
-        event("eve", "New Year’s Eve", .fuseDisco, NewYearState.nextMidnight(after: now, zone: zone))
+        let newYear = NewYearState.nextMidnight(after: eventDay, zone: zone)
+        event("eve", String(calendar.component(.year, from: newYear)), .fuseDisco, newYear)
         items[items.count - 1].eventPreset = .newYear
-        if day < date(2, 14) { event("valentine", "Valentine’s Day", .fuseFireflyHeart, date(2, 14)) }
+        if eventDay <= date(2, 14) { event("valentine", "Valentine’s Day", .fuseFireflyHeart, date(2, 14)) }
         let easter = easterSunday(year: year, calendar: calendar)
-        if (date(2, 10)...easter).contains(day) { event("easter", "Easter", .fuseSpringEggs, easter) }
-        if (date(10, 1)..<date(11, 1)).contains(day) { event("halloween", "Halloween", .pumpkin, date(10, 31)) }
+        if day >= date(2, 10) && eventDay <= easter { event("easter", "Easter", .fuseSpringEggs, easter) }
+        if day >= date(10, 1) && eventDay <= date(10, 31) { event("halloween", "Halloween", .pumpkin, date(10, 31)) }
 
         let seasons: [(Int, String, Theme)] = [(3, "Spring", .clockValley), (6, "Summer", .clockAtolls),
                                                 (9, "Fall", .clockRedwoods), (12, "Winter", .clockGlacier)]
-        let season = seasons.first { date($0.0, 1) > day } ?? seasons[0]
+        let season = seasons.first { date($0.0, 1) >= eventDay } ?? seasons[0]
         event("season-\(season.0)", "First Day of \(season.1)", season.2,
-              date(season.0, 1, nextYear: day >= date(12, 1)))
+              date(season.0, 1, nextYear: eventDay > date(12, 1)))
         return items
     }
 

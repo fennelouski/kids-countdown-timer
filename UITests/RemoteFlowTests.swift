@@ -6,6 +6,38 @@ final class RemoteFlowTests: XCTestCase {
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    func testPlayPauseRunsDateShowWithoutPausingTheClock() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["KIDS_METAL_PREVIEW"] = "clockValley"
+        app.launchEnvironment["KIDS_DATE_PREVIEW_DAYS"] = "3"
+        app.launchEnvironment["KIDS_DATE_PREVIEW_NAME"] = "Summer Vacation"
+        app.launch()
+        let readout = app.staticTexts["timer-countdown-date"]
+        let show = app.buttons["timer-light-show"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 10))
+        let deadline = readout.label
+        let remaining = readout.value as? String
+        remote.press(.playPause)
+        Thread.sleep(forTimeInterval: 1.25)
+        capture("Fireworks over a date timer", app: app)
+        XCTAssertFalse(app.buttons["timer-edit"].exists)
+        XCTAssertNotEqual(readout.value as? String, remaining)
+        remote.press(.select)
+        XCTAssertTrue(show.waitForExistence(timeout: 4))
+        XCTAssertEqual(show.value as? String, "On")
+        XCTAssertFalse(app.buttons["timer-pause-resume"].exists)
+        remote.press(.playPause)
+        XCTAssertTrue(show.waitForNonExistence(timeout: 3))
+        capture("Last fireworks settling", app: app)
+        Thread.sleep(forTimeInterval: 3.5)
+        capture("Back to the landscape", app: app)
+        remote.press(.select)
+        XCTAssertTrue(show.waitForExistence(timeout: 4))
+        XCTAssertEqual(show.value as? String, "Off")
+        XCTAssertEqual(readout.label, deadline)
+    }
+
     func testNewYearFireworksFinishAtZeroAndCanBeSkippedWithRemote() {
         let app=XCUIApplication()
         app.launchEnvironment["KIDS_METAL_PREVIEW"]="new-year"
@@ -15,6 +47,9 @@ final class RemoteFlowTests: XCTestCase {
         app.launch()
         let readout=app.descendants(matching:.any)["timer-countdown-date"].firstMatch
         XCTAssertTrue(readout.waitForExistence(timeout:8))
+        remote.press(.playPause)
+        Thread.sleep(forTimeInterval: 1.25)
+        capture("Manual fireworks before midnight", app: app)
         let skip=app.buttons["new-year-skip-celebration"]
         XCTAssertTrue(skip.waitForExistence(timeout:15))
         XCTAssertTrue(readout.label.contains("Happy New Year"),readout.label)
@@ -225,7 +260,7 @@ final class RemoteFlowTests: XCTestCase {
         XCTAssertNotEqual(readout.value as? String, remaining)
         XCTAssertFalse(app.buttons["timer-pause-resume"].exists)
         capture("Date restored playback", app: app)
-        if !app.buttons["timer-edit"].exists { remote.press(.playPause) }
+        if !app.buttons["timer-edit"].exists { remote.press(.select) }
         activate(app.buttons["timer-edit"], in: app)
         XCTAssertTrue(date.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["kind-date"].isSelected)
@@ -881,15 +916,18 @@ extension RemoteFlowTests {
         remote.press(.menu)
         let dateCard = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Upcoming'")).firstMatch
         activate(dateCard, in: app)
-        XCTAssertTrue(app.staticTexts["timer-countdown-date"].waitForExistence(timeout: 5))
+        // The next date may be NYE, which groups its animated digits.
+        let readout = app.descendants(matching: .any)["timer-countdown-date"].firstMatch
+        XCTAssertTrue(readout.waitForExistence(timeout: 5))
         XCTAssertFalse(edit.exists)
         remote.press(.select)
         XCTAssertTrue(edit.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["timer-pause-resume"].exists)
+        XCTAssertTrue(app.buttons["timer-light-show"].exists)
         XCTAssertFalse(app.buttons["Remove timer"].exists)
         remote.press(.menu)
         XCTAssertTrue(edit.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["timer-countdown-date"].exists)
+        XCTAssertTrue(readout.exists)
         remote.press(.menu)
         XCTAssertTrue(dateCard.waitForExistence(timeout: 4))
     }

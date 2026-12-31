@@ -124,6 +124,8 @@ targets:
         buildPhase: resources
       - Sources/TimerSetup.swift
       - Sources/Finale.swift
+      - Sources/DateSpectacle.swift
+      - Sources/DateSpectacle.metal
       - Sources/TimerStill.swift
       - Sources/Atmosphere.swift
       - Sources/NewYearCinematic.swift

@@ -86,7 +86,7 @@ struct EditorScreen: View {
     private var lookName: String { random ? tr("Random") : theme == .coaster ? ride.layout.title : theme.title }
     private var generatedName: String {
         if kind == .duration { return "\(Local.duration(durationSeconds)) · \(lookName)" }
-        let name = event == .custom ? "" : "\(tr(event.rawValue)) · "
+        let name = event == .custom ? "" : "\(event.name(for: target, zone: eventCalendar.timeZone)) · "
         return "\(name)\(eventDate) · \(eventTime) · \(lookName)"
     }
     private var cleanTitle: String { customName.isEmpty ? generatedName : customName }
@@ -500,10 +500,13 @@ struct EditorScreen: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 18) {
                 Button {
-                    menu = TimerMenu(title: tr("Event"), choices: EventPreset.allCases.map { tr($0.rawValue) }) {
+                    let upcoming = EventPreset.newYear.date(after: .now, calendar: eventCalendar)
+                    menu = TimerMenu(title: tr("Event"), choices: EventPreset.allCases.map {
+                        $0.name(for: upcoming, zone: eventCalendar.timeZone)
+                    }) {
                         choose(EventPreset.allCases[$0])
                     }
-                } label: { Label(tr(event.rawValue), systemImage: "calendar") }
+                } label: { Label(event.name(for: target, zone: eventCalendar.timeZone), systemImage: "calendar") }
                     .buttonStyle(SoftButtonStyle()).accessibilityIdentifier("timer-event")
                 Text(eventDate)
                     .font(.system(size: 31, weight: .bold, design: .rounded))
@@ -1017,6 +1020,7 @@ struct FullTimer: View {
     var adjust: (TimeInterval) -> Void = { _ in }
     var pictureChanged: (Bool) -> Void = { _ in }
     @StateObject private var picture = CountdownPicture()
+    @State private var spectacle = DateSpectacle()
     @State private var controlsVisible = false
     @State private var voiceOverRunning = UIAccessibility.isVoiceOverRunning
     @State private var idleTimerOwner = UUID()
@@ -1027,7 +1031,7 @@ struct FullTimer: View {
     private enum Ending { case live, fading, resting }
     private let fadeSeconds: Double = 1.05
     @FocusState private var playerFocus: PlayerFocus?
-    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit, picture, finish }
+    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit, picture, finish, spectacle }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var playerScenePhase
 
@@ -1070,7 +1074,10 @@ struct FullTimer: View {
             picture.stop()
             PlaybackIdleTimer.update(idleTimerOwner, running: false)
         }
-        .onChange(of: timer.dueAt) { _, deadline in finishDeadline = deadline }
+        .onChange(of: timer.dueAt) { _, deadline in
+            finishDeadline = deadline
+            spectacle = DateSpectacle()
+        }
         .onChange(of: timer.beganAt) { _, _ in resetForCurrentTimer() }
         .onChange(of: playerScenePhase) { _, phase in
             if phase == .active && timer.sample(at: .now).done && ending == .live {
@@ -1088,6 +1095,7 @@ struct FullTimer: View {
             guard !Task.isCancelled else { return }
             if !isComplete { Usage.shared.count(.finish) }
             isComplete = true
+            spectacle = DateSpectacle()
             picture.stop()
             controlsVisible = false
             playerFocus = timer.isNewYear ? .finish : nil
@@ -1204,6 +1212,13 @@ struct FullTimer: View {
                         Button(tr("Library"), systemImage: "chevron.backward", action: close)
                             .accessibilityIdentifier("timer-library")
                             .focused($playerFocus, equals: .library)
+                        if timer.kind == .date {
+                            Button(tr("Light Show"), systemImage: spectacle.isPlaying ? "pause.fill" : "play.fill",
+                                   action: toggleSpectacle)
+                                .accessibilityIdentifier("timer-light-show")
+                                .accessibilityValue(tr(spectacle.isPlaying ? "On" : "Off"))
+                                .focused($playerFocus, equals: .spectacle)
+                        }
                         if CountdownPicture.supported {
                             Button(action: picture.toggle) {
                                 HStack {
@@ -1260,9 +1275,18 @@ struct FullTimer: View {
         .defaultFocus($playerFocus, .surface)
         .onPlayPauseCommand {
             guard !finishing else { return }
-            if timer.kind == .duration && !isComplete { togglePause() }
-            showPlayerControls()
+            if timer.kind == .date {
+                toggleSpectacle()
+            } else {
+                togglePause()
+                showPlayerControls()
+            }
         }
+    }
+
+    private func toggleSpectacle() {
+        spectacle.toggle(for: timer)
+        if controlsVisible { hidePlayerControls() }
     }
 
     private var canAutoHide: Bool {
@@ -1298,6 +1322,7 @@ struct FullTimer: View {
         guard direction == .up || direction == .down else { return }
         controlsVisible = true
         var stops: [PlayerFocus] = [.edit, .library]
+        if timer.kind == .date { stops.append(.spectacle) }
         if picture.possible || picture.active { stops.append(.picture) }
         if timer.kind == .duration { stops.insert(.restart, at: 0) }
         if timer.kind == .duration && !isComplete { stops.insert(.pause, at: 0) }
@@ -1386,6 +1411,8 @@ struct FullTimer: View {
             timerWorld(at: now, progress: sample.elapsed, complete: sample.done, finishAge: finishAge)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+            DateSpectacleLayer(show: spectacle, timer: timer, now: now)
+                .ignoresSafeArea()
             TVCountdownFace(timer: timer, now: now, reduceMotion: reduceMotion,
                             deadline: deadline, eventName: eventName)
             if timer.showsProgressBar && !sample.done {

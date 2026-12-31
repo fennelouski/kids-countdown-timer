@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const api = require('../Website/api/timer.js');
-const {parse,decide} = require('../Website/decision.js');
+const {parse,decide,holiday} = require('../Website/decision.js');
 const config = text => decide(parse(text)?.request);
 test('phrases, explicit duration, scene priority, size and dates',()=>{
   assert.equal(config('20-minute countdown timer').seconds,1200);
@@ -18,8 +18,20 @@ test('phrases, explicit duration, scene priority, size and dates',()=>{
   assert.equal(config('countdown to Christmas').event,'christmas');
   assert.equal(config('10 minutes Christmas').mode,'duration');
   assert.equal(config('New Year’s Eve').event,'newyear');
+  assert.equal(config('NYE').event,'newyear');
   for(const phrase of ['','-5 minutes','0 minutes','10 or 20 minutes','100 hours','5.5 minutes','3 minutes 5 min','unknown','5 minutes tomorrow','9'.repeat(300)])
     assert.equal(config(phrase),null,phrase);
+});
+test('New Year suggestions use the incoming Gregorian year and local midnight',()=>{
+  for(const year of [2026,2027,2031]) {
+    const midnight=+new Date(year+1,0,1);
+    const expected={end:midnight,name:String(year+1)};
+    assert.deepEqual(holiday('newyear',new Date(year,0,1)),expected);
+    assert.deepEqual(holiday('newyear',midnight-1),expected);
+    assert.deepEqual(holiday('newyear',midnight),{end:+new Date(year+2,0,1),name:String(year+2)});
+  }
+  assert.deepEqual(holiday('christmas',new Date(2026,9,31)),{end:+new Date(2026,11,25),name:'Christmas'});
+  assert.deepEqual(holiday('halloween',new Date(2026,9,31)),{end:+new Date(2027,9,31),name:'Halloween'});
 });
 test('no raw description, name or unknown values in suggested payload',()=>{
   const data=parse('18 minutes for Sam bedtime').request;

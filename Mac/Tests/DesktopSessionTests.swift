@@ -41,7 +41,7 @@ final class DesktopSessionTests: XCTestCase {
         let preview = session.quick.timer(at: now)
         session.startQuick(now: now)
         XCTAssertEqual(session.chosen, preview)
-        session.pause(now: now.addingTimeInterval(10))
+        session.playPause(now: now.addingTimeInterval(10))
         session.adjust(by: 60, now: now.addingTimeInterval(20))
         XCTAssertEqual(session.chosen?.sample(at: now.addingTimeInterval(50)).seconds, 80)
         session.restart(now: now.addingTimeInterval(50))
@@ -166,6 +166,44 @@ final class DesktopSessionTests: XCTestCase {
                                beganAt: now, dueAt: now.addingTimeInterval(120)))
         XCTAssertFalse(session.canPause)
         XCTAssertFalse(session.canRestart)
+    }
+
+    @MainActor
+    func testDatePlayPauseOnlyControlsTheCurrentSpectacle() throws {
+        let name = "KidsCountdownMacModelQA." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let session = DesktopSession(defaults: defaults)
+        let now = Date.now
+        for preset in [EventPreset.custom, .newYear] {
+            var event = Countdown(title: "Event", theme: .fuseDisco, kind: .date, minutes: 1,
+                                  beganAt: now, dueAt: now + 120)
+            event.eventPreset = preset
+            session.save(event, now: now)
+            XCTAssertFalse(session.canPause)
+            XCTAssertFalse(session.canRestart)
+            session.editing = .new
+            session.playPause(now: now)
+            XCTAssertFalse(session.spectacle.isPlaying)
+            session.editing = nil
+            session.playPause(now: now + 1)
+            XCTAssertTrue(session.spectacle.isPlaying)
+            XCTAssertEqual(session.chosen?.sample(at: now + 3).seconds, 117)
+            session.playPause(now: now + 4)
+            XCTAssertFalse(session.spectacle.isPlaying)
+            XCTAssertEqual(session.chosen, event)
+            session.playPause(now: now + 5)
+            XCTAssertTrue(session.spectacle.isPlaying)
+            session.open(event, now: now + 6)
+            XCTAssertFalse(session.spectacle.isPlaying)
+            session.playPause(now: now + 7)
+            session.leavePlayback()
+            XCTAssertFalse(session.spectacle.isPlaying)
+            session.open(event, now: event.dueAt)
+            session.playPause(now: event.dueAt)
+            XCTAssertFalse(session.spectacle.isPlaying)
+            XCTAssertEqual(session.chosen, event)
+        }
     }
 }
 

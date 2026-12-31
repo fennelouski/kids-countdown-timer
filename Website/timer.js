@@ -77,6 +77,105 @@ function persist(){
     else localStorage.removeItem(key);
   } catch { /* Countdown still works when storage is disabled. */ }
 }
+// This display-only show lives outside the saved timer. Stopping launches
+// leaves every rocket already in the air free to burst and fall.
+function dateFireworks(canvas) {
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const colors=['#ffae43','#41edff','#ff598a','#79ffbe','#d69aff'];
+  let playing=false, shells=[], frame, next, index;
+
+  function launch(now) {
+    const side=index%2 ? 1 : -1;
+    shells.push({start:now,side,index});
+    if(index%3===0) shells.push({start:now,side:-side,index});
+    shells=shells.slice(-12);
+    next=now+950;
+    index++;
+  }
+  function paint(ctx,{start,side,index},now,w,h) {
+    const age=(now-start)/1000, unit=Math.min(w,h);
+    const x=w*(.5+side*(.26+.055*Math.sin(index*5))), y=h*(.20+.045*Math.cos(index*3));
+    const size=unit*.003;
+    if(age<1) {
+      ctx.fillStyle='#ffcf65';
+      for(let i=0;i<26;i++) {
+        const t=(age-i*.012)/.7;
+        if(t<0 || t>1)continue;
+        ctx.globalAlpha=1-i/26;
+        ctx.beginPath();
+        ctx.arc(x+side*w*.14*(1-t),y+(h*.9-y)*(1-t)**2,size*(2-i/15),0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    const t=age-.7;
+    if(t<0)return;
+    const tint=index%4===2 ? '#ff598a' : colors[(index+(side>0?1:0))%colors.length];
+    const distance=time=>unit*.21*(1-Math.exp(-3*time));
+    const fall=time=>unit*.065*time*time;
+    const tail=Math.max(0,t-.18);
+    const reach=distance(t), trail=distance(tail);
+    for(let i=0;i<96;i++) {
+      const a=i*2.399963, c=Math.cos(a), s=Math.sin(a);
+      let r=Math.sqrt(1-(i/48-1)**2)*(.85+.15*Math.cos(11*i+index)), dx=c*r, dy=s*r;
+      if(index%4===1) {
+        r=i%3 ? 1 : .58;
+        dx=c*r; dy=s*r;
+      } else if(index%4===2) {
+        dx=s**3; dy=(-13*c+5*Math.cos(2*a)+2*Math.cos(3*a)+Math.cos(4*a))/16;
+      }
+      const px=x+dx*reach, py=y+dy*reach+fall(t);
+      ctx.globalAlpha=Math.min(1,Math.max(0,(2.6-t)*.75))*(.75+.25*Math.cos(i+6*t));
+      ctx.strokeStyle=ctx.fillStyle=i%5 ? tint : '#fff9d2';
+      ctx.beginPath();
+      ctx.arc(px,py,size*1.25,0,2*Math.PI);
+      ctx.fill();
+      ctx.globalAlpha*=.52;
+      ctx.lineWidth=size;
+      ctx.beginPath();
+      ctx.moveTo(x+dx*trail,y+dy*trail+fall(tail));
+      ctx.lineTo(px,py);
+      ctx.stroke();
+      ctx.globalAlpha*=.26;
+      ctx.beginPath();
+      ctx.arc(px,py,size*4,0,2*Math.PI);
+      ctx.fill();
+    }
+  }
+  function render() {
+    cancelAnimationFrame(frame);
+    const now=performance.now();
+    if(reduced.matches) { shells=[]; index=0; }
+    shells=shells.filter(shell=>now-shell.start<3400);
+    if(playing && (reduced.matches || now>=next)) launch(reduced.matches ? now-1500 : now);
+    canvas.hidden=!shells.length;
+    if(canvas.hidden)return;
+    const ratio=Math.min(devicePixelRatio,2);
+    const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
+    if(canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }
+    const ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,w,h);
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(const shell of shells)paint(ctx,shell,now,w,h);
+    ctx.restore();
+    if(!reduced.matches)frame=requestAnimationFrame(render);
+  }
+  reduced.addEventListener('change',render);
+  return {
+    get playing(){return playing;},
+    toggle(){
+      playing=!playing;
+      next=index=0;
+      render();
+    },
+    reset(){
+      playing=false;
+      shells=[];
+      render();
+    }
+  };
+}
+const fireworks=dateFireworks(el('fireworks'));
 function tick(){
   if(!timer){if(mode==='event')draw(span());return;}
   const left=timer.paused??Math.max(0,timer.end-Date.now());
@@ -84,10 +183,11 @@ function tick(){
   el('bar').style.width=mode==='duration'?100*(1-left/timer.total)+'%':'0';
   const message=left===0?(mode==='event'?'The day is here!':'Time’s up!'):timer.paused?'Paused':'';
   if(el('state').textContent!==message)el('state').textContent=message;
-  el('pause').hidden=mode==='event'||left===0;
+  el('pause').hidden=left===0;
   el('restart').hidden=mode==='event';
-  el('pause').textContent=timer.paused?'Resume':'Pause';
-  if(left===0 && !timer.finished){timer.finished=true;persist();}
+  el('pause').textContent=mode==='event' ? (fireworks.playing?'Pause fireworks':'Play fireworks')
+                                         : (timer.paused?'Resume':'Pause');
+  if(left===0 && !timer.finished){fireworks.reset();timer.finished=true;persist();}
 }
 function play(){
   document.body.classList.add('play');
@@ -96,7 +196,7 @@ function play(){
   previous=null;
   tick();
   stage.scrollIntoView({block:'nearest'});
-  el('edit').focus({preventScroll:true});
+  el(mode==='event' && !timer.finished ? 'pause' : 'edit').focus({preventScroll:true});
 }
 form.onsubmit=e=>{
   e.preventDefault();
@@ -113,6 +213,11 @@ form.onsubmit=e=>{
   persist(); play();
 };
 el('pause').onclick=()=>{
+  if(mode==='event'){
+    if(timer.end>Date.now())fireworks.toggle();
+    tick();
+    return;
+  }
   if(timer.paused){timer.end=Date.now()+timer.paused;delete timer.paused;}
   else if(timer.end>Date.now())timer.paused=timer.end-Date.now();
   persist(); tick();
@@ -130,6 +235,7 @@ function expand(on){
 el('expand').onclick=()=>expand(!stage.classList.contains('big'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')expand(false);});
 el('edit').onclick=()=>{
+  fireworks.reset();
   expand(false);
   timer=null;persist();
   document.body.classList.remove('play');
@@ -208,12 +314,9 @@ async function configure() {
   }
   const result=await suggestion(parsed.request,local);
   if (timer) return;
-  const holidays={christmas:[11,25,'Christmas'],halloween:[9,31,'Halloween'],newyear:[11,31,'New Year’s Eve']};
   if(result.event) {
-    const [month,day,name]=holidays[result.event];
-    const date=new Date(new Date().getFullYear(),month,day);
-    if(+date<=Date.now()) date.setFullYear(date.getFullYear()+1);
-    el('date').value=localTime(date);
+    const {end,name}=TimerDecision.holiday(result.event);
+    el('date').value=localTime(new Date(end));
     el('name').value=name;
   } else {
     parts.forEach((p,i)=>p.value=Math.floor(result.seconds/[3600,60,1][i])%(i?60:100));

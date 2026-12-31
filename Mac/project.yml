@@ -27,6 +27,8 @@ targets:
       - ../Sources/FuseCatalog.swift
       - ../Sources/TimerSetup.swift
       - ../Sources/Finale.swift
+      - ../Sources/DateSpectacle.swift
+      - ../Sources/DateSpectacle.metal
       - ../Sources/HWvHArena.swift
       - ../Sources/HWvHAutoplay.swift
       - ../Sources/HWvHCars.swift

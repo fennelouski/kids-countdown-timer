@@ -167,11 +167,10 @@ struct LibraryScreen: View {
             refresh()
             if let first = library.timers.first { focus = first.id }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in refresh() }
+        .modifier(StarterRefresh(refresh: refresh))
         .onChange(of: phase) { old, new in
             if old == .active, let item = selected { library.remember(item.id, at: .now) }
             if new == .active {
-                refresh()
                 // A visible system window is ongoing use, including long timers.
                 if let item = selected, item.kind == .duration, item.id != pictureID,
                    (library.lastActiveAge(at: .now) ?? 0) > 1200 { open(item) }
@@ -299,7 +298,9 @@ struct LibraryScreen: View {
 
     // The date or duration already has its own line on the card.
     private func automaticCardTitle(_ item: Countdown) -> String {
-        if item.kind == .date, let event = item.eventPreset, event != .custom { return tr(event.rawValue) }
+        if item.kind == .date, let event = item.eventPreset, event != .custom {
+            return event.name(for: item.dueAt, zone: item.newYearCalendar.timeZone)
+        }
         if item.randomLook == true { return tr("Random") }
         return item.theme == .coaster ? item.rideLook.layout.title : item.theme.title
     }
@@ -594,7 +595,7 @@ private enum MetalPreviewFixture {
         let theme = mode == "candy" ? .candyCane : (Theme(rawValue: mode) ?? .dusk)
         let now = Date.now
         if mode == "new-year", let seconds = Double(env["KIDS_NEWYEAR_QA_SECONDS"] ?? "60"), seconds > 0 {
-            var fixture = Countdown(title: "New Year’s Eve", theme: .fuseDisco, kind: .date, minutes: 1,
+            var fixture = Countdown(title: "", theme: .fuseDisco, kind: .date, minutes: 1,
                                     beganAt: now - 86_400, dueAt: now + seconds,
                                     targetTimeZone: env["KIDS_NEWYEAR_QA_ZONE"] ?? "Pacific/Kiritimati")
             fixture.eventPreset = .newYear

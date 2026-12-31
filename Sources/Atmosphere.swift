@@ -695,7 +695,7 @@ struct NewYearReadout: View {
             let calm = reducedMotion || timer.isPaused || reduceMotionOverride
             if state.remaining > 0, let beat = FinaleDigit(remaining: state.remaining, reduceMotion: calm, steadyFinalDigit:true) {
                 ZStack {
-                    Text(verbatim: timer.playbackEventName ?? tr("New Year’s Eve"))
+                    Text(verbatim: timer.newYearName(year: state.year))
                         .font(.system(size:min(width*0.038,height*0.039),weight:.semibold,design:.rounded))
                         .foregroundStyle(Color(red:1,green:0.94,blue:0.77)).shadow(color:.black,radius:6,y:3)
                         .lineLimit(1).minimumScaleFactor(0.45)
@@ -721,7 +721,7 @@ struct NewYearReadout: View {
                         .font(.system(size: min(width * 0.054, height * 0.075), weight: .heavy, design: .rounded))
                         .minimumScaleFactor(0.30).lineLimit(1)
                 } else {
-                    Text(verbatim: timer.playbackEventName ?? tr("New Year’s Eve"))
+                    Text(verbatim: timer.newYearName(year: state.year))
                         .font(.system(size: min(width * 0.036, height * 0.045), weight: .semibold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.45)
                     if state.finalDay {

@@ -4,6 +4,7 @@ extension Countdown {
     // The mobile card shows the duration or date on a separate line.
     // Resolve unnamed built-in scenes in the current language on each launch.
     var mobileTitle: String {
+        if isNewYear { return displayTitle }
         guard automaticTitle == true, backgroundMedia == nil else { return displayTitle }
         if randomLook == true { return tr("Random") }
         return theme == .coaster ? rideLook.layout.title : theme.title

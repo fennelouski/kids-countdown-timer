@@ -23,7 +23,7 @@ const TimerDecision = (() => {
     ['random','random shuffle surprise','random',null,30],
     ['christmas','christmas','fuseChristmasTree',0,null],
     ['halloween','halloween','pumpkin',4,null],
-    ['newyear','newyear','fuseDisco',4,null]
+    ['newyear','newyear nye','fuseDisco',4,null]
   ];
   const aliases = new Map(profiles.flatMap(([cue, words]) => words.split(' ').map(word => [word,cue])));
   const units = {h:3600,m:60,s:1};
@@ -71,6 +71,19 @@ const TimerDecision = (() => {
     return {mode:event?'event':'duration',event,seconds:event?null:seconds??(activity||visual)[4]*60,
       scene:visual[3],theme:visual[2],size};
   }
-  return {parse,decide};
+  // Resolve calendar dates in the browser's local time zone, never on the API host.
+  const holidays = new Map([
+    ['christmas',[11,25,'Christmas']],
+    ['halloween',[9,31,'Halloween']],
+    ['newyear',[0,1]]
+  ]);
+  function holiday(event, now=Date.now()) {
+    if (!holidays.has(event)) return null;
+    const [month,day,title] = holidays.get(event);
+    const target = new Date(new Date(now).getFullYear(),month,day);
+    if (+now >= +target) target.setFullYear(target.getFullYear()+1);
+    return {end:+target,name:title ?? String(target.getFullYear())};
+  }
+  return {parse,decide,holiday};
 })();
 if(typeof module!=='undefined') module.exports=TimerDecision;

@@ -6,6 +6,7 @@ import UIKit
 @Observable @MainActor
 final class TimerDisplaySession {
     var timer: Countdown?
+    var spectacle = DateSpectacle()
     var presenting = false
 
     // Before iOS 27 UIKit connects the display independently of the player.
@@ -19,6 +20,9 @@ struct TimerDisplayConnection: ViewModifier {
     func body(content: Content) -> some View {
         connected(content)
             .onChange(of: timer, initial: true) { _, value in
+                if session.timer?.id != value.id || session.timer?.dueAt != value.dueAt || session.timer?.kind != value.kind {
+                    session.spectacle = DateSpectacle()
+                }
                 session.timer = value
                 if #unavailable(iOS 27) {
                     if TimerDisplaySession.legacy.value !== session {
@@ -31,6 +35,7 @@ struct TimerDisplayConnection: ViewModifier {
                     TimerDisplaySession.legacy.send(nil)
                 }
                 session.timer = nil
+                session.spectacle = DateSpectacle()
             }
     }
 
@@ -94,6 +99,7 @@ struct TimerDisplay: View {
                     ZStack {
                         MobileWorld(timer: timer, sample: sample, date: tick.date)
                             .accessibilityHidden(true)
+                        DateSpectacleLayer(show: session.spectacle, timer: timer, now: tick.date)
                         // tvOS uses a 1920 × 1080 design space. Keep the scenery
                         // native-resolution and scale only the typography.
                         GeometryReader { screen in

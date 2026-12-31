@@ -30,10 +30,11 @@ Kids Countdown gives children a way to see how much time is left. Set 30 seconds
 
 ## Try it with your family
 
-- **Apple TV** — Put the app in the top row to open recent timers from the Home Screen. Hold Select on a timer to edit, move or delete it. During playback, press Select for controls or Play/Pause to pause. Left adds a minute and Right takes one away.
+- **Apple TV** — Put the app in the top row to open recent timers from the Home Screen. Hold Select on a timer to edit, move or delete it. Press Select for playback controls. On a duration timer, Play/Pause pauses or resumes, Left adds a minute and Right takes one away.
+- **Date countdowns** — Press Play/Pause on the Siri Remote to start fireworks, including on New Year’s Eve. Press again to let the last fireworks finish. The clock keeps counting down. On iPhone, iPad or Mac, use **Light Show** in the playback controls or press Space.
 - **iPhone and iPad** — Choose a photo or looping video from Photos or Files as your background. Tap for playback controls. Send the countdown to a second screen while keeping the buttons on your device. WebSling and HWvH play in landscape on conventional iPhones. On iPhone Duo, partially fold the display to put the scene and clock on separate panels.
 - **Mac** — Add your own photos, pick a transition and export a 1080p countdown video. See the [Mac guide](Mac/README.md) for shortcuts and export details.
-- **Web** — [Make a timer in a browser](https://countdown.nathanfennel.com/). Try “18-minute bedtime timer” or choose a duration and scene yourself. The browser has its own set of backgrounds.
+- **Web** — [Make a timer in a browser](https://countdown.nathanfennel.com/). Try “18-minute bedtime timer” or choose a date and use **Play fireworks** during the countdown. The browser has its own set of backgrounds.
 
 Timer libraries stay on each device. Names of recent timers can appear on the Apple TV Home Screen. Read about [privacy and timer suggestions](https://countdown.nathanfennel.com/privacy).
 
