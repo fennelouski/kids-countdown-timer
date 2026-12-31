@@ -643,6 +643,30 @@ extension RemoteFlowTests {
         XCTAssertTrue(["5:00", "4:59", "4:58"].contains(digits.label), digits.label)
     }
 
+    func testPictureInPictureFromRemoteWhenSupported() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString
+        app.launch()
+        let cleanup = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Cleanup'")).firstMatch
+        activate(cleanup, in: app)
+        XCTAssertTrue(app.staticTexts["timer-countdown-value"].waitForExistence(timeout: 8))
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["timer-edit"].waitForExistence(timeout: 3))
+        let control = app.buttons["timer-picture"]
+        capture("Picture controls", app: app)
+        try XCTSkipUnless(control.exists, "System Picture in Picture unavailable on this runtime")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 3), .completed)
+        activate(control, in: app)
+        let active = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'On'"), object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [active], timeout: 4), .completed)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "System picture"
+        shot.lifetime = .keepAlways
+        add(shot)
+        if control.exists, control.value as? String == "On" { activate(control, in: app) }
+    }
+
     func testStarterRemoteControlsAndBack() {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString

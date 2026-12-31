@@ -36,6 +36,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ShelfAccessGroup: $(AppIdentifierPrefix)$(COUNTDOWN_APP_ID).ShelfData
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [audio]
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes: [kidscountdowntimer]

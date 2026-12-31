@@ -86,6 +86,7 @@ struct LibraryScreen: View {
     @State private var showingPrivacy = false
     @State private var showingEditor = false
     @State private var selected: Countdown?
+    @State private var pictureID: UUID?
     @State private var editing: Countdown?
     @FocusState private var focus: UUID?
     private let plus = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
@@ -152,6 +153,12 @@ struct LibraryScreen: View {
                     let next = item.adjustingRemaining(by: seconds, at: .now)
                     library.save(next)
                     selected = next
+                } pictureChanged: { playing in
+                    if playing { pictureID = item.id }
+                    else if pictureID == item.id {
+                        pictureID = nil
+                        if selected?.id == item.id { library.remember(item.id, at: .now) }
+                    }
                 }.id(item.id).transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.98))).zIndex(2)
             }
         }
@@ -165,7 +172,8 @@ struct LibraryScreen: View {
             if old == .active, let item = selected { library.remember(item.id, at: .now) }
             if new == .active {
                 refresh()
-                if let item = selected, item.kind == .duration,
+                // A visible system window is ongoing use, including long timers.
+                if let item = selected, item.kind == .duration, item.id != pictureID,
                    (library.lastActiveAge(at: .now) ?? 0) > 1200 { open(item) }
             }
         }

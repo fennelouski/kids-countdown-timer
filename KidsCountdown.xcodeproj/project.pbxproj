@@ -26,6 +26,7 @@
 		195261B65D2E970DA7CAD220 /* HWvHCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B324423C549520F1B54FA7D /* HWvHCourse.swift */; };
 		1972891C039CB328B22924ED /* RemoteFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DC043C5E8677E3AA95E9D3 /* RemoteFlowTests.swift */; };
 		1CBCC3F3C70367A97835C749 /* TimerSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20D8BA0C187B5F14403F2579 /* TimerSetup.swift */; };
+		1EFFEDBA18E9A9BD1A2978DD /* CountdownPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E328DE3B8BCADBDDF78424 /* CountdownPicture.swift */; };
 		24EE5D5576E96017D5DB1C77 /* CoasterCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */; };
 		27EDCBBFFD3D85B162ADC7CC /* FuseWorld.metal in Sources */ = {isa = PBXBuildFile; fileRef = 444B68B46A3442A7642BE833 /* FuseWorld.metal */; };
 		27F53D19AF813CAB8B067D05 /* FuseArt.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6D1CA8411A2802B75B65559A /* FuseArt.xcassets */; };
@@ -189,6 +190,7 @@
 		68B38154B5049675FD3528C3 /* TimerStill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerStill.swift; sourceTree = "<group>"; };
 		6D1CA8411A2802B75B65559A /* FuseArt.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = FuseArt.xcassets; sourceTree = "<group>"; };
 		6E8487FF1AD0A788B9768ABD /* BehindClockBackdropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehindClockBackdropTests.swift; sourceTree = "<group>"; };
+		71E328DE3B8BCADBDDF78424 /* CountdownPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountdownPicture.swift; sourceTree = "<group>"; };
 		72023209B87B50BACAAF2E03 /* KidsCountdownMobileUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = KidsCountdownMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		77F602E45577851476126D6D /* RecentTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentTimer.swift; sourceTree = "<group>"; };
 		7C54062541BBE5F4C1DD9FED /* KidsCountdownMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KidsCountdownMobileApp.swift; sourceTree = "<group>"; };
@@ -299,6 +301,7 @@
 				DCB0B48C10E4432E47A39CFA /* BehindClock.xcassets */,
 				2DF62A8B7134BFA899325929 /* BehindClockBackdrop.swift */,
 				95B5D0029E57FD1C4117DA48 /* CoasterCourse.swift */,
+				71E328DE3B8BCADBDDF78424 /* CountdownPicture.swift */,
 				DF00C51CB5E4BE6D676B0EA6 /* CountdownWorld.metal */,
 				248AE4F0CA2E08FA75606FFB /* Editor.swift */,
 				532F12469DDF7AB191D4279F /* Feedback.swift */,
@@ -757,6 +760,7 @@
 				0E1A53A5FE0BC3C46459BCDE /* Atmosphere.swift in Sources */,
 				512F27627CD76C88D7A25333 /* BehindClockBackdrop.swift in Sources */,
 				24EE5D5576E96017D5DB1C77 /* CoasterCourse.swift in Sources */,
+				1EFFEDBA18E9A9BD1A2978DD /* CountdownPicture.swift in Sources */,
 				2F56BB90A76D4A9E976B335E /* CountdownWorld.metal in Sources */,
 				12BDF66431DC24D0F1CDC024 /* Editor.swift in Sources */,
 				5880A31CBB8C48703B6A8CB8 /* Feedback.swift in Sources */,

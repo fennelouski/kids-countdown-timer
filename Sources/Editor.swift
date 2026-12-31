@@ -1012,6 +1012,8 @@ struct FullTimer: View {
     let togglePause: () -> Void
     let edit: () -> Void
     var adjust: (TimeInterval) -> Void = { _ in }
+    var pictureChanged: (Bool) -> Void = { _ in }
+    @StateObject private var picture = CountdownPicture()
     @State private var controlsVisible = false
     @State private var voiceOverRunning = UIAccessibility.isVoiceOverRunning
     @State private var idleTimerOwner = UUID()
@@ -1022,7 +1024,7 @@ struct FullTimer: View {
     private enum Ending { case live, fading, resting }
     private let fadeSeconds: Double = 1.05
     @FocusState private var playerFocus: PlayerFocus?
-    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit }
+    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit, picture }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var playerScenePhase
 
@@ -1054,7 +1056,17 @@ struct FullTimer: View {
         .onChange(of: keepsDisplayAwake) { _, running in
             PlaybackIdleTimer.update(idleTimerOwner, running: running)
         }
-        .onDisappear { PlaybackIdleTimer.update(idleTimerOwner, running: false) }
+        .onChange(of: timer, initial: true) { _, updated in
+            if CountdownPicture.supported {
+                picture.update(updated, togglePause: togglePause)
+            }
+        }
+        .onChange(of: picture.active) { _, active in pictureChanged(active) }
+        .onDisappear {
+            if picture.active { pictureChanged(false) }
+            picture.stop()
+            PlaybackIdleTimer.update(idleTimerOwner, running: false)
+        }
         .onChange(of: timer.dueAt) { _, deadline in finishDeadline = deadline }
         .onChange(of: timer.beganAt) { _, _ in resetForCurrentTimer() }
         .onChange(of: playerScenePhase) { _, phase in
@@ -1073,6 +1085,7 @@ struct FullTimer: View {
             guard !Task.isCancelled else { return }
             if !isComplete { Usage.shared.count(.finish) }
             isComplete = true
+            picture.stop()
             controlsVisible = false
             playerFocus = nil
             // The ride renderer signals completion only after its final
@@ -1177,6 +1190,22 @@ struct FullTimer: View {
                         Button(tr("Library"), systemImage: "chevron.backward", action: close)
                             .accessibilityIdentifier("timer-library")
                             .focused($playerFocus, equals: .library)
+                        if CountdownPicture.supported {
+                            Button(action: picture.toggle) {
+                                HStack {
+                                    Label(tr("Picture in Picture"), systemImage: picture.active ? "pip.exit" : "pip.enter")
+                                    CountdownPictureTile(picture: picture)
+                                        .frame(width: 80, height: 45)
+                                        .clipShape(.rect(cornerRadius: 6))
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .accessibilityLabel(tr("Picture in Picture"))
+                            .accessibilityValue(picture.active ? tr("On") : tr("Off"))
+                            .accessibilityIdentifier("timer-picture")
+                            .focused($playerFocus, equals: .picture)
+                            .disabled(!picture.possible && !picture.active)
+                        }
                         if timer.kind == .duration && !isComplete {
                             // Physical remote directions stay fixed even with RTL time units.
                             HStack(spacing: 24) {
@@ -1255,6 +1284,7 @@ struct FullTimer: View {
         guard direction == .up || direction == .down else { return }
         controlsVisible = true
         var stops: [PlayerFocus] = [.edit, .library]
+        if picture.possible || picture.active { stops.append(.picture) }
         if timer.kind == .duration { stops.insert(.restart, at: 0) }
         if timer.kind == .duration && !isComplete { stops.insert(.pause, at: 0) }
         guard let index = playerFocus.flatMap({ stops.firstIndex(of: $0) }) else {

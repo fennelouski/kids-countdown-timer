@@ -201,4 +201,36 @@ private struct TestPlayer: View {
         }
     }
 }
+
+import AVKit
+
+extension PlaybackDisplayTests {
+    @MainActor
+    func testPictureInPictureUsesActualClockAndStopsOnPause() throws {
+        let start = Date.now
+        let timer = Countdown.duration(title: "Reading", minutes: 5, theme: .beams, now: start)
+        func pixels(_ value: Countdown, _ offset: TimeInterval) throws -> Data {
+            let sample = try XCTUnwrap(CountdownPicture.frame(timer: value, at: start + offset))
+            let pixel = try XCTUnwrap(CMSampleBufferGetImageBuffer(sample))
+            XCTAssertTrue(CMSampleBufferDataIsReady(sample))
+            XCTAssertEqual(CVPixelBufferGetWidth(pixel), 640)
+            XCTAssertEqual(CVPixelBufferGetHeight(pixel), 360)
+            CVPixelBufferLockBaseAddress(pixel, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
+            return Data(bytes: try XCTUnwrap(CVPixelBufferGetBaseAddress(pixel)),
+                        count: CVPixelBufferGetBytesPerRow(pixel) * CVPixelBufferGetHeight(pixel))
+        }
+        let paused = timer.toggledPause(at: start + 20)
+        XCTAssertNotEqual(try pixels(timer, 20), try pixels(timer, 25))
+        XCTAssertEqual(try pixels(paused, 20), try pixels(paused, 65))
+        let resumed = paused.toggledPause(at: start + 70)
+        XCTAssertEqual(try pixels(timer, 20), try pixels(resumed, 70))
+        let date = Countdown(title: "Trip", theme: .clockValley, kind: .date, minutes: 1,
+                             beganAt: start, dueAt: start + 86403)
+        XCTAssertNotEqual(try pixels(date, 0), try pixels(date, 4))
+        XCTAssertEqual(timer.dueAt, start + 300)
+        XCTAssertTrue((Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])?.contains("audio") == true)
+        print("System Picture in Picture supported: \(CountdownPicture.supported)")
+    }
+}
 #endif
