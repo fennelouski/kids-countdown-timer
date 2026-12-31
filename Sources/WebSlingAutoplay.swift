@@ -76,7 +76,7 @@ private struct WebslingDebris: Decodable, Sendable {
     let pieces: [Piece]
     let chunks: [WebslingTVChunk]
 
-    // Group separate blocks by release time to bound draw calls even for monuments.
+    // Batch scenery by release time. Vertical stalks drop together, including their tips.
     struct Batch: Sendable {
         var positions = [Float](), normals = [Float](), uvs = [Float]()
         var layers = [Float](), colors = [Float](), indices = [UInt32]()
@@ -98,7 +98,7 @@ private struct WebslingDebris: Decodable, Sendable {
         var groups = Array(repeating: (Batch(), Batch()), count: 48)
         for piece in pieces {
             for p in piece.positions where p.count == 3 {
-                let hash = Int(p[0]) * 73856093 ^ Int(p[1]) * 19349663 ^ Int(p[2]) * 83492791
+                let hash = Int(p[0]) * 73856093 ^ Int(p[2]) * 83492791
                 let i = Int(hash.magnitude % 48)
                 groups[i].0.append(piece.opaque, at: p)
                 groups[i].1.append(piece.transparent, at: p)
@@ -345,7 +345,14 @@ final class WebSlingScene: ObservableObject {
         let start: [Float]?
         let end: [Float]
         let yaw, pitch: Float
+        struct Tour: Decodable, Sendable {
+            let porch, room: [Float]
+            let heading: Float
+        }
+        let tour: Tour?
+        let detail: [Float]?
     }
+    private var finishPose: Reveal?
     // Track each chip for its full life, even after shorter-lived neighbours
     // expire and the engine compacts the fragment array.
     private var chips: [Int: SCNNode] = [:]
@@ -416,6 +423,7 @@ final class WebSlingScene: ObservableObject {
         guard let pose = try? await bridge.invoke("reveal", arguments: [], as: Reveal.self),
               pose.end.count == 3, pose.end.allSatisfy(\.isFinite), pose.yaw.isFinite, pose.pitch.isFinite
         else { return }
+        finishPose = pose
         camera.removeAllAnimations()
         if let start = pose.start, start.count == 3 {
             SCNTransaction.begin()
@@ -547,7 +555,62 @@ final class WebSlingScene: ObservableObject {
         }
     }
 
-    func dropBuiltItems(deadline: Date) async throws {
+    /// Completion has a separate, deadline-relative clock. Never advance the
+    /// builder, its inventory, the wildlife simulation or the user's timer.
+    static let finaleDuration: TimeInterval = 18.5
+
+    func sunset(deadline: Date) async throws {
+        guard let pose = finishPose else { return }
+        let exterior = camera.simdPosition
+        let original = camera.simdOrientation
+        let route = pose.tour.flatMap { visit -> (SIMD3<Float>, SIMD3<Float>, Float)? in
+            guard visit.room.count == 3, visit.porch.count == 3, visit.heading.isFinite,
+                  visit.room.allSatisfy(\.isFinite), visit.porch.allSatisfy(\.isFinite) else { return nil }
+            return (SIMD3(visit.porch[0],visit.porch[1],visit.porch[2]),
+                    SIMD3(visit.room[0],visit.room[1],visit.room[2]), visit.heading)
+        }
+        ambience.retireVisitors(deadline: deadline)
+        try await dropScenery(deadline: deadline)
+        try Task.checkCancellation()
+        while !Task.isCancelled {
+            let age = Date().timeIntervalSince(deadline)
+            func ease(_ from: Double, _ to: Double) -> Float {
+                let t = Float(min(1, max(0, (age - from) / (to - from))))
+                return t * t * (3 - 2 * t)
+            }
+            SCNTransaction.begin()
+            SCNTransaction.disableActions = true
+            // Fade from the current solar phase rather than snapping a long
+            // nighttime countdown back to noon at the instant of zero.
+            ambience.sunset(scene: scene, camera: camera, elapsed: elapsed,
+                            cycling: runDuration >= 1260, age: age)
+            if age >= SceneryFall.end {
+                if let (porch, room, heading) = route {
+                    // Independent eased legs keep the eye on the exact
+                    // collision-tested segments. Do not spline across walls.
+                    let approach = ease(5.5, 8.5) - ease(14.5, 17.6)
+                    let enter = ease(8.5, 10.8) - ease(12.4, 14.5)
+                    let pan = 0.36 * (ease(9.8, 11.6) - ease(11.6, 13.4))
+                    let gaze = simd_quatf(angle: heading + pan, axis: [0,1,0])
+                        * simd_quatf(angle: -0.11, axis: [1,0,0])
+                    camera.simdPosition = exterior + (porch-exterior) * approach + (room-porch) * enter
+                    camera.simdOrientation = simd_slerp(original, gaze, approach)
+                } else {
+                    // Closed doors and solid monuments keep their exterior.
+                    // The bridge has checked the entire detail segment.
+                    let close = ease(5.5, 10.8) - ease(11.8, 17.6)
+                    if let detail = pose.detail, detail.count == 3, detail.allSatisfy(\.isFinite) {
+                        camera.simdPosition = exterior + (SIMD3(detail[0],detail[1],detail[2])-exterior) * close
+                    }
+                }
+            }
+            SCNTransaction.commit()
+            if age >= Self.finaleDuration { break }
+            try await Task.sleep(for: .milliseconds(33))
+        }
+    }
+
+    private func dropScenery(deadline: Date) async throws {
         guard ready else { return }
         let debris = try await bridge.invoke("dismantle", arguments: [], as: WebslingDebris.self)
         let groups = await debris.batches()
@@ -563,7 +626,7 @@ final class WebSlingScene: ObservableObject {
                 let fraction = SceneryFall.fraction(age: Date().timeIntervalSince(deadline), item: i)
                 object.simdPosition.y = -120 * Float(fraction)
             }
-            node.runAction(drop, completionHandler: nil)
+            node.runAction(.sequence([drop, .removeFromParentNode()]), completionHandler: nil)
             falling.append(node)
         }
         SCNTransaction.begin()
@@ -1347,10 +1410,8 @@ struct WebSlingAutoplayView: View {
             await model.show(seed: seed, look: look, animate: animate, buildSeconds: buildSeconds)
             if finished && !Task.isCancelled {
                 await model.reveal(animated: pullBack)
-                if let finishDeadline {
-                    try? await model.dropBuiltItems(deadline: finishDeadline)
-                    let remaining = finishDeadline.addingTimeInterval(SceneryFall.end).timeIntervalSinceNow
-                    if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
+                if let finishDeadline, pullBack {
+                    try? await model.sunset(deadline: finishDeadline)
                 } else if pullBack { try? await Task.sleep(for: .milliseconds(2550)) }
                 revealing = false
             }

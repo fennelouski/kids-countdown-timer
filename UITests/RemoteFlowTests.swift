@@ -501,13 +501,13 @@ final class RemoteFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_METAL_PREVIEW"] = theme
         app.launchEnvironment["KIDS_METAL_PREVIEW_SECONDS"] = "12"
-        app.launchEnvironment["KIDS_METAL_PREVIEW_ELAPSED"] = "7"
+        app.launchEnvironment["KIDS_METAL_PREVIEW_ELAPSED"] = theme == "webSling" ? "25" : "7"
         app.launch()
         let countdown = app.staticTexts["timer-countdown-value"]
         XCTAssertTrue(countdown.waitForExistence(timeout: 6))
         let restart = app.buttons["coaster-start-over"]
         XCTAssertFalse(restart.waitForExistence(timeout: 6))
-        guard restart.waitForExistence(timeout: 14) else { return XCTFail("Missing end screen") }
+        guard restart.waitForExistence(timeout: theme == "webSling" ? 24 : 14) else { return XCTFail("Missing end screen") }
         let clock = app.staticTexts["coaster-clock"]
         let date = app.staticTexts["coaster-date"]
         XCTAssertLessThan(clock.frame.midX, app.frame.midX)

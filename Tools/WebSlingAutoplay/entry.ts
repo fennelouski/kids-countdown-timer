@@ -13,7 +13,7 @@ import { snowyAt } from "@/engine/gen/snowy";
 import { swampAt } from "@/engine/gen/swamp";
 import { BlockType } from "@/types/game";
 import { sceneryMesh as mesh, type MeshData } from "@/engine/mesh";
-import { CHUNK_VOLUME } from "@/engine/chunk";
+import { CHUNK, CHUNK_VOLUME } from "@/engine/chunk";
 import { NativeTVCore } from "./core";
 import { idleInput, type TVFrame, type TVVector } from "./protocol";
 
@@ -35,7 +35,7 @@ type Run = {
   core: NativeTVCore; biome: Biome; activity: Activity;
   x: number; y: number; z: number; elapsed: number; nextBlock: number; blocksPlaced: number;
   projects: { focus: TVVector; queue: Placement[] }[]; completed: number;
-  coldStart: TVFrame["chunks"]; focus: TVVector;
+  visible: Set<string>; coldStart: TVFrame["chunks"]; focus: TVVector;
 };
 let game: Run | undefined;
 const shell = (op: () => Sample | ReturnType<typeof reveal> | ReturnType<typeof dismantle> | true): string => {
@@ -128,10 +128,40 @@ function present(run: Run): Sample {
   run.eye=eye;
   run.eyeSite=run.completed;
   frame.fragments=run.fragments;
+  for (const id of frame.removedChunks) run.visible.delete(id);
+  for (const chunk of frame.chunks) run.visible.add(chunk.id);
   return frame;
 }
 
-// Compute the reveal before dismantling. Test several sight lines against the
+// A covered floor and an uninterrupted two-block opening are required.
+// Probe from the middle out so a window or a gap under an eave never wins.
+// All three legs, including the dolly from the exterior framing, are swept
+// with the same padded eye as gameplay. Reverse exactly those legs to leave.
+function interior(run: Run, end: TVVector) {
+  if (!run.site || !run.completed || !run.built.size) return undefined;
+  const {center,radius}=run.site;
+  const authored = (x:number,y:number,z:number) => run.built.has([x,y,z].join(","));
+  const floor = [...run.built].map(key=>key.split(",").map(Number) as TVVector)
+    .filter(([x,y,z])=> y < center[1] && [3,4,5,6,7,8].some(h=>authored(x,y+h,z)));
+  const rank = ([x,y,z]:TVVector) => Math.hypot(x+.5-center[0],z+.5-center[2]) + .2*(center[1]-y);
+  floor.sort((a,b)=>rank(a)-rank(b));
+  for (const [x,y,z] of floor.slice(0,256)) {
+    const room: TVVector=[x+.5,y+2.42,z+.5];
+    if (!openEye(run,room)) continue;
+    for (const [dx,dz] of [[0,1],[1,0],[-1,0],[0,-1]] as const) {
+      // Require space to see into the room beyond the end of the move.
+      const front: TVVector=[room[0]-dx*1.45,room[1],room[2]-dz*1.45];
+      const porch: TVVector=[room[0]+dx*(radius+2),room[1],room[2]+dz*(radius+2)];
+      if (!clearSweep(run,front,room) || !clearSweep(run,room,porch)) continue;
+      const low: TVVector=[room[0],y+1.44,room[2]];
+      if (!clearSweep(run,low,[porch[0],low[1],porch[2]]) || !clearSweep(run,end,porch)) continue;
+      return {porch,room,heading:Math.atan2(dx,dz)};
+    }
+  }
+  return undefined;
+}
+
+// Choose a clear final framing and a safe path through the actual
 // actual terrain. If trapped indoors, cut to a clear exterior dolly segment.
 function reveal() {
   const run=game;
@@ -150,7 +180,7 @@ function reveal() {
     // Reject foreground walls and trees even if the camera itself fits.
     if (!clearSweep(run,between(center,end,site ? .55 : .38),end)) continue;
     const pitch=!site && !lift ? -0.71 : -Math.atan2(h,distance);
-    const pose={end,yaw,pitch};
+    const pose={end,yaw,pitch,detail:start,tour:interior(run,end)};
     if (clearSweep(run,run.eye,end)) return pose;
     return {...pose,start};
   }
@@ -929,7 +959,7 @@ function start(seedText: string, world: string, task: string, firstPerson: boole
     game = { tool:"pickaxe", seed:seed>>>0, inventory:inventory.slice(8), stock, fragments:[], nextFragmentID:1, hunger:0, meals:0, mealAt:48+(seed>>>0)%21,
       core, biome, activity, site, built, slots, work: 0, x, y, z, firstPerson, aim, elapsed: 0, nextBlock: firstPerson ? 0.65 / builderSpeed : 0,
       blocksPlaced: 0, projects, completed: 0, focus: [...first.focus],
-      coldStart };
+      visible: new Set(), coldStart };
     const wildlife=wildlifePaths(game);
     if (firstPerson) {
       game.pace=schedule(game,root,seconds,project ?? {ordinal:0,seed,span:0,startsAt:0});
@@ -988,29 +1018,39 @@ function advanceSpectator(run:Run,dt:number) {
   if (!project.queue.length) {run.completed++; run.nextBlock+=.85;}
 }
 
-// The running world merges adjacent faces. At zero, detach just the authored
-// cells, leaving the original landscape behind. Send one complete local mesh
-// per material so even stairs, doors and rails keep their native silhouettes.
+// The landscape and the build share chunk meshes. Remove only natural
+// decoration in resident chunks. The built set protects matching materials
+// placed by the builder, including logs, flowers and garden hedges.
+const props = new Set<BlockType>([
+  BlockType.TallGrass, BlockType.Flower, BlockType.Log, BlockType.Leaves, BlockType.Sapling,
+  BlockType.Cactus, BlockType.SugarCane, BlockType.Bamboo, BlockType.LilyPad, BlockType.Vine,
+  BlockType.BrownMushroom, BlockType.RedMushroom, BlockType.MushroomStem, BlockType.DeadBush,
+  BlockType.Pumpkin, BlockType.Melon
+]);
 function dismantle() {
   if (!game) throw new Error("No local world");
   support(game);
   const {core,built}=game;
   const groups = new Map<BlockType, TVVector[]>();
-  for (const key of built) {
-    const p=key.split(",").map(Number) as TVVector;
-    const id=core.world.getBlock(...p);
-    if (id===BlockType.Air) continue;
-    if (!groups.has(id)) groups.set(id,[]);
-    groups.get(id)!.push(p);
-    core.world.setBlock(...p,BlockType.Air);
+  for (const {chunkId,position:[x,y,z],blocks} of core.world.chunks.values()) {
+    // Terrain can be generated several frames ahead of its first visible mesh.
+    if (!game.visible.has(chunkId)) continue;
+    for (let i=0;i<blocks.length;i++) {
+      const id=blocks[i] as BlockType;
+      if (!id || !props.has(id)) continue;
+      const p:TVVector=[x+i%CHUNK,y+Math.floor(i/(CHUNK*CHUNK)),z+Math.floor(i/CHUNK)%CHUNK];
+      if (built.has(p.join(","))) continue;
+      if (!groups.has(id)) groups.set(id,[]);
+      groups.get(id)!.push(p);
+      core.world.setBlock(...p,BlockType.Air);
+    }
   }
-  built.clear();
   const chunks: TVFrame["chunks"]=[];
   // Drain pending boundary remeshes without ticking the simulation.
   for (let i=0;i<256;i++) {
     const update=core.frame().chunks;
     if (!update.length) break;
-    chunks.push(...update);
+    chunks.push(...update.filter(c=>game!.visible.has(c.id)));
   }
   const wire = (m: MeshData) => ({
     positions:[...m.positions], normals:[...m.normals], colors:[...m.colors],
@@ -1020,9 +1060,10 @@ function dismantle() {
     const blocks=new Uint8Array(CHUNK_VOLUME);
     blocks[0]=id;
     const shape=mesh({blocks,neighbors:{px:null,nx:null,py:null,ny:null,pz:null,nz:null}});
-    return {positions,opaque:wire(shape.opaque),transparent:wire(shape.transparent)};
+    return {id,positions,opaque:wire(shape.opaque),transparent:wire(shape.transparent)};
   });
-  return {chunks,pieces};
+  const intact = [...built].every(key=>core.world.getBlock(...key.split(",").map(Number) as TVVector)!==BlockType.Air);
+  return {chunks,pieces,retained:built.size,intact};
 }
 
 const offline = {

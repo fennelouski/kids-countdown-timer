@@ -52,6 +52,17 @@ At zero the app stops simulation, keeps the current meshes and moves the
 camera to a wider view. Reduce Motion keeps a still instead. The native
 countdown and remote remain independent of engine frames.
 
+## tvOS finish
+
+At zero the builder stops. Its last lot remains intact while wildlife and
+natural props drop away from the ground. Only chunks previously sent to the
+renderer participate. The camera follows a pair of swept, padded segments
+to a covered floor when the entrance is clear, then reverses the same path.
+Enclosed buildings use an exterior view. The sun sets and the completed
+build returns to view before the player fades to the clock and Start Over.
+The 18.5-second sequence is measured from zero and never extends a timer.
+Reduce Motion skips the tour.
+
 ## Build provenance
 
 - Owner's original WebSling source revision `66b4e47c933b5c37aeb3fc181adbd7688876d05a`.

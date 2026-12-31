@@ -1078,7 +1078,8 @@ struct FullTimer: View {
             // The ride renderer signals completion only after its final
             // visible object clears the track. Other scenes have fixed cues.
             guard timer.theme != .coaster else { return }
-            let hold = timer.burningFuse == nil ? SceneryFall.end : FuseWorld.celebrationDuration
+            let hold = timer.theme == .webSling && sceneryMotion ? WebSlingScene.finaleDuration
+                : timer.burningFuse == nil ? SceneryFall.end : FuseWorld.celebrationDuration
             let remaining = timer.dueAt.addingTimeInterval(reduceMotion ? 0 : hold).timeIntervalSinceNow
             if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
             guard !Task.isCancelled else { return }

@@ -917,6 +917,39 @@ extension TimerModelTests {
     }
 
     @MainActor
+    func testWebSlingFinishRetainsAuthoredCellsAndUsesSafeRoute() async throws {
+        struct Removal: Decodable, Sendable {
+            let retained: Int
+            let intact: Bool
+            struct Prop: Decodable, Sendable { let id: Int }
+            let pieces: [Prop]
+        }
+        struct EndPose: Decodable, Sendable {
+            struct Tour: Decodable, Sendable { let room, porch: [Float] }
+            let tour: Tour?
+        }
+        let bridge = WebslingTVBridge()
+        for seconds in ["30", "300"] {
+            let frame = try await bridge.invoke("start", arguments: ["2", "meadow", "cabin", "builder", "", seconds, "0"],
+                                                as: WebslingTVFrame.self)
+            let drop = try await bridge.invoke("dismantle", arguments: [], as: Removal.self)
+            XCTAssertTrue(drop.intact)
+            XCTAssertEqual(drop.retained, frame.blocksPlaced)
+            XCTAssertGreaterThan(drop.retained, 0)
+            XCTAssertFalse(drop.pieces.isEmpty)
+            XCTAssertFalse(drop.pieces.contains { [1, 2, 3, 4, 8].contains($0.id) })
+            let pose = try await bridge.invoke("reveal", arguments: [], as: EndPose.self)
+            if seconds == "30" {
+                let path = try XCTUnwrap(pose.tour)
+                XCTAssertNotEqual(path.room, path.porch)
+                XCTAssertEqual(path.room[1], path.porch[1])
+            } else {
+                XCTAssertNil(pose.tour)
+            }
+        }
+    }
+
+    @MainActor
     func testWebSlingDaylightAndBuilderViews() async throws {
         let bridge = WebslingTVBridge()
         let frame = try await bridge.invoke("start", arguments:["22","meadow","cabin","builder","","300"],

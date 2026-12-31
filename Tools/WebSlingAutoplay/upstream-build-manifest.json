@@ -6674,7 +6674,7 @@
     },
     {
       "path": "src/native-tv/entry.ts",
-      "sha256": "538b0b998c05583166a10190b04724b745a72ac74011f05655a760042cd742d0"
+      "sha256": "593a603e5232fe0e0dfcfb73e9abab8342d39979d7ca4b35b0b04d344632f400"
     },
     {
       "path": "src/native-tv/footing.ts",
@@ -7237,7 +7237,7 @@
       "sha256": "41338020b91715652fe2e33e3f0fdc25900dd0afdc6021bcf3e8aebe8e2566f0"
     }
   ],
-  "sourceAggregate": "3c8909c6d6296aebb38440a0662b4e2c0a1a88e4438ad0c0674c8afffc0534bd",
+  "sourceAggregate": "fc19580b494caa26d3b63613ad99ab4765585698a301c9b57aa135ef06f75f41",
   "files": [
     {
       "path": "licenses/Monocraft-OFL.txt",
@@ -9396,8 +9396,8 @@
     },
     {
       "path": "websling-tv.js",
-      "sha256": "5382bd877991418969211b8d7bc4cc072246166ac55442e97f9e73e7f41a3d39",
-      "byteCount": 285756
+      "sha256": "067dae783b0c0cf64efe20626084660facd28cb1ef2a7d5fecbccd7a34f27ef3",
+      "byteCount": 287012
     }
   ],
   "runtimeVerified": false,

@@ -147,6 +147,26 @@ final class WebSlingAmbience {
         return night
     }
 
+    func retireVisitors(deadline: Date) {
+        for (i, visitor) in visitors.enumerated() {
+            let height = visitor.root.simdPosition.y
+            let drop = SCNAction.customAction(duration: SceneryFall.end) { node, _ in
+                let t = SceneryFall.fraction(age: Date().timeIntervalSince(deadline), item: i)
+                node.opacity = CGFloat(1 - t)
+                node.simdPosition.y = height - 30 * Float(t)
+            }
+            visitor.root.runAction(.sequence([drop, .removeFromParentNode()]))
+        }
+    }
+
+    func sunset(scene: SCNScene, camera: SCNNode, elapsed: Double, cycling: Bool, age: Double) {
+        let initial = cycling ? elapsed.truncatingRemainder(dividingBy: 1200) : 300
+        let t = min(1, max(0, (age - 1) / 16))
+        let day = initial > 860 ? initial - 1200 : initial
+        let solar = day + (830 - day) * t * t * (3 - 2 * t)
+        _ = daylight(scene: scene, camera: camera, elapsed: solar < 0 ? solar + 1200 : solar, enabled: true)
+    }
+
     private enum Kind { case fox, hare, gull, duck, prowler, bat }
 
     private final class Visitor {

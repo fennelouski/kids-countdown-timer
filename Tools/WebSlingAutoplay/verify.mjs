@@ -123,12 +123,14 @@ console.log("Desert cabin: cactus mined top-down with shears, floor beams resume
 
 const finish = call("dismantle");
 const cells = finish.pieces.flatMap(p=>p.positions);
-assert.equal(cells.length,desert.blocksPlaced);
+assert.equal(finish.retained,desert.blocksPlaced);
+assert(finish.intact && cells.length);
+assert(finish.pieces.every(p=>![1,2,3,4].includes(p.id)));
 assert.equal(new Set(cells.map(cell=>cell.join(","))).size,cells.length);
 assert(finish.chunks.length > 0);
 assert(finish.pieces.every(p=>p.opaque.indices.length || p.transparent.indices.length));
 assert.equal(call("dismantle").pieces.length,0);
-console.log("Finished cabin detaches each built voxel exactly once.");
+console.log("Finished cabin keeps the build and ground, detaching only decorations.");
 
 let view = call("start",20,"meadow","cabin","builder",20);
 let meals=0, swaps=0, expectedReserve;
@@ -179,10 +181,22 @@ const back = call("step",0,180);
 assert.deepEqual(poseAt(back),poseAt(midway));
 assert(back.cut && back.fragments.length===0);
 assert.deepEqual(back.chunks.map(c=>c.id).sort(),ahead.chunks.map(c=>c.id).sort());
-const placed = call("dismantle").pieces.flatMap(p=>p.positions);
-assert.equal(placed.length,midway.blocksPlaced);
+const drop=call("dismantle");
+const placed = drop.pieces.flatMap(p=>p.positions);
+assert.equal(drop.retained,midway.blocksPlaced);
+assert(drop.intact);
+const reopened=call("start",...run,180);
+const again=call("dismantle");
+assert(again.intact && again.retained===drop.retained);
+// Extra streamed chunks can appear between stepping forward and rewinding.
+// Precisely compare the props in the original visible volume.
+const firstChunks=new Set(reopened.chunks.map(chunk=>chunk.id));
+assert(again.chunks.every(chunk=>firstChunks.has(chunk.id)));
+const fixed = again.pieces.flatMap(p=>p.positions);
+const keys=new Set(placed.map(p=>p.join(",")));
+assert(fixed.length>0 && fixed.every(p=>keys.has(p.join(","))));
 call("start",...run,180);
-assert.deepEqual(call("dismantle").pieces.flatMap(p=>p.positions),placed);
+assert.deepEqual(again.pieces,call("dismantle").pieces);
 
 const opening = call("start",22,"meadow","cabin","builder","",3600);
 const lots = [opening,call("step",.05,2400),call("step",.05,1200)];
@@ -190,3 +204,16 @@ assert.equal(new Set(lots.map(lot=>lot.site.index)).size,3);
 assert(lots.every(lot=>lot.cut && lot.wildlife && lot.chunks.length && lot.blocksPlaced===0));
 assert.deepEqual(poseAt(call("step",0,3600)),poseAt(opening));
 console.log("Minute jumps, reversible voxel meshes, paused playback and distinct lots verified.");
+
+for (const seconds of [30,60,300]) {
+  const builder=call("start",2,"meadow","cabin","builder","",seconds,0);
+  const scenery=call("dismantle"), pose=call("reveal");
+  assert(scenery.intact && scenery.retained===builder.blocksPlaced && scenery.pieces.length);
+  if (seconds<300) {
+    assert(pose.tour && [...pose.tour.room,...pose.tour.porch,pose.tour.heading].every(Number.isFinite));
+    assert(Math.hypot(...pose.tour.room.map((x,i)=>x-pose.tour.porch[i]))>2);
+  } else {
+    assert(!pose.tour, "Enclosed house stays exterior");
+  }
+}
+console.log("Covered interior visits and enclosed exterior fallback verified.");
