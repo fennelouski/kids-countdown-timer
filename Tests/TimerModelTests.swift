@@ -27,7 +27,8 @@ final class TimerModelTests: XCTestCase {
                     XCTAssertEqual(state.seconds, n)
                     XCTAssertEqual(state.celebrationAge != nil, n == 0)
                 }
-                XCTAssertNil(NewYearState(deadline: due, now: due+12, calendar: calendar).celebrationAge)
+                XCTAssertNotNil(NewYearState(deadline: due, now: due+119.9, calendar: calendar).celebrationAge)
+                XCTAssertNil(NewYearState(deadline: due, now: due+120, calendar: calendar).celebrationAge)
                 let paused = NewYearState(deadline: due, now: due+4, pausedAt: due-30, calendar: calendar)
                 XCTAssertEqual(paused.ballProgress, 0.5)
                 XCTAssertNil(paused.celebrationAge)
@@ -83,6 +84,54 @@ final class TimerModelTests: XCTestCase {
         let before=NewYearSkyState(date:midnight+86399.9,calendar:c), after=NewYearSkyState(date:midnight+86400.1,calendar:c)
         XCTAssertEqual(before.daylight,after.daylight)
         XCTAssertLessThan(abs(before.cloudOffset(layer:0,motion:true)-after.cloudOffset(layer:0,motion:true)),0.001)
+    }
+
+    func testNewYearFinalTenAccurateAndSteadilyReadable() throws {
+        for n in 1...10 {
+            for phase in stride(from:0.0,to:1.0,by:0.025) {
+                let remaining=Double(n)-phase
+                let beat=try XCTUnwrap(FinaleDigit(remaining:remaining,reduceMotion:false,steadyFinalDigit:true))
+                XCTAssertEqual(beat.number,n)
+                XCTAssertGreaterThanOrEqual(beat.opacity,0.86)
+                XCTAssertGreaterThanOrEqual(beat.height,0.30)
+                let calm=try XCTUnwrap(FinaleDigit(remaining:remaining,reduceMotion:true,steadyFinalDigit:true))
+                XCTAssertEqual(calm.number,n);XCTAssertEqual(calm.burst,0);XCTAssertEqual(calm.opacity,1)
+            }
+        }
+        XCTAssertNil(FinaleDigit(remaining:10.001,reduceMotion:false,steadyFinalDigit:true))
+    }
+
+    func testNewYearFireworksChoreographyIsTwoMinutesAndDeterministic() throws {
+        XCTAssertEqual(NewYearState.celebrationDuration,120)
+        XCTAssertEqual(NewYearState.reducedCelebrationDuration,12)
+        let cues=NewYearFireworkShow.cues
+        XCTAssertGreaterThan(cues.count,40)
+        XCTAssertTrue(cues.allSatisfy{$0.launch>=0 && $0.flight>0 && $0.life>0 && $0.end<120})
+        XCTAssertEqual(cues.map(\.launch),cues.map(\.launch).sorted())
+        XCTAssertEqual(Set(cues.map(\.palette)).count,6)
+        XCTAssertTrue(NewYearFireworkShow.active(at:-0.001).isEmpty)
+        XCTAssertTrue(NewYearFireworkShow.active(at:120).isEmpty)
+        XCTAssertGreaterThan(NewYearFireworkShow.active(at:113).count,NewYearFireworkShow.active(at:6).count)
+        XCTAssertGreaterThan(NewYearFireworkShow.fountains(at:110),0.8)
+        XCTAssertEqual(NewYearFireworkShow.fountains(at:0),0)
+        XCTAssertEqual(NewYearFireworkShow.fountains(at:120),0)
+        XCTAssertEqual(NewYearFireworkShow.pullback(at:0),0)
+        XCTAssertEqual(NewYearFireworkShow.pullback(at:14),1)
+        var peak=0
+        for age in stride(from:0.0,to:120.0,by:0.1) {
+            let active=NewYearFireworkShow.active(at:age)
+            XCTAssertEqual(active,NewYearFireworkShow.active(at:age))
+            peak=max(peak,active.count)
+            XCTAssertTrue(active.allSatisfy{$0.launch<=age && age<$0.end})
+        }
+        XCTAssertLessThanOrEqual(peak,10)
+        var c=Calendar(identifier:.gregorian);c.timeZone=TimeZone(identifier:"Europe/Amsterdam")!
+        let due=c.date(from:DateComponents(year:2027,month:1,day:1))!
+        for age in [0.0,1,12,60,110,119.99,120] {
+            let state=NewYearState(deadline:due,now:due+age,calendar:c)
+            XCTAssertEqual(state.seconds,0);XCTAssertEqual(state.ballProgress,1)
+            XCTAssertEqual(state.celebrationAge != nil, age<120)
+        }
     }
 
     func testNewYearClockShrinksLeadingUnitsWithoutPadding() {

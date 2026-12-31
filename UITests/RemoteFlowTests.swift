@@ -6,6 +6,25 @@ final class RemoteFlowTests: XCTestCase {
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    func testNewYearFireworksFinishAtZeroAndCanBeSkippedWithRemote() {
+        let app=XCUIApplication()
+        app.launchEnvironment["KIDS_METAL_PREVIEW"]="new-year"
+        app.launchEnvironment["KIDS_NEWYEAR_QA_SECONDS"]="9"
+        app.launchEnvironment["KIDS_NEWYEAR_QA_CIVIL"]="1"
+        app.launchEnvironment["KIDS_NEWYEAR_QA_ZONE"]="Europe/Amsterdam"
+        app.launch()
+        let readout=app.descendants(matching:.any)["timer-countdown-date"].firstMatch
+        XCTAssertTrue(readout.waitForExistence(timeout:8))
+        let skip=app.buttons["new-year-skip-celebration"]
+        XCTAssertTrue(skip.waitForExistence(timeout:15))
+        XCTAssertTrue(readout.label.contains("Happy New Year"),readout.label)
+        XCTAssertTrue(skip.hasFocus,"Done must be directly focusable at midnight")
+        capture("New Year completed; skip control",app:app)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["coaster-start-over"].waitForExistence(timeout:8))
+        XCTAssertFalse(skip.exists)
+    }
+
     func testEditorPreviewIsFrozenUntilExplicitSave() {
         let app = XCUIApplication()
         app.launchEnvironment["KIDS_COUNTDOWN_QA_SUITE"] = UUID().uuidString

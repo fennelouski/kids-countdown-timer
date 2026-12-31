@@ -1027,7 +1027,7 @@ struct FullTimer: View {
     private enum Ending { case live, fading, resting }
     private let fadeSeconds: Double = 1.05
     @FocusState private var playerFocus: PlayerFocus?
-    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit, picture }
+    private enum PlayerFocus: Hashable { case surface, library, pause, restart, edit, picture, finish }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var playerScenePhase
 
@@ -1090,11 +1090,11 @@ struct FullTimer: View {
             isComplete = true
             picture.stop()
             controlsVisible = false
-            playerFocus = nil
+            playerFocus = timer.isNewYear ? .finish : nil
             // The ride renderer signals completion only after its final
             // visible object clears the track. Other scenes have fixed cues.
             guard timer.theme != .coaster else { return }
-            let hold = timer.isNewYear ? NewYearState.celebrationDuration : timer.theme == .webSling && sceneryMotion ? WebSlingScene.finaleDuration
+            let hold = timer.isNewYear ? (reduceMotion ? NewYearState.reducedCelebrationDuration : NewYearState.celebrationDuration) : timer.theme == .webSling && sceneryMotion ? WebSlingScene.finaleDuration
                 : timer.burningFuse == nil ? SceneryFall.end : FuseWorld.celebrationDuration
             let remaining = timer.dueAt.addingTimeInterval(reduceMotion && !timer.isNewYear ? 0 : hold).timeIntervalSinceNow
             if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
@@ -1108,7 +1108,7 @@ struct FullTimer: View {
     }
 
     private var keepsDisplayAwake: Bool {
-        playerScenePhase == .active && !timer.isPaused && !isComplete && timer.dueAt > .now
+        playerScenePhase == .active && !timer.isPaused && ((!isComplete && timer.dueAt > .now) || (timer.isNewYear && isComplete && ending == .live && !openedAfterFinish))
     }
 
     private var finishing: Bool { isComplete || ending != .live }
@@ -1148,6 +1148,17 @@ struct FullTimer: View {
         return ZStack(alignment: .top) {
             TimelineView(.periodic(from: .now, by: reduceMotion || timer.isPaused ? 0.2 : interval)) { clock in
                 face(at: clock.date, deadline: deadline, eventName: eventName)
+            }
+            if timer.isNewYear && isComplete && ending == .live && !openedAfterFinish {
+                Button(tr("Done"),systemImage:"checkmark.circle.fill") {
+                    completeCollapse(for:timer.dueAt)
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(SoftButtonStyle())
+                .accessibilityIdentifier("new-year-skip-celebration")
+                .focused($playerFocus,equals:.finish)
+                .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing)
+                .padding(.top,34).padding(.trailing,54)
             }
             if timer.isPaused && !controlsVisible && !finishing {
                 Label(tr("Paused"), systemImage: "pause.fill")

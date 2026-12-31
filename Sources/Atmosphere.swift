@@ -667,6 +667,33 @@ struct NewYearReadout: View {
         let state = NewYearState(timer: timer, now: now)
         return GeometryReader { proxy in
             let width = proxy.size.width, height = proxy.size.height
+            // The 3D camera looks along the pole's world x=0 axis. Convert
+            // physical display center to this safe-area proposal, including an
+            // asymmetric phone notch, so the labels share the exact visual axis.
+            let axis = width/2 + (proxy.safeAreaInsets.trailing-proxy.safeAreaInsets.leading)/2
+            let calm = reducedMotion || timer.isPaused || reduceMotionOverride
+            if state.remaining > 0, let beat = FinaleDigit(remaining: state.remaining, reduceMotion: calm, steadyFinalDigit:true) {
+                ZStack {
+                    Text(verbatim: timer.playbackEventName ?? tr("New Year’s Eve"))
+                        .font(.system(size:min(width*0.038,height*0.039),weight:.semibold,design:.rounded))
+                        .foregroundStyle(Color(red:1,green:0.94,blue:0.77)).shadow(color:.black,radius:6,y:3)
+                        .lineLimit(1).minimumScaleFactor(0.45)
+                        .frame(width:width*0.84)
+                        .position(x:axis,y:height*0.30)
+                    // Reuse the proven ink-bounded, beveled finale typography
+                    // and each beat's original expanding/recoiling starburst.
+                    Canvas { context,size in
+                        context.withCGContext { FinaleArt.draw(beat,in:$0,size:size) }
+                    }
+                    .opacity(beat.opacity)
+                    .frame(width:min(width*0.78,height*0.85),height:height*0.54)
+                    .position(x:axis,y:height*0.805)
+                    .accessibilityHidden(true)
+                }
+                .accessibilityElement(children:.ignore)
+                .accessibilityLabel(Text(verbatim: timer.sample(at:now).spokenRemaining))
+                .accessibilityIdentifier(identifier)
+            } else {
             VStack(spacing: max(2, height * 0.008)) {
                 if state.remaining <= 0 {
                     Text(tr("Happy New Year!"))
@@ -698,10 +725,12 @@ struct NewYearReadout: View {
             .foregroundStyle(Color(red:1,green:0.94,blue:0.77))
             .shadow(color:.black.opacity(0.9),radius:6,y:3)
             .frame(width:width*0.91,height:height*0.28)
-            .position(x:width/2,y:height*(state.remaining <= 0 ? 0.92 : 0.835))
-            .accessibilityElement(children:.ignore)
-            .accessibilityLabel(Text(verbatim: state.remaining > 0 ? timer.sample(at:now).spokenRemaining : tr("Happy New Year!") + " " + Local.digits(state.year,4)))
-            .accessibilityIdentifier(identifier)
+            .position(x:axis,y:height*(state.remaining <= 0 ? 0.92+0.028*NewYearFireworkShow.pullback(at:state.celebrationAge ?? 0) : 0.835))
+                .accessibilityElement(children:.ignore)
+                .accessibilityLabel(Text(verbatim: state.remaining > 0 ? timer.sample(at:now).spokenRemaining : tr("Happy New Year!") + " " + Local.digits(state.year,4)))
+                .accessibilityIdentifier(identifier)
+            }
+
         }
         .allowsHitTesting(false)
     }

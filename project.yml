@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: 5.0
-    CURRENT_PROJECT_VERSION: 34
+    CURRENT_PROJECT_VERSION: 35
     COUNTDOWN_APP_ID: com.nathanfennel.KidsCountdown.TimerDev
   configs:
     Release:

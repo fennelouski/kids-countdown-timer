@@ -35,6 +35,8 @@ final class NewYearCinematicStage {
     private let cannons = SCNNode()
     private var confetti: [SCNNode] = []
     private var sparkGroups: [SCNNode] = []
+    private let fireworks = SCNNode()
+    private let fireworksMaterial = SCNMaterial()
     private var currentYear: Int?
 
     private static func v(_ x: Double,_ y: Double,_ z: Double) -> SCNVector3 { SCNVector3(Float(x),Float(y),Float(z)) }
@@ -77,7 +79,7 @@ final class NewYearCinematicStage {
         // placed on a depth plane at its native aspect ratio, so the camera
         // moves it naturally rather than stretching it behind the 3D mast.
         if !buildCityPlate() { buildCity() }
-        buildTower();buildGlobe();buildCelebration();buildSkyActivity()
+        buildTower();buildGlobe();buildCelebration();buildSkyActivity();buildFireworks()
     }
 
     private static func makeImage(width:Int,height:Int,_ draw:(CGContext)->Void) -> CGImage {
@@ -512,6 +514,129 @@ final class NewYearCinematicStage {
             let n=SCNNode(geometry:g);n.isHidden=true;world.addChildNode(n);sparkGroups.append(n)
         }
     }
+    private func buildFireworks() {
+        let texture=Self.makeImage(width:64,height:64) { g in
+            let colors=[Self.c(1,1,1).cgColor,Self.c(1,1,1,0.95).cgColor,Self.c(1,1,1,0.34).cgColor,Self.c(1,1,1,0).cgColor]
+            let gradient=CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:colors as CFArray,locations:[0,0.19,0.59,1])!
+            g.drawRadialGradient(gradient,startCenter:CGPoint(x:32,y:32),startRadius:0,endCenter:CGPoint(x:32,y:32),endRadius:32,options:[])
+        }
+        fireworksMaterial.lightingModel = .constant;fireworksMaterial.diffuse.contents=texture
+        fireworksMaterial.blendMode = .add;fireworksMaterial.isDoubleSided=true;fireworksMaterial.writesToDepthBuffer=false
+        fireworksMaterial.diffuse.minificationFilter = .linear;fireworksMaterial.diffuse.magnificationFilter = .linear;fireworksMaterial.diffuse.intensity=1.40
+        fireworks.renderingOrder=10;fireworks.isHidden=true;world.addChildNode(fireworks)
+    }
+
+    /// One batched translucent 3D mesh per display frame. Each sprite is a
+    /// soft luminous lens/ember rather than a line; its visible tail is sampled
+    /// from the actual decelerating ballistic trajectory, so seeking is exact.
+    private func displayFireworks(_ age:Double,motion:Bool,aspect:CGFloat) {
+        guard motion,age>=0,age<NewYearState.celebrationDuration else {fireworks.isHidden=true;fireworks.geometry=nil;return}
+        let cues=NewYearFireworkShow.active(at:age),fountain=NewYearFireworkShow.fountains(at:age)
+        let horizontalFit=max(0.36,min(1,Double(aspect)/1.6))
+        guard !cues.isEmpty || fountain>0 else{fireworks.isHidden=true;fireworks.geometry=nil;return}
+        var vertices:[SCNVector3]=[],uvs:[CGPoint]=[],colors:[Float]=[],indices:[UInt32]=[]
+        vertices.reserveCapacity(18000);uvs.reserveCapacity(18000);colors.reserveCapacity(72000);indices.reserveCapacity(27000)
+        typealias RGB = (Float,Float,Float)
+        let palettes:[(RGB, RGB)] = [((1,0.69,0.22),(1,0.92,0.66)),((1,0.29,0.36),(1,0.74,0.52)),((0.27,0.66,1),(0.72,0.94,1)),((0.69,0.35,1),(0.97,0.64,1)),((0.10,0.91,0.56),(0.73,1,0.59)),((1,0.43,0.18),(1,0.89,0.54))]
+        func particle(_ x:Double,_ y:Double,_ z:Double,_ radius:Double,_ rgb:RGB,_ alpha:Double) {
+            guard alpha>0.012,radius>0.03,vertices.count<24_000 else{return}
+            let i=UInt32(vertices.count)
+            vertices += [Self.v(x-radius,y-radius,z),Self.v(x+radius,y-radius,z),Self.v(x-radius,y+radius,z),Self.v(x+radius,y+radius,z)]
+            uvs += [CGPoint(x:0,y:0),CGPoint(x:1,y:0),CGPoint(x:0,y:1),CGPoint(x:1,y:1)]
+            let a=Float(min(1,alpha));for _ in 0..<4 { colors += [rgb.0,rgb.1,rgb.2,a] }
+            indices += [i,i+1,i+2,i+1,i+3,i+2]
+        }
+        func streak(_ head:(Double,Double,Double),_ tail:(Double,Double,Double),width:Double,rgb:RGB,alpha:Double) {
+            let dx=head.0-tail.0,dy=head.1-tail.1,len=hypot(dx,dy)
+            guard alpha>0.015,len>0.02,vertices.count<24_000 else{return}
+            let nx = -dy/len*width,ny=dx/len*width
+            let i=UInt32(vertices.count)
+            vertices += [Self.v(tail.0+nx,tail.1+ny,tail.2),Self.v(tail.0-nx,tail.1-ny,tail.2),Self.v(head.0+nx,head.1+ny,head.2),Self.v(head.0-nx,head.1-ny,head.2)]
+            uvs += [CGPoint(x:0,y:0),CGPoint(x:1,y:0),CGPoint(x:0,y:1),CGPoint(x:1,y:1)]
+            let a=Float(min(1,alpha));for _ in 0..<4 { colors += [rgb.0,rgb.1,rgb.2,a] }
+            indices += [i,i+1,i+2,i+1,i+3,i+2]
+        }
+        func burstPosition(_ cue:NewYearFireworkShow.Cue,i:Int,count:Int,t:Double)->(Double,Double,Double) {
+            let k=cue.seed+i*137,azimuth=Double(i)*2.399963229728653+Self.random(cue.seed)*6.28
+            let u=2*(Double(i)+0.5)/Double(count)-1
+            let ring=cue.style == .ring
+            let spread:Double = ring ? 1 : sqrt(max(0,1-u*u))
+            let dirX=cos(azimuth)*spread,dirY=sin(azimuth)*spread,dirZ=ring ? 0.20*sin(azimuth*2) : u
+            let speed=(cue.style == .palm ? 16.0 : cue.style == .willow ? 19.0 : 23.0)+Self.random(k)*10
+            let drag=cue.style == .willow ? 0.47 : 0.72
+            let radius=speed*(1-exp(-drag*t))/drag
+            let gravity=cue.style == .willow ? 2.5 : 1.85
+            let drift=0.8*t+sin(t*1.7+Double(i))*0.14
+            return((cue.x+dirX*radius+drift)*horizontalFit,cue.y+dirY*radius-gravity*t*t,cue.z+dirZ*radius*0.25)
+        }
+        var softLight=0.0
+        for cue in cues {
+            let ageFromLaunch=age-cue.launch, palette=palettes[cue.palette%palettes.count]
+            if ageFromLaunch<cue.flight {
+                // Lift charge has a physical rising tail. It disappears when
+                // the shell detonates, rather than teleporting into a burst.
+                for j in 0..<11 {
+                    let p=max(0,(ageFromLaunch-Double(j)*0.035)/cue.flight)
+                    let y=2.6+(cue.y-2.6)*(1-pow(1-p,1.45));let side=cue.x<0 ? -1.0:1.0
+                    let x=side*15+(cue.x*horizontalFit-side*15)*p;let z=5+(cue.z-5)*p
+                    particle(x,y,z,j==0 ? 0.90 : 0.43,palette.1,max(0.06,0.95-Double(j)*0.076))
+                }
+                continue
+            }
+            let t=age-cue.burst,fade=max(0,1-t/cue.life)
+            let count=cue.style == .palm ? 42 : cue.style == .willow ? 58 : cue.style == .finale ? 82 : 72
+            // The expanding hot gases and smoke scatter the colored light;
+            // a restrained local halo gives the aerial bloom real presence.
+            let cloudAlpha=0.11*min(1,t/0.30)*pow(fade,2)
+            particle(cue.x*horizontalFit,cue.y-1.1*t*t,cue.z-0.6,7+6*t,palette.0,cloudAlpha)
+            softLight=max(softLight, min(1,t/0.18)*pow(fade,2))
+            for i in 0..<count {
+                let jitter=Self.random(cue.seed+i*79),twinkle=0.75+0.25*sin(t*4+Double(i)*2.3)
+                let color = i%4==0 ? palette.1:palette.0
+                let trailCount=cue.style == .willow || cue.style == .palm ? 6:4
+                for j in (0...trailCount).reversed() {
+                    let lag=Double(j)*(cue.style == .willow ? 0.12 : 0.078)
+                    let pt=t-lag;if pt<0 {continue}
+                    let (x,y,z)=burstPosition(cue,i:i,count:count,t:pt)
+                    let falloff=pow(fade,0.55)*(j==0 ? 0.99 : 0.68*pow(0.78,Double(j-1)))
+                    let radius=(j==0 ? 0.79+0.44*jitter : 0.42+0.16*jitter)*(0.76+0.24*fade)
+                    if j==0 {
+                        particle(x,y,z,radius,color,falloff*twinkle)
+                        particle(x,y,z,0.34+0.21*jitter,palette.1,falloff*0.99)
+                    } else {
+                        let next=burstPosition(cue,i:i,count:count,t:max(0,pt-(cue.style == .willow ? 0.155 : 0.115)))
+                        streak((x,y,z),next,width:radius,rgb:color,alpha:falloff*twinkle)
+                    }
+                }
+            }
+        }
+        // Six real rooftop positions feed sustained golden sparkling fountains,
+        // first through the celebration and with a strong continuous final fan.
+        if fountain>0.01 {
+            for source in 0..<6 { for i in 0..<26 {
+                let side=source<3 ? -1.0:1.0,k=source*331+i*37
+                let duration=1.45+Self.random(k+4)*0.8
+                let phase=(age+Self.random(k)*duration).truncatingRemainder(dividingBy:duration)
+                let speed=19+Self.random(k+1)*18,drift=(Self.random(k+2)-0.5)*12+side*8
+                for j in 0..<4 {
+                    let t=phase-Double(j)*0.058;if t<0{continue}
+                    let x=side*(10+Double(source%3)*3.8)+drift*t*horizontalFit
+                    let y=2.6+speed*t-7.8*t*t,z=5.2-Double(source%3)*2.1+(Self.random(k+3)-0.5)*t*7
+                    if y<1 {continue}
+                    particle(x,y,z,j==0 ? 0.68:0.39,palettes[0].1,fountain*max(0,1-t/duration)*(j==0 ? 0.99:0.47))
+                }
+            }}
+        }
+        guard !vertices.isEmpty else{fireworks.isHidden=true;fireworks.geometry=nil;return}
+        let colorData=colors.withUnsafeBytes { Data($0) }
+        let colorSource=SCNGeometrySource(data:colorData,semantic:.color,vectorCount:vertices.count,usesFloatComponents:true,componentsPerVector:4,bytesPerComponent:MemoryLayout<Float>.size,dataOffset:0,dataStride:MemoryLayout<Float>.size*4)
+        let geometry=SCNGeometry(sources:[SCNGeometrySource(vertices:vertices),SCNGeometrySource(textureCoordinates:uvs),colorSource],elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
+        geometry.materials=[fireworksMaterial];fireworks.geometry=geometry;fireworks.isHidden=false
+        // A small, smoothly decaying reflected rooftop light. No full-screen
+        // flash or rapid exposure changes, even in the grand finale.
+        fillLight.intensity += CGFloat(190*softLight+90*fountain)
+    }
+
     private func setYear(_ year:Int) {
         guard currentYear != year else { return }
         currentYear=year
@@ -526,7 +651,7 @@ final class NewYearCinematicStage {
     }
     func display(_ state:NewYearState, motion:Bool, aspect:CGFloat) {
         setYear(state.year)
-        let drop=state.ballProgress, age=state.celebrationAge ?? 99
+        let drop=state.ballProgress, age=state.celebrationAge ?? -1
         let midnight=state.remaining<=0
         // The ball traverses the full 90 feet linearly. Camera framing alone
         // eases closer for the last seconds, never changes travel physics.
@@ -535,16 +660,17 @@ final class NewYearCinematicStage {
         displaySky(state.sky,motion:motion,celebrating:midnight,finalMinute:state.remaining<=60)
         glow.isHidden=midnight
         glow.opacity=CGFloat(0.25+0.75*night)
-        let cameraProgress=motion ? drop : 0
         let settle=max(0,min(1,(drop-0.10)/0.90))
         // Reduced Motion holds a wide, stationary view while counting,
         // then switches once to a readable stationary celebration composition.
         let track=motion ? settle*settle*(3-2*settle) : (midnight ? 1 : 0)
-        let distance = 182.0-86.0*track + (aspect<0.8 ? 17 : 0)
-        let x=motion ? 15.0-7.0*cameraProgress : 15
-        let targetY=motion || midnight ? 61-38*drop : 61
-        camera.position=Self.v(x,targetY+8,distance)
-        camera.look(at:Self.v(motion ? 6-2*drop : 6,targetY,-3))
+        let finaleWide = motion && midnight ? NewYearFireworkShow.pullback(at:age) : 0
+        let distance = 182.0-86.0*track+78*finaleWide + (aspect<0.8 ? 17*(1-finaleWide) : 0)
+        let targetY=(motion || midnight ? 61-38*drop : 61)+27*finaleWide
+        // Camera and all label centers share world x=0. The city remains a
+        // naturally asymmetric original plate, but the mast never wanders off-axis.
+        camera.position=Self.v(0,targetY+8,distance)
+        camera.look(at:Self.v(0,targetY,-3))
         // Quiet, continuous multi-colored LED wash, no strobe.
         let time=motion ? state.remaining : 18
         let palette=[Self.c(1,0.91,0.68),Self.c(0.94,0.95,1),Self.c(0.79,0.91,1),Self.c(0.68,0.84,1),
@@ -588,6 +714,7 @@ final class NewYearCinematicStage {
                 n.opacity=CGFloat(max(0,1-t/3.5))
             }
         }
+        displayFireworks(age,motion:motion,aspect:aspect)
     }
 }
 

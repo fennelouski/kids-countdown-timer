@@ -491,7 +491,8 @@ private struct DesktopPlayer: View {
         TimelineView(.periodic(from: timer.beganAt, by: timer.isNewYear && !reducedMotion && !timer.isPaused ? 1.0/30 : 1)) { timeline in
             let sample = timer.sample(at: timeline.date)
             ZStack {
-                let animated = scenePhase == .active && timer.animatesLandscape && !timer.isPaused && !sample.done && !reducedMotion
+                let celebrating = timer.isNewYear && NewYearState(timer:timer,now:timeline.date).celebrationAge != nil
+                let animated = scenePhase == .active && timer.animatesLandscape && !timer.isPaused && (!sample.done || celebrating) && !reducedMotion
                 if sequence.photos.isEmpty {
                     MacBackdrop(timer: timer, sample: sample, now: timeline.date, motion: animated, reducedMotion: reducedMotion)
                 } else {

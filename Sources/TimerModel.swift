@@ -574,7 +574,7 @@ struct FinaleDigit: Equatable {
     let opacity: Double
     let burst: Double
 
-    init?(remaining: TimeInterval, reduceMotion: Bool) {
+    init?(remaining: TimeInterval, reduceMotion: Bool, steadyFinalDigit: Bool = false) {
         guard remaining <= Double(Self.start), remaining > -1 else { return nil }
         let digit = Int(ceil(remaining))
         let t = Double(digit) - remaining
@@ -597,8 +597,12 @@ struct FinaleDigit: Equatable {
         let recoil = ease(0.24, 0.41) - ease(0.41, 0.59)
         let exit = ease(digit == 0 ? 0.29 : 0.63, digit == 0 ? 0.77 : 1)
         let peak = 0.29 + 0.25 * power
-        height = peak * (0.54 + 0.46 * rise - (0.09 + 0.09 * power) * recoil - 0.73 * exit)
-        opacity = (0.52 + 0.48 * ease(0, 0.09)) * (1 - ease(digit == 0 ? 0.24 : 0.76, digit == 0 ? 0.78 : 1))
+        let animatedHeight = peak * (0.54 + 0.46 * rise - (0.09 + 0.09 * power) * recoil - 0.73 * exit)
+        let animatedOpacity = (0.52 + 0.48 * ease(0, 0.09)) * (1 - ease(digit == 0 ? 0.24 : 0.76, digit == 0 ? 0.78 : 1))
+        // New Year numerals remain readable for every instant of the beat;
+        // the existing countdowns keep their original strike/recoil language.
+        height = steadyFinalDigit ? max(0.30 + 0.13 * power,animatedHeight) : animatedHeight
+        opacity = steadyFinalDigit ? max(0.86,animatedOpacity) : animatedOpacity
         burst = ease(0.04, 0.19) * (1 - ease(0.29, 0.88))
     }
 }
@@ -1182,7 +1186,8 @@ struct NewYearSkyState: Equatable {
 /// Absolute deadline, not a local view clock or a frame count. Calendar arithmetic
 /// defines the annual boundary; seconds remain monotonic through the last minute.
 struct NewYearState: Equatable {
-    static let celebrationDuration: TimeInterval = 12
+    static let celebrationDuration: TimeInterval = 120
+    static let reducedCelebrationDuration: TimeInterval = 12
     let remaining: TimeInterval
     let finalDay: Bool
     let dayProgress: Double
@@ -1228,6 +1233,70 @@ struct NewYearState: Equatable {
 
     var seconds: Int { max(0, Int(ceil(remaining))) }
     var clock: String { NewYearClockFrame(seconds: seconds).display }
+}
+
+/// Original two-minute show, clocked from the deadline (not animations or
+/// accumulated particle lifetimes). Every cue can be reconstructed at a seek.
+struct NewYearFireworkShow {
+    enum Style: Int, CaseIterable, Equatable { case chrysanthemum, ring, willow, palm, peony, finale }
+    struct Cue: Equatable {
+        let launch: Double
+        let flight: Double
+        let life: Double
+        let x: Double
+        let y: Double
+        let z: Double
+        let palette: Int
+        let style: Style
+        let seed: Int
+        var burst: Double { launch + flight }
+        var end: Double { burst + life }
+    }
+    static let cues: [Cue] = {
+        var list:[Cue]=[]
+        func add(_ t:Double,_ x:Double,_ y:Double,_ style:Style,_ palette:Int,_ depth:Double = -12) {
+            let seed=list.count*79+431
+            let flight=0.95+Double(seed%7)*0.095
+            let life=min(style == .willow ? 5.0 : style == .finale ? 3.3 : 3.8,NewYearState.celebrationDuration-t-flight-0.25)
+            list.append(Cue(launch:t,flight:flight,life:max(0.8,life),x:x,y:y,z:depth,palette:palette,style:style,seed:seed))
+        }
+        // Opening salvos, followed by unhurried individual bouquets.
+        for i in 0..<8 { add(1.2+Double(i)*3.5,(i%2==0 ? -1:1)*Double(31+(i*13)%22),Double(51+(i*11)%27),Style.allCases[i%5],i%6) }
+        // A deliberately paced changing palette: rings, palms and gold willow pairs.
+        for i in 0..<8 {
+            let t=30+Double(i)*4.2
+            add(t,-Double(33+(i*7)%20),Double(54+(i*13)%26),Style.allCases[(i+1)%5],(i+2)%6,-14)
+            add(t+0.65,Double(34+(i*9)%19),Double(62+(i*7)%24),Style.allCases[(i+3)%5],(i+4)%6,-10)
+        }
+        // Build from crossed high and low blooms into increasingly broad volleys.
+        for i in 0..<9 {
+            let t=65+Double(i)*3.35
+            add(t,-Double(28+(i*9)%25),Double(64+(i*7)%26),i%3==0 ? .willow : .peony,(i+1)%6,-13)
+            add(t+0.30,Double(29+(i*11)%24),Double(58+(i*5)%29),i%3==1 ? .ring : .chrysanthemum,(i+3)%6,-9)
+        }
+        // Grand finale: layered symmetrical fans, never all-white flashing.
+        for i in 0..<8 {
+            let t=96+Double(i)*2.7
+            add(t,-Double(26+(i*13)%34),Double(56+(i*7)%39),.finale,(i+2)%6,-16)
+            add(t+0.18,Double(27+(i*7)%34),Double(58+(i*11)%36),.finale,(i+4)%6,-11)
+            if i>2 { add(t+0.72,Double((i%3)-1)*12,Double(88+(i*3)%13),.willow,0,-18) }
+        }
+        // One unmistakably larger final fan of low and high gold/silver blooms.
+        add(115.0,-15,70,.finale,0,-8)
+        add(115.24,15,88,.finale,2,-13)
+        return list.sorted{$0.launch<$1.launch}
+    }()
+    static func active(at age:Double)->[Cue] {
+        guard age>=0,age<NewYearState.celebrationDuration else{return []}
+        return cues.filter{$0.launch<=age && age<$0.end}
+    }
+    static func fountains(at age:Double)->Double {
+        func wave(_ a:Double,_ b:Double)->Double { max(0,min(1,(age-a)/2.4,(b-age)/3.2)) }
+        return max(wave(0,12)*0.72,wave(25,45)*0.63,wave(67,84)*0.7,wave(96,119.8))
+    }
+    static func pullback(at age:Double)->Double {
+        let t=max(0,min(1,(age-5)/8));return t*t*(3-2*t)
+    }
 }
 
 /// A wall-clock derived presentation. Only the first visible unit is

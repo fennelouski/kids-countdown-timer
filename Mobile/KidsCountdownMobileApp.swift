@@ -826,7 +826,7 @@ private struct MobilePlayer: View {
         TimelineView(.periodic(from: .now, by: timer.isNewYear && !reduceMotion && !timer.isPaused ? 1.0/30 : 1)) { context in
             let sample = timer.sample(at: context.date)
             ZStack {
-                if duo {
+                if duo && !timer.isNewYear {
                     duoPlayback(sample: sample, date: context.date)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("mobile-duo-playback")
@@ -868,6 +868,7 @@ private struct MobilePlayer: View {
                 }
             }
             .onChange(of: sample.done, initial: true) { _, done in updateDisplay(complete: done) }
+            .onChange(of: timer.isNewYear && sample.done && context.date.timeIntervalSince(timer.dueAt) < (reduceMotion ? NewYearState.reducedCelebrationDuration : NewYearState.celebrationDuration)) { _, _ in updateDisplay(complete:sample.done) }
             .onChange(of: timer.isPaused) { _, _ in updateDisplay(complete: sample.done) }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { library.remember(timer.id, at: .now) }
@@ -967,7 +968,7 @@ private struct MobilePlayer: View {
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("mobile-player-library")
                     Spacer(minLength: 8)
-                    if timer.kind == .date || controlsVisible {
+                    if !timer.isNewYear && (timer.kind == .date || controlsVisible) {
                         Text(timer.playbackEventName ?? timer.mobileTitle)
                             .font(.system(.headline, design: .rounded))
                             .multilineTextAlignment(.center).lineLimit(2).shadow(radius: 5)
@@ -1083,7 +1084,12 @@ private struct MobilePlayer: View {
     }
 
     @ViewBuilder private func playerActions(sample: TimerSample, date: Date) -> some View {
-        if controlsVisible && !sample.done {
+        if timer.isNewYear && sample.done {
+            Button("Done",systemImage:"checkmark.circle.fill") { dismiss() }
+                .labelStyle(.iconOnly).buttonStyle(MobilePlayerButton())
+                .accessibilityIdentifier("new-year-skip-celebration")
+                .frame(maxWidth:.infinity,alignment:.trailing).padding(.trailing,18)
+        } else if controlsVisible && !sample.done {
             if timer.kind == .duration {
                 HStack(spacing: 6) {
                     control(.restart, "Start Over", icon: "arrow.counterclockwise")
@@ -1223,7 +1229,8 @@ private struct MobilePlayer: View {
     }
 
     private func updateDisplay(complete: Bool) {
-        UIApplication.shared.isIdleTimerDisabled = scenePhase == .active && !complete && !timer.isPaused
+        let celebrating=timer.isNewYear && complete && Date.now.timeIntervalSince(timer.dueAt)<(reduceMotion ? NewYearState.reducedCelebrationDuration:NewYearState.celebrationDuration)
+        UIApplication.shared.isIdleTimerDisabled = scenePhase == .active && (!complete || celebrating) && !timer.isPaused
     }
 }
 
