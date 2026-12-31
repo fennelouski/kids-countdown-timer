@@ -161,9 +161,22 @@ final class WebSlingAmbience {
 
     func sunset(scene: SCNScene, camera: SCNNode, elapsed: Double, cycling: Bool, age: Double) {
         let initial = cycling ? elapsed.truncatingRemainder(dividingBy: 1200) : 300
-        let t = min(1, max(0, (age - 1) / 16))
-        let day = initial > 860 ? initial - 1200 : initial
-        let solar = day + (830 - day) * t * t * (3 - 2 * t)
+        // Spend the approach in golden light, holding sunset long enough
+        // to be visible outside before the eye enters a covered room.
+        func ramp(_ from: Double, _ to: Double) -> Double {
+            let t = min(1, max(0, (age - from) / (to - from)))
+            return t * t * (3 - 2 * t)
+        }
+        let solar: Double
+        if initial < 640 || initial >= 1150 {
+            let day = initial >= 1150 ? initial - 1200 : initial
+            let evening = max(619, day)
+            solar = day + (evening - day) * ramp(0, 7)
+                + (655 - evening) * ramp(7, 14) + 175 * ramp(14, 18)
+        } else {
+            // Keep a night finish at night, without a flash of daylight.
+            solar = initial + (max(initial, 860) - initial) * ramp(0, 18)
+        }
         _ = daylight(scene: scene, camera: camera, elapsed: solar < 0 ? solar + 1200 : solar, enabled: true)
     }
 
