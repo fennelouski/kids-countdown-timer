@@ -1,6 +1,8 @@
 #!/bin/bash
 # Compile the shared scene drawing code on macOS and render directly from
 # elapsed time. The optional second argument adds 15 fps preview frames.
+# Use --check instead of a frame count for deterministic playback, portrait
+# framing and end-of-countdown checks without a booted device.
 set -eu
 cd "$(dirname "$0")/.."
 output="${1:?Supply an output directory}"
@@ -14,6 +16,7 @@ trap 'rm -rf "$d"' EXIT
   echo 'enum WorldScene {'
   sed -n '/^    static func noise(/,/^    }/p' Sources/WorldScene.swift
   echo '}'
+  sed -n '/^enum SceneryFall {/,/^}/p' Sources/TimerModel.swift
   sed -n '/^struct BedtimeLights {/,/^}/p' Sources/TimerModel.swift
   sed -n '/^enum BirdFlight {/,/^}/p' Sources/CoasterCourse.swift
   sed -e '/^import UIKit/d' -e 's@NSDataAsset(name: "CastleStars")?.data@try? Data(contentsOf: URL(fileURLWithPath: "Sources/BehindClock.xcassets/CastleStars.dataset/CastleStars.csv"))@' Sources/SceneryStories.swift
@@ -22,28 +25,60 @@ trap 'rm -rf "$d"' EXIT
 cat >> "$d/main.swift" <<'SWIFT'
 @MainActor func exportIllustrations() throws {
     let output = URL(fileURLWithPath:CommandLine.arguments[1])
-    let frames = Int(CommandLine.arguments[2])!
+    let checking = CommandLine.arguments[2] == "--check"
+    let frames = checking ? 0 : Int(CommandLine.arguments[2])!
+    // Gradients can dither by a fraction of a shade between draws. Compare
+    // uncompressed pixels, not JPEG file bytes or encoding metadata.
+    func difference(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> Double {
+        precondition(a.bytesPerRow == b.bytesPerRow && a.pixelsHigh == b.pixelsHigh)
+        let left = a.bitmapData!, right = b.bitmapData!
+        var sum = 0
+        let bytes = a.pixelsWide * a.bitsPerPixel / 8
+        for y in 0..<a.pixelsHigh {
+            let row = y * a.bytesPerRow
+            for x in 0..<bytes { sum += abs(Int(left[row+x])-Int(right[row+x])) }
+        }
+        return Double(sum) / Double(bytes * a.pixelsHigh)
+    }
     var counter = 0
     for plate in BehindClockPlate.allCases where !plate.supportsMotion {
         let name = plate.imageName
         let start: Double = plate == .starObservatory ? 0.82 : plate == .moonCastle ? 138 : 2
-        func write(_ name: String, _ width: Int, _ time: Double) throws {
-            try autoreleasepool {
+        func snapshot(_ time: Double, width: Int, portrait: Bool = false,
+                      finish: Double? = nil) -> NSBitmapImageRep {
+            autoreleasepool {
                 let view = ZStack {
                     if plate == .moonCastle {
-                        BedtimeScene(progress:time/1200,seconds:time)
+                        BedtimeScene(progress:finish == nil ? time/1200 : 1,seconds:time,finishAge:finish)
                     } else {
-                        SceneryVignette(plate:plate,seconds:time)
+                        SceneryVignette(plate:plate,seconds:time,finishAge:finish)
                     }
-                }.frame(width:1200,height:675)
+                }.frame(width:portrait ? 312 : 1200,height:675)
                 let renderer = ImageRenderer(content:view)
-                renderer.scale = Double(width)/1200
+                renderer.scale = Double(width)/(portrait ? 312 : 1200)
                 let cg = renderer.cgImage!
-                precondition(cg.width == width && cg.height == width*9/16)
-                let image = NSBitmapImageRep(cgImage:cg)
-                let data = image.representation(using:.jpeg,properties:[.compressionFactor:0.94])!
-                try data.write(to:output.appendingPathComponent(name+".jpg"))
+                precondition(cg.width == width && cg.height == (portrait ? 675 : width*9/16))
+                return NSBitmapImageRep(cgImage:cg)
             }
+        }
+        func write(_ name: String, _ width: Int, _ time: Double) throws {
+            try snapshot(time,width:width).representation(using:.jpeg,properties:[.compressionFactor:0.94])!
+                .write(to:output.appendingPathComponent(name+".jpg"))
+        }
+        if checking {
+            let frozen = snapshot(start,width:640)
+            let later = snapshot(start+3.75,width:640)
+            let resumed = snapshot(start,width:640)
+            let zero = snapshot(1200,width:640,finish:0)
+            let fallen = snapshot(1200,width:640,finish:SceneryFall.end)
+            let drift = difference(frozen,resumed)
+            let motion = difference(frozen,later)
+            let fall = difference(zero,fallen)
+            precondition(drift < 0.1 && motion > 0.2 && motion > 5*drift, "Motion mismatch for \(name)")
+            precondition(fall > 1, "Missing scenery fall for \(name)")
+            print("\(name) replay=\(drift) motion=\(motion) fall=\(fall)")
+            try snapshot(start,width:312,portrait:true).representation(using:.jpeg,properties:[.compressionFactor:0.94])!
+                .write(to:output.appendingPathComponent("portrait-"+name+".jpg"))
         }
         try write(name,2560,start)
         try write("shelf-clock"+name.dropFirst(7),1920,start)

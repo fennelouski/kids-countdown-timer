@@ -14,7 +14,15 @@ extension StillKey {
             return "ride-" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
         if let dateIllustration { return "calendar-\(theme.rawValue)-\(dateIllustration.rawValue)" }
-        if theme == .beams { return "beams-v2" }
+        switch theme {
+        case .beams: return "beams-v2"
+        case .clockBalloonValley, .clockWindmillHills, .clockFireflyMeadow, .clockMoonCastle,
+             .clockBeaconBay, .clockPaperFleet, .clockLotusPond, .clockCoralGarden,
+             .clockJellyfishDrift, .clockStarObservatory, .clockMidnightExpress, .clockSkyLanterns:
+            // Replace only thumbnails made from the previous illustrated plates.
+            return "\(theme.rawValue)-v2"
+        default: break
+        }
         return "\(theme.rawValue)-\(seed)-\(material.rawValue)-\(Int(fuseSpan))"
     }
 }

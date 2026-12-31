@@ -500,6 +500,7 @@ struct BedtimeScene: View {
             }
             c = sky
             c.fill(frame, with: .color(ink.opacity(0.06 + 0.37*progress)))
+            c.sleepingVillage(seconds,progress:progress,fallAge:finishAge)
             let story = BedtimeLights(progress:progress,seed:seed)
             c.fall(finishAge, 7)
             castle(&c, story)
@@ -553,6 +554,17 @@ struct BedtimeScene: View {
         c.fill(road,with:.linearGradient(Gradient(colors:[honey,rim.opacity(0.66),stone.opacity(0.56)]),
                                         startPoint:CGPoint(x:950,y:499),endPoint:CGPoint(x:950,y:675)))
         c.stroke(road,with:.color(honey.opacity(0.35)),lineWidth:2)
+        for (i,post) in [(912.0,512.0),(785,521),(707,542),(769,577),(904,585),
+                         (982,628),(830,653),(700,668)].enumerated() {
+            let (x,y) = post
+            let h = 11+(y-502)*0.15
+            let lamp = CGPoint(x:x,y:y-h)
+            c.bar(x,y,x,y-h,2.5,ink)
+            let warmth = 0.9-0.64*progress+0.07*sin(seconds*1.8+Double(i))
+            glow(&c,at:lamp,radius:h*1.4,color:honey.opacity(warmth*0.7))
+            c.dot(x,y-h,h*0.21,ink)
+            c.dot(x,y-h,h*0.15,honey.opacity(warmth))
+        }
         var paving = c
         paving.clip(to:road)
         for i in 0..<240 {
@@ -1218,6 +1230,11 @@ struct SceneryVignette: View {
             switch plate {
             case .beaconBay, .windmillHills: c.stage(size, focusX: 195)
             case .starObservatory: c.stage(size, focusX: 235)
+            case .fireflyMeadow: c.stage(size, focusX: 919)
+            case .lotusPond: c.stage(size, focusX: 933)
+            case .jellyfishDrift: c.stage(size, focusX: 201)
+            case .coralGarden: c.stage(size, focusX: 910)
+            case .skyLanterns, .balloonValley, .paperFleet: c.stage(size, focusX: 218)
             default: c.stage(size)
             }
             let t = seconds

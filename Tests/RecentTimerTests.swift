@@ -158,6 +158,22 @@ extension RecentTimerTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).count, 2)
     }
 
+    func testUpdatedIllustrationsHaveFreshDistinctPosters() throws {
+        let now = Date(timeIntervalSinceReferenceDate: 123)
+        let scenes = Theme.allCases.filter { $0.behindClockPlate?.supportsMotion == false }
+        var keys = Set<String>()
+        for theme in scenes {
+            let timer = Countdown.duration(title: "", minutes: 5, theme: theme, now: now)
+            let id = try XCTUnwrap(StillKey(timer).previewID)
+            XCTAssertEqual(id, "\(theme.rawValue)-v2")
+            XCTAssertTrue(keys.insert(id).inserted)
+            XCTAssertEqual(id, StillKey(timer.toggledPause(at: now+1)).previewID)
+        }
+        XCTAssertEqual(keys.count, 12)
+        let bedtime = Countdown.duration(title: "", minutes: 5, theme: .goodnight, now: now)
+        XCTAssertEqual(StillKey(bedtime).previewID, "clockMoonCastle-v2")
+    }
+
     func testPreviewIdentityTracksVisualChoices() throws {
         var timer = Countdown.duration(title: "Read", minutes: 5, theme: .fuseDragon, now: .now)
         timer.fuseSeed = 25
